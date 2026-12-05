@@ -188,6 +188,14 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   </section>
 
   <section class="card">
+    <h2>Archive prediction accountability</h2>
+    <p class="small">Forecasts use stored, closed bars only. Source identity is unverified; synthetic tests are never market performance. A derived quote cannot generate an order. Unsupported calendars and gaps remain unresolved.</p>
+    <label>Archive source <input id="archiveSource" value="SYNTHETIC_REPLAY" autocapitalize="off"></label>
+    <div class="row"><button id="archiveCycle" class="secondary">Research from archive</button><button id="archiveResolve" class="secondary">Resolve archived predictions</button><button id="archiveReport" class="secondary">Backlog &amp; performance</button></div>
+    <pre id="archivePredictionResult">Not loaded. Select an instrument above and enter its exact stored source.</pre>
+  </section>
+
+  <section class="card">
     <h2>Historical acquisition status</h2>
     <p class="small">A readable archive or recent attempt does not prove the worker is running, provider connectivity, complete coverage, or market skill. Historical forecasts use a separate ledger.</p>
     <button id="p4bArchive" class="secondary">Load archive status</button>
@@ -285,6 +293,9 @@ $('btnDiscovery').onclick = async()=>{ try{ const d=await (await fetch('/api/dis
 for (const [id,path] of [['p4Inventory','/api/data/inventory'], ['p4Reliability','/api/data/reliability'], ['p4Research','/api/phase4/research'], ['p4Stress','/api/phase4/portfolio-stress']]) {
   $(id).onclick = async()=>{ try { const r = await fetch(path); if (!r.ok) throw new Error('HTTP '+r.status); out(await r.json()); } catch(e) { out(e.message); } };
 }
+$('archiveCycle').onclick = async()=>{ try { const r=await post('/api/predictions/archive/cycle',{instrument_id:$('v2Instrument').value,source:$('archiveSource').value.trim()}); $('archivePredictionResult').textContent=JSON.stringify(r,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
+$('archiveResolve').onclick = async()=>{ try { const r=await post('/api/predictions/archive/resolve',{}); $('archivePredictionResult').textContent=JSON.stringify(r,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
+$('archiveReport').onclick = async()=>{ try { const r=await fetch('/api/predictions/archive/performance'); const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); $('archivePredictionResult').textContent=JSON.stringify(d,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
 $('p4bArchive').onclick = async()=>{ try { const r=await fetch('/api/data/archive-status'); if(!r.ok) throw new Error('HTTP '+r.status); $('p4bArchiveResult').textContent=JSON.stringify(await r.json(),null,2); } catch(e) { $('p4bArchiveResult').textContent=e.message; } };
 loadMarkets().catch(()=>{});
 refresh();

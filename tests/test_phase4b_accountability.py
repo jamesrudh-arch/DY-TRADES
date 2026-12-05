@@ -75,6 +75,23 @@ class AccountabilityTests(unittest.TestCase):
         self.assertEqual(len(r['resolution']['outcome_observation_ids']),2)
         ids=self.h.query(IID,SOURCE,3600,start=T0,end=T0+timedelta(hours=5),as_of=T0+timedelta(hours=4))
         self.assertEqual(r['resolution']['outcome_observation_ids'],[ids[2]['observation_id'],ids[3]['observation_id']])
+    def test_mixed_source_information_set_rejected(self):
+        other = Bar(IID, T0, 101, 102, 100, 101, 100, 1, 'OTHER')
+        oid = self.h.append_bars(IID, 'OTHER', 3600, [other], classification='HISTORICAL',
+                                 received_at=self.predtime)['observation_ids'][0]
+        with self.assertRaises(HistoryError):
+            self.create(observation_ids=[self.entry, oid])
+
+    def test_scan_pagination_retries_unresolved(self):
+        for i in range(5): self.create(prediction_id='page'+str(i))
+        a=self.ledger.resolve_pending(now=self.predtime, limit=2)
+        b=self.ledger.resolve_pending(now=self.predtime, limit=2, after_rowid=a['next_rowid'])
+        c=self.ledger.resolve_pending(now=self.predtime, limit=2, after_rowid=b['next_rowid'])
+        self.assertEqual([a['scanned'],b['scanned'],c['scanned']],[2,2,1])
+        self.assertEqual(c['next_rowid'],0)
+        self.assertEqual(len({r['prediction_id'] for page in (a,b,c) for r in page['results']}),5)
+        self.assertEqual(self.ledger.resolve_pending(now=self.predtime,limit=2)['scanned'],2)
+
     def test_no_synthetic_mislabelling(self):
         p=self.create(); self.assertEqual(p['classification'],'SYNTHETIC_REPLAY')
         with self.assertRaises(HistoryError): self.create(prediction_id='p2',probability=1.5)

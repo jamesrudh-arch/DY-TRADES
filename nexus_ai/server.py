@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -21,6 +22,15 @@ from .store import Store
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
+
+
+def _open_configured_history():
+    """Never create an archive implicitly through an HTTP request."""
+    from .history_store import HistoryStore
+    path = os.environ.get("NEXUS_HISTORY_DB")
+    if not path or path == ":memory:" or not Path(path).is_file():
+        raise ValueError("persistent archive not configured or not found")
+    return HistoryStore(path)
 
 
 class RateLimiter:
@@ -131,6 +141,20 @@ class Handler(BaseHTTPRequestHandler):
                                "asset_classes": _inst.asset_classes()})
         if path == "/api/portfolio":
             return self._json({"portfolio": ENGINE.portfolio_snapshot()})
+        if path in ("/api/predictions/archive", "/api/predictions/archive/performance"):
+            try:
+                from .accountability import PredictionLedger
+                history = _open_configured_history()
+                try:
+                    ledger = PredictionLedger(history)
+                    if path.endswith("/performance"):
+                        from .archive_reporting import prediction_report
+                        return self._json(prediction_report(ledger))
+                    return self._json({"predictions": ledger.list(), "note": "Archive ledger only; legacy records remain separate."})
+                finally:
+                    history.close()
+            except (ValueError, OSError, sqlite3.Error):
+                return self._json({"error": "archive unavailable or unreadable", "status": "ARCHIVE_UNAVAILABLE"}, 409)
         if path == "/api/predictions":
             return self._json({"predictions": ENGINE.store.list_predictions(100)})
         if path == "/api/phase4/research":
@@ -189,8 +213,36 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("instrument_id", "EURUSD.SPOT"), context=body.get("context") or {})})
             if path == "/api/discovery/run":
                 return self._json({"discovery": ENGINE.discovery_run()})
+            if path in ("/api/predictions/archive/cycle", "/api/predictions/archive/resolve"):
+                from .accountability import PredictionLedger
+                from datetime import datetime, timezone
+                history = _open_configured_history()
+                try:
+                    if path.endswith("/cycle"):
+                        from .archive_workflow import archive_cycle
+                        return self._json({"result": archive_cycle(history, body.get("instrument_id", ""), body.get("source", ""))})
+                    return self._json({"resolution": PredictionLedger(history).resolve_pending(now=datetime.now(timezone.utc),
+                        after_rowid=int(body.get("after_rowid", 0)))})
+                finally:
+                    history.close()
             if path == "/api/predictions/resolve":
-                return self._json({"resolution": ENGINE.resolve_predictions()})
+                # Preserve the legacy response while resolving the separate
+                # archive ledger when explicitly configured.
+                result = {"resolution": ENGINE.resolve_predictions()}
+                if os.environ.get("NEXUS_HISTORY_DB"):
+                    from .accountability import PredictionLedger
+                    from datetime import datetime, timezone
+                    try:
+                        history = _open_configured_history()
+                        try:
+                            result["archive_resolution"] = PredictionLedger(history).resolve_pending(now=datetime.now(timezone.utc))
+                        finally:
+                            history.close()
+                    except (ValueError, OSError, sqlite3.Error):
+                        # Legacy work already occurred: report its result, not an
+                        # ambiguous error suggesting the whole request failed.
+                        result["archive_resolution"] = {"status": "ARCHIVE_UNAVAILABLE"}
+                return self._json(result)
             if path == "/api/data/reset-health":
                 ENGINE.data_feed.reset_health()
                 return self._json({"data_centre": ENGINE.data_health()})

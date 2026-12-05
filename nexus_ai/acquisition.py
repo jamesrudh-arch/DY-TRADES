@@ -23,7 +23,7 @@ INTERVAL_SECONDS = 3600
 
 class AcquisitionWorker:
     def __init__(self, store: HistoryStore, providers: list, instruments: list,
-                 *, n_bars: int = 120, clock=None):
+                 *, n_bars: int = 120, clock=None, resolve_after_acquisition: bool = False):
         if not providers or not instruments:
             raise ValueError("at least one provider and instrument required")
         if len(instruments) != len(set(instruments)) or any(i not in SUPPORTED_INSTRUMENTS for i in instruments):
@@ -36,6 +36,9 @@ class AcquisitionWorker:
         self.store, self.providers, self.instruments = store, providers, instruments
         self.n_bars = n_bars
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.resolve_after_acquisition = resolve_after_acquisition
+        self.last_resolution = None
+        self._resolution_cursor = 0
 
     def run_once(self) -> list:
         """Try providers in order per instrument; retry failed providers next run.
@@ -75,6 +78,10 @@ class AcquisitionWorker:
                     self.store.record_attempt(iid, source, INTERVAL_SECONDS, "FAILED",
                                               f"{type(exc).__name__}: acquisition or validation failed")
             results.append(result)
+        if self.resolve_after_acquisition:
+            from .accountability import PredictionLedger
+            self.last_resolution = PredictionLedger(self.store).resolve_pending(now=self.clock(), after_rowid=self._resolution_cursor)
+            self._resolution_cursor = self.last_resolution['next_rowid']
         return results
 
     def run_forever(self, stop: threading.Event, period_seconds: float):
@@ -93,6 +100,7 @@ def main():
     parser.add_argument("--period-seconds", type=int, default=3600)
     parser.add_argument("--bars", type=int, default=120)
     parser.add_argument("--once", action="store_true", help="run one acquisition cycle and exit")
+    parser.add_argument("--resolve-predictions", action="store_true", help="resolve open archive forecasts after each cycle")
     args = parser.parse_args()
     if args.db == ":memory:":
         parser.error("a persistent database path is required")
@@ -101,7 +109,7 @@ def main():
     providers = [BinanceRestFeed() if p == "binance" else KrakenFeed() for p in args.provider]
     store = HistoryStore(args.db)
     try:
-        worker = AcquisitionWorker(store, providers, args.instrument, n_bars=args.bars)
+        worker = AcquisitionWorker(store, providers, args.instrument, n_bars=args.bars, resolve_after_acquisition=args.resolve_predictions)
         if args.once:
             import json
             results = worker.run_once()

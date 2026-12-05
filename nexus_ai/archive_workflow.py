@@ -38,6 +38,12 @@ def archive_cycle(history: HistoryStore, instrument_id: str, source: str, *,
         return {**base, 'state': 'INSUFFICIENT_EVIDENCE', 'reason': 'STALE_ENTRY_BAR'}
     if len({r['classification'] for r in rows}) != 1:
         return {**base, 'state': 'INSUFFICIENT_EVIDENCE', 'reason': 'MIXED_CLASSIFICATION'}
+    if any(r['volume'] <= 0 for r in rows):
+        return {**base, 'state': 'INSUFFICIENT_EVIDENCE', 'reason': 'ZERO_VOLUME_OR_UNVERIFIED_HALT'}
+    with history._lock:
+        for row in rows:
+            if history._conn.execute("SELECT 1 FROM historical_conflicts WHERE original_observation_id=? AND observed_ts<=? LIMIT 1", (row['observation_id'], now.isoformat(timespec='microseconds'))).fetchone():
+                return {**base, 'state': 'INSUFFICIENT_EVIDENCE', 'reason': 'CONFLICTING_ARCHIVED_OBSERVATION'}
     bars = [Bar(instrument_id, t, r['open'], r['high'], r['low'], r['close'],
                 r['volume'], seq=i+1, source=r['source']) for i,(t,r) in enumerate(zip(times,rows))]
     # Derived quote is explicitly non-executable. This code never places orders.
@@ -48,6 +54,7 @@ def archive_cycle(history: HistoryStore, instrument_id: str, source: str, *,
     if packet is None:
         return {**base, 'state': 'OBSERVING', 'reason': 'NO_CANDIDATE'}
     # The original research helper's replay-specific lineage is not applicable.
+    packet['horizon'] = '20 hourly bars opening at or after the forecast'
     packet['evidence'] = [{'source': source, 'event_time': rows[-1]['open_ts'],
                            'claim': packet['hypothesis'], 'data_lineage': [r['observation_id'] for r in rows],
                            'reliability': 'unverified archive source'}]
@@ -78,7 +85,11 @@ def archive_cycle(history: HistoryStore, instrument_id: str, source: str, *,
                                'quote': 'derived from close, not executable'})
         status = 'CREATED'
     except sqlite3.IntegrityError:
-        prediction = ledger.get(pred_id)['prediction']
+        try:
+            prediction = ledger.get(pred_id)['prediction']
+        except KeyError:
+            # Do not mask a different integrity failure as an idempotent retry.
+            raise
         status = 'ALREADY_EXISTS'
     return {**base, 'state': report['state'], 'reason': 'ARCHIVED_RESEARCH_PREDICTION',
             'prediction_status': status, 'prediction': prediction, 'verification': report,

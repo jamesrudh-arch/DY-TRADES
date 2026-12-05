@@ -463,11 +463,14 @@ class NexusEngine:
     def model_performance(self) -> dict:
         from .models_eval import model_performance_report
         preds = [r["payload"] for r in self.store.list_predictions(limit=500)]
-        eligible = [p for p in preds if not p.get("resolution") or
-                    (p.get("entry_bar_ts_utc") and p["resolution"].get("outcome_ts_utc")
-                     and p["resolution"].get("source") == p.get("data_source"))]
+        # Legacy outcomes can be caller-supplied and have no immutable archive
+        # information set. Matching source labels alone cannot validate them.
+        eligible = [p for p in preds if not p.get("resolution")]
         report = model_performance_report(eligible)
         report["excluded_legacy_resolutions"] = len(preds) - len(eligible)
+        report["dataset_methodology"] = ("Legacy unresolved records only; all resolved legacy outcomes "
+                                         "excluded because archive lineage is unavailable. "
+                                         "See archive performance for separately labelled cohorts.")
         gate = None
         champ = self.registry.champion("momentum-20")
         if champ:

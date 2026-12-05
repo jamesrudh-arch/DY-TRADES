@@ -125,6 +125,14 @@ class ResolutionTests(unittest.TestCase):
         self.assertEqual(report['excluded_legacy_resolutions'], 1)
         self.assertEqual(report['n_resolved_with_probability'], 0)
 
+    def test_legacy_matching_source_still_excluded(self):
+        self.assertEqual(self.eng.resolve_predictions({'BTCUSDT.SPOT': self.b},
+                         now=T0+timedelta(hours=3))['resolved_this_call'], 1)
+        report = self.eng.model_performance()
+        self.assertEqual(report['excluded_legacy_resolutions'], 1)
+        self.assertEqual(report['n_resolved_with_probability'], 0)
+        self.assertIn('archive lineage', report['dataset_methodology'])
+
     def test_duplicate_timestamp_rejected(self):
         self.assertEqual(self.eng.resolve_predictions({'BTCUSDT.SPOT':self.b+[self.b[1]]}, now=T0+timedelta(hours=4))['resolved_this_call'], 0)
 

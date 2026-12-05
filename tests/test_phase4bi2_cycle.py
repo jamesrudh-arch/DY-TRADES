@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from nexus_ai.archive_workflow import archive_cycle
+from nexus_ai.archive_reporting import prediction_report
 from nexus_ai.accountability import PredictionLedger
 from nexus_ai.history_store import HistoryStore, HistoryError
 from nexus_ai.market_data import Bar
@@ -40,6 +41,41 @@ class ArchiveCycleTests(unittest.TestCase):
         self.h.close(); self.h=HistoryStore(self.db); ledger=PredictionLedger(self.h)
         self.assertEqual(ledger.resolve(p['prediction_id'],now=T0+timedelta(hours=141))['status'],'ALREADY_RESOLVED')
         self.assertEqual(len(ledger.list()),1)
+    def test_conflict_blocks_resolution_and_preserves_observations(self):
+        p=archive_cycle(self.h,IID,SRC,now=self.now)['prediction']
+        later=T0+timedelta(hours=140)
+        self.h.append_bars(IID,SRC,3600,[bar(i) for i in range(120,140)],classification=SRC,received_at=later)
+        corrected=bar(139); corrected.close -= .1
+        with self.assertRaises(HistoryError):
+            self.h.append_bars(IID,SRC,3600,[corrected],classification=SRC,received_at=later)
+        r=PredictionLedger(self.h).resolve(p['prediction_id'],now=later)
+        self.assertEqual(r['reason'],'CONFLICTING_OUTCOME_OBSERVATION')
+        self.assertIsNone(PredictionLedger(self.h).get(p['prediction_id'])['resolution'])
+    def test_correction_is_review_only_and_original_is_preserved(self):
+        p=archive_cycle(self.h,IID,SRC,now=self.now)['prediction']
+        end=T0+timedelta(hours=140)
+        self.h.append_bars(IID,SRC,3600,[bar(i) for i in range(120,140)],classification=SRC,received_at=end)
+        ledger=PredictionLedger(self.h); original=ledger.resolve(p['prediction_id'],now=end)['resolution']
+        corrected=bar(139); corrected.open=100; corrected.high=101; corrected.low=99; corrected.close=100
+        conflict_time=T0+timedelta(hours=141)
+        with self.assertRaises(HistoryError):
+            self.h.append_bars(IID,SRC,3600,[corrected],classification=SRC,received_at=conflict_time)
+        self.assertEqual(ledger.get(p['prediction_id'])['status'],'DISPUTED')
+        performance=prediction_report(ledger)
+        self.assertEqual(performance['counts']['disputed'],1)
+        self.assertEqual(performance['counts']['resolved'],0)
+        self.assertEqual(performance['cohorts'],[])
+        self.assertEqual(ledger.resolve(p['prediction_id'],now=conflict_time)['status'],'DISPUTED')
+        correction=self.h.record_manual_correction(original['outcome_observation_ids'][-1],corrected,
+                                    reviewer='operator',reason='source dispute',at=conflict_time)
+        review=ledger.reevaluate_manual(p['prediction_id'],[correction['correction_id']],
+                           reviewer='operator',reason='inspect revision',now=conflict_time)
+        self.assertEqual(review['classification'],'MANUAL_REVIEW_ONLY')
+        self.assertFalse(review['correct'])
+        self.assertEqual(ledger.get(p['prediction_id'])['resolution'],original)
+        self.assertEqual(ledger.reevaluate_manual(p['prediction_id'],[correction['correction_id']],
+                           reviewer='other',reason='repeated',now=conflict_time),review)
+
     def test_future_receipt_cannot_enter_information_set(self):
         self.h.append_bars(IID,SRC,3600,[bar(120)],classification=SRC,received_at=T0+timedelta(hours=121))
         p=archive_cycle(self.h,IID,SRC,now=self.now)['prediction']

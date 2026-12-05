@@ -48,6 +48,25 @@ CREATE TRIGGER IF NOT EXISTS acquisition_attempts_no_update BEFORE UPDATE ON acq
 BEGIN SELECT RAISE(ABORT, 'acquisition attempts are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS acquisition_attempts_no_delete BEFORE DELETE ON acquisition_attempts
 BEGIN SELECT RAISE(ABORT, 'acquisition attempts are append-only'); END;
+CREATE TABLE IF NOT EXISTS historical_conflicts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, instrument_id TEXT NOT NULL, source TEXT NOT NULL,
+ interval_seconds INTEGER NOT NULL, open_ts TEXT NOT NULL, observed_ts TEXT NOT NULL,
+ original_observation_id TEXT NOT NULL, conflicting_observation_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS history_conflict_lookup ON historical_conflicts(original_observation_id, observed_ts);
+CREATE TRIGGER IF NOT EXISTS historical_conflicts_no_update BEFORE UPDATE ON historical_conflicts
+BEGIN SELECT RAISE(ABORT, 'conflicts are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS historical_conflicts_no_delete BEFORE DELETE ON historical_conflicts
+BEGIN SELECT RAISE(ABORT, 'conflicts are append-only'); END;
+CREATE TABLE IF NOT EXISTS historical_manual_corrections (
+ correction_id TEXT PRIMARY KEY, original_observation_id TEXT NOT NULL,
+ corrected_observation_id TEXT NOT NULL, recorded_ts TEXT NOT NULL,
+ reviewer TEXT NOT NULL, reason TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS manual_corrections_no_update BEFORE UPDATE ON historical_manual_corrections
+BEGIN SELECT RAISE(ABORT, 'corrections are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS manual_corrections_no_delete BEFORE DELETE ON historical_manual_corrections
+BEGIN SELECT RAISE(ABORT, 'corrections are append-only'); END;
 CREATE TABLE IF NOT EXISTS acquisition_checkpoints (
   instrument_id TEXT NOT NULL, source TEXT NOT NULL, interval_seconds INTEGER NOT NULL,
   newest_open_ts TEXT NOT NULL, updated_ts TEXT NOT NULL,
@@ -140,6 +159,7 @@ class HistoryStore:
         if len(opens) != len(set(opens)) or opens != sorted(opens):
             raise HistoryError("duplicate or out-of-order bar timestamps in batch")
         added = duplicates = 0
+        conflict = None
         with self._lock:
             try:
                 self._conn.execute("BEGIN IMMEDIATE")
@@ -149,6 +169,7 @@ class HistoryStore:
                         (instrument, source, interval, row[5])).fetchone()
                     if existing:
                         if existing[0] != row[0]:
+                            conflict = (instrument, source, interval, row[5], _iso(receipt), existing[0], row[0])
                             raise HistoryError("conflicting revision: original preserved")
                         duplicates += 1
                         continue
@@ -163,9 +184,47 @@ class HistoryStore:
                 self._conn.commit()
             except Exception:
                 self._conn.rollback()
+                if conflict:
+                    with self._conn:
+                        self._conn.execute("""INSERT INTO historical_conflicts(instrument_id,source,
+                            interval_seconds,open_ts,observed_ts,original_observation_id,conflicting_observation_id)
+                            VALUES(?,?,?,?,?,?,?)""", conflict)
                 raise
         return {"added": added, "duplicates": duplicates, "observation_ids": [r[0] for r in rows],
                 "newest_open_ts": opens[-1]}
+
+    def record_manual_correction(self, original_id: str, bar: Bar, *, reviewer: str,
+                                 reason: str, at: Optional[datetime] = None) -> dict:
+        """Record a previously detected conflicting bar for manual review only.
+
+        No source record is replaced, and this does not verify a provider or
+        authorise rewriting an original resolution. File access is trusted.
+        """
+        if not isinstance(reviewer, str) or not reviewer.strip() or not isinstance(reason, str) or not reason.strip():
+            raise HistoryError("reviewer and reason required")
+        at = _utc(at or datetime.now(timezone.utc))
+        with self._lock:
+            row = self._conn.execute("""SELECT instrument_id,source,classification,interval_seconds,
+                open_ts,received_ts FROM historical_bars WHERE observation_id=?""", (original_id,)).fetchone()
+            if not row:
+                raise HistoryError("unknown original observation")
+            if at < datetime.fromisoformat(row[5]):
+                raise HistoryError("correction precedes original receipt")
+            corrected = _validate(bar, row[0], row[1], row[3], at, row[2])
+            if corrected[5] != row[4] or corrected[0] == original_id:
+                raise HistoryError("correction must change the same bar")
+            observed = self._conn.execute("""SELECT 1 FROM historical_conflicts WHERE original_observation_id=?
+                AND conflicting_observation_id=? AND observed_ts<=? LIMIT 1""", (original_id, corrected[0], _iso(at))).fetchone()
+            if not observed:
+                raise HistoryError("correction was not previously recorded as a conflict")
+            correction_id = hashlib.sha256((original_id + ':' + corrected[0]).encode()).hexdigest()
+            payload = {"open": corrected[7], "high": corrected[8], "low": corrected[9],
+                       "close": corrected[10], "volume": corrected[11], "classification": "MANUAL_REVIEW_ONLY"}
+            with self._conn:
+                self._conn.execute("INSERT OR IGNORE INTO historical_manual_corrections VALUES(?,?,?,?,?,?,?)",
+                    (correction_id, original_id, corrected[0], _iso(at), reviewer, reason, json.dumps(payload, allow_nan=False)))
+            return {"correction_id": correction_id, "original_observation_id": original_id,
+                    "corrected_observation_id": corrected[0], "classification": "MANUAL_REVIEW_ONLY"}
 
     def query(self, instrument: str, source: str, interval: int, *,
               start: datetime, end: datetime, as_of: datetime) -> list:
