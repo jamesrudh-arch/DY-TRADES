@@ -30,6 +30,10 @@ def archive_status(path: Optional[str]) -> dict:
             res = conn.execute('SELECT COUNT(*) FROM archived_prediction_resolutions').fetchone()[0] if 'archived_prediction_resolutions' in tables else 0
             providers = capabilities(conn)
             conflicts = conn.execute('SELECT COUNT(*) FROM historical_conflicts').fetchone()[0] if 'historical_conflicts' in tables else 0
+            receipts = conn.execute('SELECT COUNT(*) FROM backfill_receipts').fetchone()[0] if 'backfill_receipts' in tables else 0
+            transport_receipts = conn.execute('SELECT COUNT(*) FROM backfill_transport_receipts').fetchone()[0] if 'backfill_transport_receipts' in tables else 0
+            kraken_receipts = conn.execute('SELECT COUNT(*) FROM kraken_capture_receipts').fetchone()[0] if 'kraken_capture_receipts' in tables else 0
+            observations = conn.execute('SELECT COUNT(*) FROM historical_bars').fetchone()[0]
             jobs = [dict(zip(('job_id','instrument_id','start_ts','end_ts','next_ts','status','updated_ts','last_error'), r)) for r in conn.execute(
                 'SELECT job_id,instrument_id,start_ts,end_ts,next_ts,status,updated_ts,last_error FROM backfill_jobs ORDER BY updated_ts DESC LIMIT 50')] if 'backfill_jobs' in tables else []
             gap_counts = {}
@@ -68,7 +72,10 @@ def archive_status(path: Optional[str]) -> dict:
         datasets.append(entry)
     return {'status':'ARCHIVE_READABLE', 'worker_liveness':'UNKNOWN',
             'datasets':datasets, 'providers':providers, 'unsupported_archive_instruments':unsupported_archive_instruments(), 'recent_backfill_jobs':jobs,
-            'conflicting_observations':conflicts,
+            'conflicting_observations':conflicts, 'raw_response_count':receipts + kraken_receipts, 'kraken_raw_response_count':kraken_receipts,
+            'transport_metadata_count':transport_receipts, 'archived_observations':observations,
+            'verified_genuine_observations':0, 'last_genuine_acquisition':None,
+            'database_integrity':'NOT_RUN', 'last_successful_backup':'UNKNOWN', 'last_successful_restore_test':'UNKNOWN',
             'archive_file_bytes':sum(p.stat().st_size for p in (db, Path(str(db)+'-wal')) if p.exists()),
             'recent_attempts':[dict(zip(('attempted_ts','instrument_id','source','status'), r)) for r in attempts],
             'archive_predictions':pred, 'archive_resolutions':res,

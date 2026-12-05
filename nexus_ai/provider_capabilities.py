@@ -11,7 +11,7 @@ CAPABILITIES = [
      'restrictions':'Spot only; no cross-venue substitution; access and terms unverified'},
     {'source':'KRAKEN_PUBLIC','asset_classes':['CRYPTO'],
      'instruments':['BTCUSDT.SPOT','ETHUSDT.SPOT'], 'archive_support':'HOURLY_LATEST_WINDOW',
-     'coverage':'Bounded latest window only; no full backfill', 'resolutions':['1h'],
+     'coverage':'Bounded latest window; optional raw-receipt capture; no full backfill', 'resolutions':['1h'],
      'update_frequency':'Operator scheduled', 'authentication':'None for public endpoint',
      'rate_limits':'Provider-controlled; verify current limits; HTTP 429 retry budget applies',
      'restrictions':'Separate venue and source; pair identity and terms unverified'},
@@ -40,11 +40,14 @@ def capabilities(conn=None):
     results = []
     for item in CAPABILITIES:
         row = dict(item)
-        row.update({'last_successful_acquisition':None, 'last_attempt':None,
+        row.update({'last_successful_acquisition':None, 'last_failed_acquisition':None, 'last_attempt':None,
                     'health':'UNKNOWN_NO_RECORDED_ATTEMPT', 'reliability':'UNVERIFIED'})
         if conn is not None:
             last = conn.execute('SELECT attempted_ts,status FROM acquisition_attempts WHERE source=? ORDER BY id DESC LIMIT 1', (item['source'],)).fetchone()
             success = conn.execute("SELECT attempted_ts FROM acquisition_attempts WHERE source=? AND status='OK' ORDER BY id DESC LIMIT 1", (item['source'],)).fetchone()
+            failed = conn.execute("SELECT attempted_ts FROM acquisition_attempts WHERE source=? AND status='FAILED' ORDER BY id DESC LIMIT 1", (item['source'],)).fetchone()
+            if failed:
+                row['last_failed_acquisition'] = failed[0]
             if last:
                 row['last_attempt'] = {'timestamp':last[0], 'status':last[1]}
                 row['health'] = 'LAST_RECORDED_ATTEMPT_' + last[1] + '_CURRENT_UNKNOWN'

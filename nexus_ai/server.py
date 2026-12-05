@@ -10,6 +10,9 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
+import ipaddress
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -18,9 +21,12 @@ from .brokers import BrokerConfig
 from .engine import NexusEngine
 from .execution import LiveAuthorisation, LiveNotArmed
 from .store import Store
+from .staging_security import environment, validate_staging, role_for, READ_PATHS, WRITE_PATHS
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
+if environment() == "staging":
+    validate_staging()  # before opening/creating the persistent ledger
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
 
 
@@ -38,14 +44,16 @@ class RateLimiter:
     def __init__(self, limit_per_min: int = 120):
         self.limit = limit_per_min
         self._hits: dict = {}
+        self._lock = threading.Lock()
 
     def allow(self, ip: str) -> bool:
         import time as _t
         now = _t.time()
-        window = [t for t in self._hits.get(ip, []) if now - t < 60]
-        window.append(now)
-        self._hits[ip] = window
-        return len(window) <= self.limit
+        with self._lock:
+            window = [t for t in self._hits.get(ip, []) if now - t < 60]
+            window.append(now)
+            self._hits[ip] = window
+            return len(window) <= self.limit
 
 
 LIMITER = RateLimiter(int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "120")))
@@ -76,9 +84,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Token")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if environment() != "staging":
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Token")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(body)
 
@@ -89,9 +98,59 @@ class Handler(BaseHTTPRequestHandler):
         data = p.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if environment() != "staging":
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(data)
+
+    def _staging_authorized(self, method, path):
+        if environment() != "staging":
+            return True
+        try:
+            local = ipaddress.ip_address(self.connection.getsockname()[0]).is_loopback
+            client = ipaddress.ip_address(self.client_address[0]).is_loopback
+            role = role_for(self.headers.get("X-Api-Token", "")) if local and client else None
+        except (ValueError, OSError, UnicodeError):
+            role = None
+        allowed_paths = READ_PATHS if method == "GET" else WRITE_PATHS
+        safe_path = path if path in READ_PATHS or path in WRITE_PATHS else "OTHER"
+        status = 401 if role is None else 403 if path not in allowed_paths or (method != "GET" and role != "operator") else 200
+        try:
+            # Never log token, body, query string or arbitrary path text.
+            ENGINE.store.log("staging_access", {"method": method, "path": safe_path,
+                                               "role": role or "unauthenticated", "decision": status})
+        except Exception:
+            self._json({"error": "audit unavailable"}, 503)
+            return False
+        if status != 200:
+            self._json({"error": "unauthorized" if status == 401 else "forbidden"}, status)
+            return False
+        return True
+
+    def _staging_body(self, path):
+        if self.headers.get("Transfer-Encoding"):
+            raise ValueError("transfer encoding unsupported")
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or not lengths[0].isdigit():
+            raise ValueError("one content length required")
+        length = int(lengths[0])
+        if length > 16384:
+            raise ValueError("body too large")
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("application/json required")
+        result = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("JSON object required")
+        if path == "/api/predictions/archive/cycle":
+            if set(result) != {"instrument_id", "source"} or any(
+                not isinstance(result[key], str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", result[key])
+                for key in ("instrument_id", "source")):
+                raise ValueError("invalid cycle request")
+        elif path == "/api/predictions/archive/resolve":
+            if set(result) - {"after_rowid"} or ("after_rowid" in result and
+                (type(result["after_rowid"]) is not int or result["after_rowid"] < 0)):
+                raise ValueError("invalid scan request")
+        return result
 
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -103,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_OPTIONS(self):
+        if environment() == "staging":
+            return self._json({"error": "cross-origin requests disabled"}, 403)
         self._json({})
 
     def do_GET(self):
@@ -110,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if not self._staging_authorized("GET", path):
+            return
         qs = parse_qs(parsed.query)
         if path == "/":
             return self._static("index.html", "text/html; charset=utf-8")
@@ -193,9 +256,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self._rate_ok():
             return
         path = urlparse(self.path).path
-        if not _token_ok(self):
-            return self._json({"error": "unauthorised: set X-Api-Token (NEXUS_API_TOKEN)"}, 401)
-        body = self._body()
+        if environment() == "staging":
+            if not self._staging_authorized("POST", path):
+                return
+            try:
+                body = self._staging_body(path)
+            except (ValueError, UnicodeError):
+                return self._json({"error": "invalid request body"}, 400)
+        else:
+            if not _token_ok(self):
+                return self._json({"error": "unauthorised: set X-Api-Token (NEXUS_API_TOKEN)"}, 401)
+            body = self._body()
         try:
             if path == "/api/cycle":
                 iid = body.get("instrument_id")
@@ -303,15 +374,24 @@ class Handler(BaseHTTPRequestHandler):
         except LiveNotArmed as e:
             return self._json({"error": str(e)}, 403)
         except Exception as e:
+            if environment() == "staging":
+                return self._json({"error": "request failed"}, 400)
             return self._json({"error": f"{type(e).__name__}: {e}"}, 400)
         return self._json({"error": "not found", "path": path}, 404)
 
 
 def main():
     port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print(f"NEXUS-AI listening on 0.0.0.0:{port} (paper-only; live execution disabled)")
-    server.serve_forever()
+    staging = environment() == "staging"
+    if staging:
+        validate_staging()
+    host = "127.0.0.1" if staging else "0.0.0.0"
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"NEXUS-AI listening on {host}:{port} (paper-only; live execution disabled)")
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

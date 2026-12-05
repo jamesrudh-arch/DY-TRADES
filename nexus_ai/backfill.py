@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 from .acquisition import SUPPORTED_INSTRUMENTS
 from .history_store import HistoryError, HistoryStore, _iso, _utc
 from .market_data import Bar
-from .real_data import urllib_fetcher
+from .provider_http import ProviderResponse, ProviderHTTPError, fetch_binance
 
 SOURCE = 'BINANCE_PUBLIC'
 ENDPOINT = 'https://api.binance.com/api/v3/klines'
@@ -39,6 +39,14 @@ CREATE TABLE IF NOT EXISTS backfill_receipt_observations (
  receipt_id INTEGER NOT NULL, observation_id TEXT NOT NULL,
  PRIMARY KEY(receipt_id, observation_id)
 );
+CREATE TABLE IF NOT EXISTS backfill_transport_receipts (
+ receipt_id INTEGER PRIMARY KEY, http_status INTEGER NOT NULL, endpoint TEXT NOT NULL,
+ content_type TEXT NOT NULL, normalization_version TEXT NOT NULL, evidence TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS backfill_transport_no_update BEFORE UPDATE ON backfill_transport_receipts
+BEGIN SELECT RAISE(ABORT, 'transport receipts are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS backfill_transport_no_delete BEFORE DELETE ON backfill_transport_receipts
+BEGIN SELECT RAISE(ABORT, 'transport receipts are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS backfill_receipts_no_update BEFORE UPDATE ON backfill_receipts
 BEGIN SELECT RAISE(ABORT, 'receipts are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS backfill_receipts_no_delete BEFORE DELETE ON backfill_receipts
@@ -58,7 +66,7 @@ def _hour(dt):
 
 
 class BinanceBackfill:
-    def __init__(self, history: HistoryStore, *, fetcher=urllib_fetcher, clock=None):
+    def __init__(self, history: HistoryStore, *, fetcher=fetch_binance, clock=None):
         self.history, self.fetcher = history, fetcher
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         with history._lock:
@@ -100,8 +108,16 @@ class BinanceBackfill:
                   'limit':int((end-start).total_seconds()/INTERVAL)}
         description = ENDPOINT + '?' + urlencode(params)
         raw = None
+        metadata = None
         try:
-            raw = self.fetcher(description)
+            response = self.fetcher(description)
+            if isinstance(response, ProviderResponse):
+                metadata = response
+                if response.status != 200 or response.endpoint != ENDPOINT:
+                    raise HistoryError('invalid transport metadata')
+                raw = response.body
+            else:
+                raw = response
             received = _utc(self.clock())
             if received < requested:
                 raise HistoryError('clock moved backwards')
@@ -130,22 +146,29 @@ class BinanceBackfill:
                     (job_id, _iso(requested), _iso(received), _iso(start), _iso(end), description,
                      hashlib.sha256(raw).hexdigest(), raw, 'ACCEPTED')).lastrowid
                 conn.executemany('INSERT INTO backfill_receipt_observations VALUES(?,?)', [(rid, oid) for oid in ids])
+                if metadata is not None:
+                    conn.execute('INSERT INTO backfill_transport_receipts VALUES(?,?,?,?,?,?)',
+                        (rid, metadata.status, metadata.endpoint, metadata.content_type, 'binance-klines-1h@1', 'UNVERIFIED_TRANSPORT_CLAIM'))
             saved = self.history.append_bars(job['instrument_id'], SOURCE, INTERVAL, bars,
                 classification='HISTORICAL', received_at=received, _after_append=commit_receipt)
             return {**self.get_job(job_id), 'added':saved['added'], 'duplicates':saved['duplicates']}
         except Exception as exc:
             # Store only exception class, never URLs, headers, or credentials from exceptions.
             now = _utc(self.clock())
+            error_code = ('HTTP_' + str(exc.status)) if isinstance(exc, ProviderHTTPError) else type(exc).__name__
             h = self.history
             with h._lock, h._conn:
                 update = h._conn.execute("UPDATE backfill_jobs SET status='FAILED', updated_ts=?, last_error=? WHERE job_id=? AND next_ts=? AND status<>'COMPLETE'",
-                    (_iso(now), type(exc).__name__, job_id, job['next_ts']))
+                    (_iso(now), error_code, job_id, job['next_ts']))
                 if update.rowcount:
                     h._conn.execute('INSERT INTO acquisition_attempts(attempted_ts,instrument_id,source,interval_seconds,status,detail) VALUES(?,?,?,?,?,?)',
-                        (_iso(now), job['instrument_id'], SOURCE, INTERVAL, 'FAILED', type(exc).__name__))
+                        (_iso(now), job['instrument_id'], SOURCE, INTERVAL, 'FAILED', error_code))
                     if isinstance(raw, bytes) and len(raw) <= MAX_RESPONSE:
-                        h._conn.execute('INSERT INTO backfill_receipts(job_id,requested_ts,received_ts,start_ts,end_ts,request_description,body_sha256,body,outcome) VALUES(?,?,?,?,?,?,?,?,?)',
-                            (job_id, _iso(requested), _iso(now), _iso(start), _iso(end), description, hashlib.sha256(raw).hexdigest(), raw, 'REJECTED'))
+                        rid = h._conn.execute('INSERT INTO backfill_receipts(job_id,requested_ts,received_ts,start_ts,end_ts,request_description,body_sha256,body,outcome) VALUES(?,?,?,?,?,?,?,?,?)',
+                            (job_id, _iso(requested), _iso(now), _iso(start), _iso(end), description, hashlib.sha256(raw).hexdigest(), raw, 'REJECTED')).lastrowid
+                        if metadata is not None:
+                            h._conn.execute('INSERT INTO backfill_transport_receipts VALUES(?,?,?,?,?,?)',
+                                (rid, metadata.status, metadata.endpoint, metadata.content_type, 'binance-klines-1h@1', 'UNVERIFIED_TRANSPORT_CLAIM'))
             return self.get_job(job_id)
 
 
