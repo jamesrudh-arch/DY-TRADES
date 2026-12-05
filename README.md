@@ -1,5 +1,11 @@
 # DY-TRADES — NEXUS-AI
 
+> **Phase 4B remains incomplete.** See `docs/15_phase4b_audit_plan.md`,
+> `docs/16_phase4b_progress.md` and `docs/17_phase4b_verification_report.md`.
+> The separate historical worker and archive are locally tested, but no
+> external provider connection or market prediction performance has been
+> verified. Model promotion and live order submission remain disabled.
+
 > **Phase 4 in progress — paper-only.** Live authorisation and order submission
 > are disabled, and automatic model promotion is disabled. Real-provider
 > connectivity and predictive accuracy have not been established in this
