@@ -136,7 +136,7 @@ class HistoryStore:
 
     def append_bars(self, instrument: str, source: str, interval: int,
                     bars: List[Bar], *, classification: str,
-                    received_at: Optional[datetime] = None) -> dict:
+                    received_at: Optional[datetime] = None, _after_append=None) -> dict:
         """Atomically validate/store closed bars and record attempt/checkpoint.
 
         Exact duplicates are idempotent; differing values or classification at
@@ -181,6 +181,8 @@ class HistoryStore:
                     (instrument, source, interval, opens[-1], _iso(receipt)))
                 self._conn.execute("INSERT INTO acquisition_attempts(attempted_ts,instrument_id,source,interval_seconds,status,detail) VALUES(?,?,?,?,?,?)",
                     (_iso(receipt), instrument, source, interval, "OK", json.dumps({"added": added, "duplicates": duplicates})))
+                if _after_append is not None:
+                    _after_append(self._conn, [r[0] for r in rows])
                 self._conn.commit()
             except Exception:
                 self._conn.rollback()
