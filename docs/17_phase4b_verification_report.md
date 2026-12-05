@@ -62,3 +62,13 @@ evaluation; independently audit full accounting and fill provenance; implement
 secure durable model governance and recovery; harden, deploy and monitor the
 API and worker; run restart, security and real-data acceptance tests. Do not
 start Phase 5 until the user-specified Phase 4B completion criteria are met.
+
+## Subsequent partial increment
+
+For the archive-first research lifecycle, code commit
+`50bed4dceafc4424951d9fdc4cf2b14a59f29948` and its 161-test verification,
+see `19_prediction_integration_status.md`. This advances the narrowly supported
+BTC/ETH archive workflow but does not establish external provider connectivity,
+continuous acquisition, independent OOS evaluation or complete Phase 4B
+acceptance; the above blockers remain. Legacy prediction issuance is still a
+separate workflow. No verified market performance is claimed.

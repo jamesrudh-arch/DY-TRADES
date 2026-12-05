@@ -177,3 +177,13 @@ These are application/database safeguards, **not tamper-proof security**: a
 user with database-file or schema privileges can bypass/drop triggers or open
 another connection with different settings. Independent access controls and
 externally verifiable audit storage remain necessary.
+
+## Increment 10: archive-first research lifecycle (partial)
+
+Code commit `50bed4dceafc4424951d9fdc4cf2b14a59f29948` adds archive
+research-cycle resolution, conflict and correction history, source-separated
+reports, bounded worker scans and dashboard/API controls. The full regression
+at that commit passed 161 tests; external connectivity, complete integration
+of legacy forecasts and independent validation remain unverified. Details,
+methodology and exact limitations are in `19_prediction_integration_status.md`.
+Phase 4B remains incomplete; live execution and promotion remain disabled.

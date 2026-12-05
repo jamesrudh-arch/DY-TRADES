@@ -1,30 +1,125 @@
-# Archive-first prediction integration — progress
+# Phase 4B archive prediction integration — verified increment, not completion
 
-This is a Phase 4B increment, not Phase 4B completion. Audit and staged plan:
-`18_phase4b_prediction_integration_audit.md`.
+Code-under-test commit: `50bed4dceafc4424951d9fdc4cf2b14a59f29948` (on top
+of audit `b0aa091` and initial cycle `ca0bac8`). This document is a subsequent
+commit; its own commit ID can be obtained using `git log -1 -- docs/19_prediction_integration_status.md`.
+The audit and staged integration points are in `18_phase4b_prediction_integration_audit.md`.
+Phase 4B remains **incomplete**; Phase 5 has not begun.
 
-## Archive research cycle
+## Architecture and lifecycle
 
-`archive_cycle` reads an explicitly selected source's point-in-time hourly
-BTC/ETH spot observations from the persistent archive, validates exact
-continuity, freshness and classification, then runs the existing research and
-adversarial verification pipeline. Forecasts store the complete immutable
-observation-ID information set, creation time and cutoff, horizon, entry
-reference, side-relative uncalibrated probability, strategy/model, regime,
-uncertainty, evidence and contradictory findings. Prediction identity is stable
-per entry/strategy/model/horizon; repeat cycles return the original forecast,
-never rewrite it. If the data are unavailable, incomplete, stale or not
-supported, the cycle returns NO_TRADE/INSUFFICIENT_EVIDENCE. A price-derived
-quote is marked non-executable, always vetoes qualification, and no paper or
-live order is placed by this archive research path.
+The separate archive research path (`archive_workflow.archive_cycle`) reads
+120 closed, contiguous, nonzero-volume hourly BTC/ETH spot bars from one
+explicit source/classification, received by the UTC cutoff. It invokes existing
+research and verification. A stable ID per entry bar/strategy/model/horizon,
+creation time, cutoff, full information-set observation IDs, entry reference,
+direction, uncalibrated probability, confidence, uncertainty, regime, market
+conditions, evidence and contradictory findings are recorded in an append-only
+SQLite ledger. Repeats return the original forecast rather than rewriting it.
+Gaps, stale data, conflicts, unsupported instruments, absent candidates and
+unavailable evidence result in NO_TRADE or no forecast. The derived quote is
+not executable; the verification gate vetoes it and this path never submits
+paper or live orders. These are research forecasts, not trading signals.
 
-Only the 24/7 spot calendar is supported; no assumption is made about exchange
-holidays, halts or other assets. Provider-labelled historical bars are still
-unverified, and synthetic rows remain labelled synthetic. Source identity and
-receipt timestamps depend on trusted local acquisition; hashes are not proof of
-provider identity. Legacy in-memory cycles and legacy predictions remain
-separate and unchanged. HTTP/API and performance integration follows.
+The archive resolver uses only archived, same-source, same-classification bars
+opened and received after forecast issuance, through the complete 20-hour
+horizon, checks all required intervals and records IDs, timestamps, version and
+method. For issuance partway through an hour, the first outcome bar starts at
+the next hour; the comparison price remains the last closed entry bar, not an
+executable price. Missing/late, zero-volume, conflicting, flat or unsupported
+windows stay open; a later conflict makes an existing result disputed and
+excluded from scores. Repeated resolution is idempotent. Attempts and failures
+are persisted; bounded scans expose a cursor, and `--resolve-predictions` runs
+one page after each worker cycle and wraps on a completed scan. Restart starts
+scanning from the beginning, not from a durable cursor. Operator intervention
+is required to run and supervise the worker; a mobile browser is not a worker.
 
-Four synthetic tests verify creation, cutoff, outcome ID linkage, missing data,
-repeat execution and restart. Full regression: **150 passed**. No external
-provider connectivity or predictive skill is claimed.
+Conflicting acquisitions reject their whole batch and append a conflict record;
+original bars and issued forecasts are not rewritten. A trusted local operator
+can explicitly record an already-observed conflicting bar and append a manual
+re-evaluation of an already resolved outcome with reviewer and reason. Manual
+reviews are diagnostic only, cannot cure an input conflict, do not replace the
+original resolution and are excluded from primary metrics. Unresolved disputed
+forecasts cannot currently be resolved from manual corrections. SQLite triggers
+are not tamper-proof. Archive clocks, labels and DB access are trusted.
+
+`NEXUS_HISTORY_DB` must name an existing persistent archive. New endpoints are
+`POST /api/predictions/archive/cycle`, `POST /api/predictions/archive/resolve`,
+`GET /api/predictions/archive` and `GET /api/predictions/archive/performance`.
+Cycle accepts an instrument and exact source, not caller-supplied time or outcome
+bars. The legacy resolver also reports a separate archive scan when configured;
+archive errors are reported independently after legacy work. The dashboard
+shows archive status, recent acquisition attempts, forecast/backlog and
+cohort reports. Archive-status raw resolution counts include disputed entries;
+use performance status counts for scoring. GET/list/report calls open the
+configured DB with schema initialization: they are not strictly read-only.
+
+Legacy cycles/predictions remain separate; they are **not automatically
+converted or attached to the archive**. Existing legacy outcomes can have
+caller-supplied bars and lack durable information sets; they are now excluded
+from the legacy performance report even if source labels match. The legacy
+report examines at most 500 recent records. Consequently, this increment does
+not yet cover every prediction generated by the existing workflow.
+
+## Evidence and evaluation
+
+Reports keep synthetic and provider-labelled historical observations separate,
+and further partition by source. Synthetic is test-only; historical labels
+are **unverified**, not verified real-market evidence. Verified-real count is
+zero: provider identity, origin, receipt clock, publication time and data rights
+are not established by source name or hash. Mock transport is not connectivity.
+Raw vendor responses are not archived. Original and correction IDs, timing,
+classifications, conflict records, resolution evidence and methodology are
+available for audit, subject to trusted local DB and clock limitations.
+
+Archive performance uses resolved, non-disputed records only; unresolved and
+errors are reported separately, not counted as losses or wins. For each cohort
+and instrument, asset class, strategy, horizon and regime, it reports n; below
+30, metrics are withheld. At 30 or more, it reports directional hit rate with
+Wilson interval, Brier and log loss for the side-relative probability, five-bin
+mean confidence versus observed accuracy (ECE/MCE), and mean absolute error of
+expected versus realized side-relative movement in basis points. Thirty is only
+a display threshold, not evidence of statistical power; overlapping forecasts
+and shared observations violate independence assumptions underlying naive
+intervals. Cohorts exceeding the 10,000-record report limit have partial counts
+and no scores. These are descriptive results, not independent out-of-sample
+validation, nor evidence of skill or promotion eligibility. Discovery-reuse
+and CSCV diagnostics remain in-sample/methodology diagnostics, not independent
+OOS. No predictive performance claim is made from synthetic tests.
+
+## Verification and remaining blockers
+
+* `python3 -m unittest discover -s tests`: **161 passed** at the code commit
+  above, with inherited unclosed HTTP socket ResourceWarnings. Tests include
+  synthetic lifecycle/cutoff/no-lookahead, duplicate, conflict and correction,
+  gaps/delayed receipts, repeated resolution/restart, pagination, simulated
+  interrupted resolution and retry, backup restoration, mocked worker, zero
+  volume, local HTTP routes, cohort separation and minimum sample. Mocks and
+  synthetic fixtures do not establish actual connectivity, uptime or accuracy.
+* `git diff --check`: passed for the code changes before commit.
+* `npm ci`: exit 1, no package lockfile. `npm test`, `npm run check`, and
+  `npm run build`: each exit 254, no `package.json`. This is a Python project;
+  none of these commands passed.
+* Local in-process HTTP check: `/api/health` returned 200 with `paper_only=true`
+  and `live_available=false`; `/api/live/authorise` and `/api/live/order`
+  returned 403. Promotion and rollback remain disabled. Local checks are not a
+  security audit or external connectivity evidence.
+* Actual earlier sandbox worker attempt for BTCUSDT against Binance and Kraken
+  recorded both `DataSourceError` failures and exited 1. Prior Binance, Kraken,
+  Stooq and Cboe probes also failed/blocked. Sandbox outbound policy prevents
+  concluding those providers were down. A suitable external hosted environment
+  was not available; successful provider connections, entitlements, external
+  datasets and continuous acquisition remain **unverified**.
+* API GETs are unauthenticated, POST token is optional, CORS is permissive and
+  TLS is absent. Do not expose the service publicly. Identity/access control,
+  hardened hosting, audit isolation, supervision, encrypted off-host backup,
+  recovery of in-memory paper accounts and actual restart/restore in deployment
+  remain unverified. Provider windows are bounded; missed history may not be
+  backfillable. 24/7 assumptions do not prove halts or exchange calendars.
+* Multi-asset calendars, source authentication, historical backfill, automatic
+  integration of all legacy prediction workflows, controlled automatic
+  corrected-data resolution, independent held-out evaluation, accounting/fill
+  and stress audits, governance, operational monitoring and full acceptance
+  remain outstanding. Paper-only, NO_TRADE, and promotion lock stay in force.
+See `15_phase4b_audit_plan.md` through `18_phase4b_prediction_integration_audit.md`
+for the broader audit and unresolved requirements.
