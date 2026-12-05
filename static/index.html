@@ -149,6 +149,37 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   </section>
 
   <section class="card">
+    <h2>Phase 3 — Live data monitoring</h2>
+    <p class="small">Exact source, label (LIVE / DELAYED / HISTORICAL / CACHED / SYNTHETIC_REPLAY), timestamp and latency for recent observations. Synthetic is never hidden.</p>
+    <div class="row"><button id="btnObs" class="secondary">Load observations</button></div>
+    <div id="observations"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Research intelligence &amp; regimes</h2>
+    <div class="row"><button id="btnResearch3" class="secondary">Run discipline research</button></div>
+    <div id="research3"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Model performance &amp; calibration</h2>
+    <div class="row"><button id="btnModelPerf" class="secondary">Load model performance</button></div>
+    <div id="modelperf"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Portfolio risk (advanced)</h2>
+    <div class="row"><button id="btnAdvPort" class="secondary">Load tail / liquidity / margin stress</button></div>
+    <div id="advport"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Strategy discovery</h2>
+    <div class="row"><button id="btnDiscovery" class="secondary">Run discovery (hypotheses incl. failures)</button></div>
+    <div id="discovery"></div>
+  </section>
+
+  <section class="card">
     <h2>Result</h2>
     <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
   </section>
@@ -224,6 +255,18 @@ $('btnPortfolio').onclick = async()=>{ try{ const p=await (await fetch('/api/por
 $('btnDataHealth').onclick = async()=>{ try{ const d=await (await fetch('/api/data/health')).json(); out(d.data_centre); $('datahealth').innerHTML='<table><tr><th>Provider</th><th>Status</th><th>Calls/Failures</th><th>Last error</th></tr>'+d.data_centre.providers.map(p=>`<tr><td>${p.provider}</td><td>${p.status}</td><td>${p.calls||0}/${p.failures||0}</td><td class="mono">${(p.last_error||'').slice(0,80)}</td></tr>`).join('')+'</table>'; }catch(e){ out(e.message);} };
 $('btnDataReset').onclick = async()=>{ try{ out(await post('/api/data/reset-health',{})); }catch(e){ out(e.message);} };
 $('btnLab').onclick = async()=>{ try{ const l=await (await fetch('/api/lab?instrument_id='+encodeURIComponent($('v2Instrument').value||'EURUSD.SPOT'))).json(); out(l.lab); $('lab').innerHTML='<p class="small">Trials: '+l.lab.sensitivity.n_trials+' · Drift: '+l.lab.drift.drift+' · Benchmark return: '+(l.lab.benchmark.buy_hold_return_pct??'—')+'%</p>'; }catch(e){ out(e.message);} };
+$('btnObs').onclick = async()=>{ try{ const d=await (await fetch('/api/data/observations?limit=15')).json(); out(d);
+  $('observations').innerHTML='<table><tr><th>Instrument</th><th>Source</th><th>Label</th><th>Observed (UTC)</th><th>Latency ms</th><th>Quality</th></tr>'+
+  d.observations.map(o=>{const q=o.payload; return `<tr><td>${q.instrument_id}</td><td>${q.source}</td><td>${q.label}</td><td class="mono">${q.observation_ts}</td><td>${q.received_latency_ms??'—'}</td><td>${q.quality_ok?'OK':'ISSUES'}</td></tr>`;}).join('')+'</table>'; }catch(e){ out(e.message);} };
+$('btnResearch3').onclick = async()=>{ try{ const r=await (await fetch('/api/research?instrument_id='+encodeURIComponent($('v2Instrument').value||'EURUSD.SPOT'))).json(); out(r.research);
+  $('research3').innerHTML='<p class="small">Regime transition: '+JSON.stringify(r.research.regime_transition)+'</p><table><tr><th>Discipline</th><th>Stance</th><th>Confidence</th><th>Key findings</th></tr>'+
+  r.research.disciplines.map(d=>`<tr><td>${d.discipline}</td><td>${d.stance}</td><td>${d.confidence??'—'}</td><td class="mono">${(d.findings||[]).slice(0,2).join(' · ')}</td></tr>`).join('')+'</table>'; }catch(e){ out(e.message);} };
+$('btnModelPerf').onclick = async()=>{ try{ const m=await (await fetch('/api/models/performance')).json(); out(m.model_performance); const p=m.model_performance;
+  $('modelperf').innerHTML='<p class="small">Resolved n='+p.n_resolved_with_probability+' · Brier '+(p.brier.brier??'—')+' · LogLoss '+(p.log_loss.log_loss??'—')+' · ECE '+(p.calibration.ece??'—')+' · Promotion gate: '+(p.champion_promotion_gate?JSON.stringify(p.champion_promotion_gate.reasons):'n/a')+'</p>'; }catch(e){ out(e.message);} };
+$('btnAdvPort').onclick = async()=>{ try{ const p=await (await fetch('/api/portfolio/advanced')).json(); out(p.portfolio); const a=p.portfolio;
+  $('advport').innerHTML='<p class="small">VaR% '+(a.tail_risk.var_pct??'—')+' · ES% '+(a.tail_risk.expected_shortfall_pct??'—')+' · Worst liquidity days '+a.liquidity.worst_days_to_liquidate+' · Margin stress loss '+a.margin_stress.stress_loss+' (breach: '+a.margin_stress.breaches_cash+') · Clusters '+JSON.stringify(a.clusters.clusters)+'</p>'; }catch(e){ out(e.message);} };
+$('btnDiscovery').onclick = async()=>{ try{ const d=await (await fetch('/api/discovery')).json(); out(d.discovery); const x=d.discovery;
+  $('discovery').innerHTML='<p class="small">Tested '+x.hypotheses_tested+' · supported-in-sample '+x.supported_in_sample+' · rejected '+x.rejected+' · Overfit suspected: '+x.overfitting.overfit_suspected+'</p>'; }catch(e){ out(e.message);} };
 loadMarkets().catch(()=>{});
 refresh();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

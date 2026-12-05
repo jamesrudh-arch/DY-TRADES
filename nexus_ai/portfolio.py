@@ -94,6 +94,142 @@ def margin_utilisation(cash: float, positions: List[dict], marks: Dict[str, floa
             "utilisation_pct_of_cash": round(used / cash * 100, 2) if cash > 0 else None}
 
 
+def correlation_clusters(bars_by_instrument: Dict[str, List[Bar]],
+                         threshold: float = 0.7) -> dict:
+    """Connected components of instruments with |corr| >= threshold."""
+    corr = correlations(bars_by_instrument)["pairwise_correlations"]
+    ids = sorted(bars_by_instrument)
+    parent = {i: i for i in ids}
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    for pair, c in corr.items():
+        if abs(c) >= threshold:
+            a, b = pair.split("|")
+            parent[find(a)] = find(b)
+    clusters: Dict[str, List[str]] = {}
+    for i in ids:
+        clusters.setdefault(find(i), []).append(i)
+    return {"threshold": threshold,
+            "clusters": [sorted(v) for v in clusters.values() if len(v) > 1],
+            "singletons": [v[0] for v in clusters.values() if len(v) == 1],
+            "note": "Cluster members fall together — diversification inside a cluster is illusory."}
+
+
+def _portfolio_returns(positions, bars_by_instrument, marks):
+    """Historical portfolio return series (equal-weight by current notional)."""
+    series = []
+    weights = {}
+    total = 0.0
+    for p in positions:
+        inst = inst_mod.get(p["instrument_id"])
+        n = abs(p["qty"]) * marks.get(p["instrument_id"], inst.start_price) * inst.contract_multiplier
+        weights[p["instrument_id"]] = (1 if p["qty"] >= 0 else -1) * n
+        total += n
+    if total == 0:
+        return [], weights
+    rets_by = {}
+    for iid, bl in bars_by_instrument.items():
+        c = [b.close for b in bl]
+        rets_by[iid] = [c[i] / c[i - 1] - 1 for i in range(1, len(c))]
+    n = min((len(r) for r in rets_by.values()), default=0)
+    for t in range(n):
+        r = sum(weights[iid] / total * rets_by[iid][-n + t] for iid in weights if iid in rets_by)
+        series.append(r)
+    return series, weights
+
+
+def tail_risk(positions: List[dict], bars_by_instrument: Dict[str, List[Bar]],
+              marks: Dict[str, float], confidence: float = 0.95) -> dict:
+    """Historical VaR / Expected Shortfall on the current book (labelled data)."""
+    gross = exposures(positions, marks)["gross_exposure"]
+    series, _ = _portfolio_returns(positions, bars_by_instrument, marks)
+    if len(series) < 20 or gross == 0:
+        return {"var_pct": None, "expected_shortfall_pct": None, "var_currency": None,
+                "es_currency": None, "n_observations": len(series),
+                "reason": "insufficient history or empty book"}
+    s = sorted(series)
+    var_idx = max(0, int((1 - confidence) * len(s)) - 1)
+    var = s[var_idx]
+    tail = s[: var_idx + 1] or s[:1]
+    es = sum(tail) / len(tail)
+    return {"var_pct": round(var * 100, 3), "expected_shortfall_pct": round(es * 100, 3),
+            "var_currency": round(var * gross, 2), "es_currency": round(es * gross, 2),
+            "confidence": confidence, "n_observations": len(s),
+            "note": "Historical simulation on labelled bars; fat tails/regime breaks not captured."}
+
+
+def liquidity_stress(positions: List[dict], bars_by_instrument: Dict[str, List[Bar]],
+                     participation: float = 0.20) -> dict:
+    """Days-to-liquidate at 20% of average daily volume per instrument."""
+    out = []
+    for p in positions:
+        bl = bars_by_instrument.get(p["instrument_id"], [])
+        if not bl:
+            out.append({"instrument_id": p["instrument_id"], "days_to_liquidate": None,
+                        "reason": "no volume history"})
+            continue
+        adv = sum(b.volume for b in bl[-20:]) / min(20, len(bl))
+        daily = adv * participation
+        days = abs(p["qty"]) / daily if daily > 0 else None
+        out.append({"instrument_id": p["instrument_id"], "qty": abs(p["qty"]),
+                    "adv20": round(adv, 2), "days_to_liquidate_at_20pct": round(days, 2) if days else None})
+    worst = max((o["days_to_liquidate_at_20pct"] or 0) for o in out) if out else 0
+    return {"per_position": out, "worst_days_to_liquidate": round(worst, 2),
+            "note": "Assumes constant participation; real liquidity vanishes in stress."}
+
+
+def margin_stress(positions: List[dict], marks: Dict[str, float], cash: float,
+                  adverse_move_pct: float = -10.0) -> dict:
+    """Margin-call proximity: loss at adverse move vs cash buffer."""
+    total_loss = 0.0
+    for p in positions:
+        inst = inst_mod.get(p["instrument_id"])
+        mark = marks.get(p["instrument_id"], inst.start_price)
+        move = adverse_move_pct / 100.0 if p["qty"] >= 0 else -adverse_move_pct / 100.0
+        total_loss += p["qty"] * mark * move * inst.contract_multiplier
+    loss = abs(total_loss) if total_loss < 0 else 0.0
+    return {"adverse_move_pct": adverse_move_pct, "stress_loss": round(loss, 2),
+            "cash": round(cash, 2),
+            "breaches_cash": loss > cash,
+            "note": "Uniform adverse move scenario; gaps/slippage would worsen it."}
+
+
+def risk_attribution(positions: List[dict], bars_by_instrument: Dict[str, List[Bar]],
+                     marks: Dict[str, float]) -> dict:
+    """Per-position contribution to portfolio volatility (marginal approx)."""
+    series, weights = _portfolio_returns(positions, bars_by_instrument, marks)
+    gross = sum(abs(w) for w in weights.values()) or 1.0
+    contrib = {}
+    for iid, w in weights.items():
+        bl = bars_by_instrument.get(iid, [])
+        c = [b.close for b in bl]
+        r = [c[i] / c[i - 1] - 1 for i in range(1, len(c))]
+        if len(r) < 10 or len(series) < 10:
+            contrib[iid] = None; continue
+        n = min(len(r), len(series))
+        # covariance of instrument returns with portfolio returns × weight share
+        a, b = r[-n:], series[-n:]
+        ma, mb = sum(a) / n, sum(b) / n
+        cov = sum((a[i] - ma) * (b[i] - mb) for i in range(n)) / n
+        contrib[iid] = round(cov * (w / gross), 8)
+    return {"variance_contributions": contrib,
+            "note": "Euler-style marginal contributions (approx); negatives = hedging benefit."}
+
+
+def advanced_portfolio_report(positions: List[dict], bars_by_instrument: Dict[str, List[Bar]],
+                              marks: Dict[str, float], cash: float) -> dict:
+    return {"exposures": exposures(positions, marks),
+            "clusters": correlation_clusters(bars_by_instrument),
+            "tail_risk": tail_risk(positions, bars_by_instrument, marks),
+            "liquidity": liquidity_stress(positions, bars_by_instrument),
+            "margin_stress": margin_stress(positions, marks, cash),
+            "risk_attribution": risk_attribution(positions, bars_by_instrument, marks),
+            "stress": stress_test(positions, marks),
+            "note": "Computed on labelled (possibly synthetic replay) bars — methodology, not live risk truth."}
+
+
 def portfolio_fit_check(candidate_instrument: str, side: str, proposed_notional: float,
                         positions: List[dict], marks: Dict[str, float],
                         max_position_notional: float = 500_000.0,

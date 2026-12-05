@@ -286,6 +286,122 @@ def reconcile_quotes(a: Quote, b: Quote, tolerance_bps: float = 50.0) -> dict:
             "tolerance_bps": tolerance_bps, "sources": [a.source, b.source]}
 
 
+import hashlib
+import time as _time
+
+# Data classifications — every observation is exactly one of these.
+DATA_LABELS = ("LIVE", "DELAYED", "HISTORICAL", "CACHED", "SYNTHETIC_REPLAY")
+
+
+def classify_source(source: str) -> str:
+    s = (source or "").upper()
+    if "SYNTHETIC" in s:
+        return "SYNTHETIC_REPLAY"
+    if "CBOE" in s:
+        return "DELAYED"
+    if "BINANCE" in s:
+        return "LIVE"
+    if "STOOQ" in s or "FRED" in s or "EDGAR" in s or "CSV" in s:
+        return "HISTORICAL"
+    return "HISTORICAL"
+
+
+def lineage_hash(bars: List[Bar]) -> str:
+    """Content hash of a bar series — version identity for datasets."""
+    h = hashlib.sha256()
+    for b in bars:
+        h.update(f"{b.ts.isoformat()}|{b.open}|{b.high}|{b.low}|{b.close}|{b.volume}\n".encode())
+    return h.hexdigest()[:16]
+
+
+def verify_timestamps(bars: List[Bar], quote: Optional[Quote] = None,
+                      now: Optional[datetime] = None) -> dict:
+    """Timestamp integrity: monotonicity, future bars, quote age vs bars."""
+    now = now or datetime.now(timezone.utc)
+    issues = []
+    if bars:
+        for a, b in zip(bars, bars[1:]):
+            if b.ts <= a.ts:
+                issues.append("NON_MONOTONIC_TS"); break
+        future = sum(1 for b in bars if b.ts > now)
+        if future:
+            issues.append(f"FUTURE_BARS:{future}")
+        last_age_sec = (now - bars[-1].ts).total_seconds()
+    else:
+        last_age_sec = None
+    quote_age_sec = (now - quote.ts).total_seconds() if quote else None
+    skew_sec = None
+    if quote and bars:
+        skew_sec = (quote.ts - bars[-1].ts).total_seconds()
+    return {"ok": not issues, "issues": issues, "last_bar_age_sec": last_age_sec,
+            "quote_age_sec": quote_age_sec, "quote_minus_last_bar_sec": skew_sec,
+            "checked_at_utc": now.isoformat()}
+
+
+@dataclass
+class Observation:
+    instrument_id: str
+    source: str
+    label: str
+    observation_ts: str
+    received_latency_ms: Optional[float] = None
+    quality_ok: bool = True
+    lineage: str = ""
+
+    def to_dict(self):
+        return dict(vars(self))
+
+
+class CachedFeed:
+    """TTL cache wrapper. Cached data is labelled CACHED — never passed off
+    as a fresh live observation."""
+    source = "CACHE"
+
+    def __init__(self, inner, ttl_sec: float = 60.0):
+        self.inner = inner
+        self.ttl = ttl_sec
+        self._cache: dict = {}
+        self.health = ProviderHealth("CACHE")
+
+    def bars(self, instrument_id: str, n: int = 120, **kw) -> List[Bar]:
+        key = (instrument_id, n)
+        now = _time.time()
+        hit = self._cache.get(key)
+        if hit and now - hit[0] < self.ttl:
+            self.health.calls += 1
+            out = []
+            for b in hit[1]:
+                c = Bar(b.instrument_id, b.ts, b.open, b.high, b.low, b.close,
+                        b.volume, b.seq, "CACHED")
+                out.append(c)
+            return out
+        bars = self.inner.bars(instrument_id, n=n) if hasattr(self.inner, "bars") else []
+        self._cache[key] = (now, bars)
+        return bars
+
+
+# Provider selection by asset class (Phase 3 routing matrix).
+PROVIDER_MATRIX = {
+    "FX": ["STOOQ", "BINANCE_PUBLIC"],
+    "CRYPTO": ["BINANCE_PUBLIC"],
+    "EQUITY": ["STOOQ", "SEC_EDGAR"],
+    "ETF": ["STOOQ"],
+    "INDEX": ["STOOQ", "CBOE_DELAYED"],
+    "FUTURES": ["STOOQ"],
+    "METAL": ["STOOQ"],
+    "ENERGY": ["STOOQ"],
+    "AGRI": ["STOOQ"],
+    "FIXED_INCOME": ["FRED", "STOOQ"],
+    "OPTION": ["CBOE_DELAYED"],
+}
+
+
+def providers_for(asset_class: str, available: dict) -> List:
+    """available: {source_name: provider_obj}. Returns ordered usable list."""
+    wanted = PROVIDER_MATRIX.get(asset_class.upper(), ["STOOQ", "BINANCE_PUBLIC"])
+    return [available[w] for w in wanted if w in available]
+
+
 class FailoverFeed:
     """Try providers in order; fall back to labelled replay only if configured.
 
@@ -300,6 +416,7 @@ class FailoverFeed:
         self.allow_synthetic_fallback = allow_synthetic_fallback
         self.last_provider: Optional[str] = None
         self.last_label: Optional[str] = None
+        self.last_latency_ms: Optional[float] = None
 
     def health(self) -> List[dict]:
         out = []
@@ -328,8 +445,10 @@ class FailoverFeed:
             if self._circuit_open(p):
                 errors.append(f"{getattr(p,'source',type(p).__name__)}: circuit open (DOWN)")
                 continue
+            _t0 = _time.time()
             try:
                 bars = p.bars(instrument_id, n=n) if "n" in p.bars.__code__.co_varnames else p.bars(instrument_id)
+                self.last_latency_ms = round((_time.time() - _t0) * 1000, 1)
                 if bars:
                     self.last_provider = getattr(p, "source", type(p).__name__)
                     self.last_label = getattr(p, "label", "REAL")

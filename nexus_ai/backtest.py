@@ -35,7 +35,41 @@ def purged_walk_forward_splits(n: int, n_folds: int = 3, horizon: int = 20,
     return splits
 
 
-def _signal(f: dict, threshold_bps: float = 30.0):
+def _rsi_at(bars, t, n=14):
+    closes = [b.close for b in bars[: t + 1]]
+    if len(closes) < n + 1:
+        return None
+    gains = losses = 0.0
+    for i in range(len(closes) - n, len(closes)):
+        d = closes[i] - closes[i - 1]
+        if d >= 0: gains += d
+        else: losses -= d
+    if losses == 0:
+        return 100.0
+    return 100.0 - 100.0 / (1.0 + (gains / n) / (losses / n))
+
+
+def _signal(f: dict, threshold_bps: float = 30.0, bars=None, t: int = 0,
+            strategy: str = "momentum"):
+    if strategy == "mean_reversion":
+        rsi = _rsi_at(bars, t) if bars else None
+        if rsi is None:
+            return None
+        if rsi <= 30:
+            return "BUY"
+        if rsi >= 70:
+            return "SELL"
+        return None
+    if strategy == "breakout" and bars:
+        window = bars[max(0, t - 19): t + 1]
+        if len(window) < 20:
+            return None
+        hi = max(b.high for b in window[:-1]); lo = min(b.low for b in window[:-1])
+        if bars[t].close > hi:
+            return "BUY"
+        if bars[t].close < lo:
+            return "SELL"
+        return None
     mom = f.get("momentum_20_bps")
     if mom is None or abs(mom) < threshold_bps:
         return None
@@ -43,7 +77,8 @@ def _signal(f: dict, threshold_bps: float = 30.0):
 
 
 def run_backtest(bars: List[Bar], instrument_id: str, *, cost_bps: float = 6.0,
-                 hold_bars: int = 20, threshold_bps: float = 30.0) -> dict:
+                 hold_bars: int = 20, threshold_bps: float = 30.0,
+                 strategy: str = "momentum") -> dict:
     inst = inst_mod.get(instrument_id)
     total_cost_bps = cost_bps + inst.commission_bps * 2  # round-trip-ish allowance, disclosed
 
@@ -53,7 +88,7 @@ def run_backtest(bars: List[Bar], instrument_id: str, *, cost_bps: float = 6.0,
     i = 25
     while i + hold_bars + 1 < len(bars):
         f = features_at(bars, i)
-        side = _signal(f, threshold_bps)
+        side = _signal(f, threshold_bps, bars=bars, t=i, strategy=strategy)
         if side is None:
             i += 1
             continue
@@ -76,6 +111,7 @@ def run_backtest(bars: List[Bar], instrument_id: str, *, cost_bps: float = 6.0,
 
     splits = purged_walk_forward_splits(len(bars))
     return {
+        "strategy": strategy,
         "instrument_id": instrument_id,
         "source": bars[0].source if bars else None,
         "n_bars": len(bars),

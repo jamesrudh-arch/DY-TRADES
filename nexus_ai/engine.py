@@ -50,6 +50,11 @@ class NexusEngine:
             validation={"oos_n": 0, "leakage_checked": False},
             data_lineage="synthetic replay (slice); real lineage required before promotion",
             code_ref="nexus_ai/research.py"))
+        # Alias fix (Phase-3 audit): cohort label alone never set the champion
+        # alias, so champion() returned None. Alias points at v1 (seed incumbent,
+        # NOT a validated promotion — validation fields above remain empty).
+        self.registry._champion["momentum-20"] = "v1"
+        self.registry._history["momentum-20"] = ["v1"]
         self.store.log("engine_started", {"mode": "PAPER_INTERNAL",
                                           "feed": "SYNTHETIC_REPLAY",
                                           "live_option": "MT4/MT5 via connect+authorise"})
@@ -182,11 +187,29 @@ class NexusEngine:
                        round(last.close * (1 + half), 8), last.ts, last.seq + 1,
                        source=bars[0].source, receive_ts=last.ts)
         quality = quality_report(bars, quote)
+        from .real_data import Observation, classify_source, lineage_hash, verify_timestamps
+        ts_check = verify_timestamps(bars, quote, now=quote.ts)
+        lineage = lineage_hash(bars)
+        obs = Observation(instrument_id=instrument_id,
+                          source=bars[0].source if bars else (feed.last_provider or "UNKNOWN"),
+                          label=classify_source(bars[0].source) if bars else "SYNTHETIC_REPLAY",
+                          observation_ts=quote.ts.isoformat(),
+                          received_latency_ms=getattr(feed, "last_latency_ms", None),
+                          quality_ok=quality["ok"] and ts_check["ok"],
+                          lineage=lineage)
+        self.store.save_observation({**obs.to_dict(), "provider": feed.last_provider,
+                                     "provider_label": provider_label,
+                                     "quality": quality, "timestamps": ts_check,
+                                     "n_bars": len(bars)})
         packet = research_mod.build_candidate(bars, quote)
         marks = self.latest_marks()
         marks[instrument_id] = quote.mid
         base = {"instrument_id": instrument_id, "provider_label": provider_label,
                 "provider": feed.last_provider, "quality": quality,
+                "data_label": obs.label, "data_source": obs.source,
+                "observation_ts": obs.observation_ts,
+                "latency_ms": obs.received_latency_ms,
+                "lineage_hash": lineage, "timestamp_check": ts_check,
                 "quote": quote.to_dict(), "source": bars[0].source if bars else None}
         if packet is None:
             self.store.save_regime(instrument_id, {"state": dec.OBSERVING})
@@ -318,6 +341,67 @@ class NexusEngine:
         self.store.save_experiment(f"lab:{instrument_id}",
                                    {"trials": report["sensitivity"]["n_trials"]})
         return report
+
+    # -- Phase 3: model intelligence / discovery / advanced portfolio -----
+    def model_performance(self) -> dict:
+        from .models_eval import model_performance_report
+        preds = [r["payload"] for r in self.store.list_predictions(limit=500)]
+        report = model_performance_report(preds)
+        gate = None
+        champ = self.registry.champion("momentum-20")
+        if champ:
+            gate = self.registry.strict_promotion_gate("momentum-20", champ.version, preds)
+        report["champion_promotion_gate"] = gate
+        report["experiments_run_total"] = self.store.counts().get("experiments_run", 0)
+        return report
+
+    def advanced_portfolio(self) -> dict:
+        from .portfolio import advanced_portfolio_report
+        marks = self.latest_marks()
+        acct = self.paper.get_account("paper-champion-momentum")
+        positions = [{"instrument_id": iid, "qty": p.qty}
+                     for iid, p in acct.positions.items() if p.qty != 0]
+        bars_by = {iid: self.feed.bars(iid, n=120) for iid in inst_mod.INSTRUMENTS}
+        report = advanced_portfolio_report(positions, bars_by, marks, acct.cash)
+        self.store.save_portfolio_snapshot(report)
+        return report
+
+    def discovery_run(self) -> dict:
+        from .discovery import discover_hypotheses, evaluate_hypotheses, overfitting_report
+        from .lab import parameter_sensitivity
+        bars_by = {iid: self.feed.bars(iid, n=300) for iid in inst_mod.INSTRUMENTS}
+        hyps = discover_hypotheses(bars_by)
+        results = evaluate_hypotheses(bars_by, hyps)
+        sens = parameter_sensitivity(bars_by["EURUSD.SPOT"], "EURUSD.SPOT")
+        overfit = overfitting_report(sens["results"])
+        for r in results:
+            self.store.save_experiment(f"discovery:{r['hypothesis_id']}",
+                                       {"verdict": r["verdict"]})
+        supported = [r for r in results if r["verdict"] == "SUPPORTED_IN_SAMPLE"]
+        return {"hypotheses_tested": len(results), "supported_in_sample": len(supported),
+                "rejected": len(results) - len(supported), "results": results,
+                "overfitting": overfit,
+                "note": "In-sample support is NOT validation. Supported hypotheses must still "
+                        "pass walk-forward OOS + paper cohorts before any promotion.",
+                "source": "SYNTHETIC_REPLAY bars (discovery methodology on labelled data)"}
+
+    def research_run(self, instrument_id: str, context: Optional[dict] = None) -> dict:
+        """Full discipline reports for one instrument (explainability endpoint)."""
+        from .intelligence import regime_transition, run_all_disciplines
+        inst = inst_mod.get(instrument_id)
+        bars = self.feed.bars(instrument_id, n=120)
+        quote = self.feed.latest_quote(instrument_id, bars=bars)
+        reports = run_all_disciplines(bars, quote, inst, context or {})
+        return {"instrument_id": instrument_id, "source": bars[0].source,
+                "disciplines": reports, "regime_transition": regime_transition(bars),
+                "note": "Discipline stances are evidence, not votes. Conflicts are preserved."}
+
+    def data_observations(self, limit: int = 50) -> dict:
+        return {"observations": self.store.recent_observations(limit),
+                "providers": self.data_feed.health(),
+                "last_latency_ms": getattr(self.data_feed, "last_latency_ms", None),
+                "last_provider": self.data_feed.last_provider,
+                "last_label": self.data_feed.last_label}
 
     # -- live option ---------------------------------------------------------
     def live_submit_if_armed(self, instrument_id: str, side: str, qty: float) -> dict:

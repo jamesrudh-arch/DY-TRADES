@@ -17,7 +17,7 @@ authorise a mandate → arm), under an independent deterministic risk gate.
 ## Quick start (Python 3.11+, no dependencies)
 
 ```bash
-python3 -m unittest discover -s tests -v     # 64 tests (Phase 1 + Phase 2)
+python3 -m unittest discover -s tests -v     # 91 tests (Phases 1–3)
 python3 scripts/run_demo.py                  # Phase-1 vertical-slice demo
 python3 -m nexus_ai.server                   # dashboard on 0.0.0.0:$PORT (8000)
 python3 scripts/backup.py                    # ledger backup + audit export
@@ -72,6 +72,26 @@ the PWA). Full handoff: `docs/04_handoff_iphone.md`.
 - Dashboard: Market Explorer, verification cycle, Portfolio, Predictions,
   Data Centre, Strategy Lab. API rate limiting + security headers.
 
+## Phase 3 additions
+
+- **Data infrastructure:** per-asset provider routing, LIVE/DELAYED/HISTORICAL/
+  CACHED/SYNTHETIC classification, fetch-latency measurement, timestamp
+  verification, dataset lineage hashing, persisted observation ledger.
+- **Research upgrades:** every discipline reports confidence + limitations;
+  support/resistance & breakouts, EWMA vol forecast, anomaly detection,
+  correlation-breakdown, Amihud liquidity & abnormal-activity flags, news
+  event classification, sentiment reliability, macro transmission, regime transitions.
+- **Model intelligence:** ECE calibration, Bayesian posterior updating,
+  empirical leakage audit, regime performance, error analysis, and a strict
+  promotion gate (OOS n, ECE, base-rate benchmark, leakage record).
+- **Advanced portfolio:** correlation clusters, VaR/Expected Shortfall,
+  days-to-liquidate, margin-call stress, risk attribution.
+- **Strategy discovery:** momentum/mean-reversion/breakout families,
+  hypothesis generation incl. cross-asset lead-lag, overfitting reports,
+  failed experiments retained.
+- Dashboard: Live Data Monitoring, Research Intelligence, Model Performance,
+  Portfolio Risk, Strategy Discovery.
+
 ## Docs
 
 - `docs/01_research_report.md` — engine/data/broker comparison, costs, sources (A)
@@ -82,6 +102,9 @@ the PWA). Full handoff: `docs/04_handoff_iphone.md`.
 - `docs/06_phase2_research.md` — provider/engine/licence research update
 - `docs/07_phase2_architecture.md` — updated architecture + new API
 - `docs/08_phase2_verification_and_security.md` — Phase-2 verification, security, limitations
+- `docs/09_phase3_audit.md` — Phase-3 audit of Phase 2
+- `docs/10_phase3_architecture.md` — Phase-3 increments, contracts, research notes
+- `docs/11_phase3_verification.md` — Phase-3 verification results & limitations
 - `docs/adr/` — architecture decision records
 
 ## API (selected)

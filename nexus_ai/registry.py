@@ -76,5 +76,14 @@ class ModelRegistry:
         self._champion[name] = target
         return rec
 
+    def strict_promotion_gate(self, name, version, predictions) -> dict:
+        """Phase-3 gate: calibration + OOS + benchmark evidence required.
+        Returns gate dict; does NOT promote (call promote_to_champion after)."""
+        from .models_eval import promotion_gate
+        rec = self.get(name, version)
+        if rec is None:
+            raise KeyError(f"unknown model {name}@{version}")
+        return promotion_gate(rec.to_dict(), predictions)
+
     def list_models(self):
         return [m.to_dict() for m in self.models.values()]

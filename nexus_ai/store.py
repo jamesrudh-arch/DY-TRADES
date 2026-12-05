@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS incidents(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, kind TEXT, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS portfolio_snapshots(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS observations(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, instrument_id TEXT,
+  source TEXT, label TEXT, payload TEXT NOT NULL);
 """
 
 
@@ -133,6 +136,17 @@ class Store:
                                (json.dumps(payload, default=str), prediction_row_id))
             self._conn.commit()
         self.log("prediction_resolved", {"prediction_id": prediction_row_id})
+
+    def save_observation(self, obs: dict):
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO observations(ts,instrument_id,source,label,payload) VALUES(?,?,?,?,?)",
+                (self._now(), obs.get("instrument_id"), obs.get("source"),
+                 obs.get("label"), json.dumps(obs, default=str)))
+            self._conn.commit()
+
+    def recent_observations(self, limit=50):
+        return self._rows("SELECT ts,payload FROM observations ORDER BY id DESC LIMIT ?", (limit,))
 
     def recent_regimes(self, limit=20):
         return self._rows("SELECT ts,payload FROM regimes ORDER BY id DESC LIMIT ?", (limit,))

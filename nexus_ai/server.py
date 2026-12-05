@@ -138,6 +138,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lab":
             iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
             return self._json({"lab": ENGINE.lab_run(iid)})
+        if path == "/api/data/observations":
+            return self._json(ENGINE.data_observations(int((qs.get("limit") or ["50"])[0])))
+        if path == "/api/models/performance":
+            return self._json({"model_performance": ENGINE.model_performance()})
+        if path == "/api/portfolio/advanced":
+            return self._json({"portfolio": ENGINE.advanced_portfolio()})
+        if path == "/api/discovery":
+            return self._json({"discovery": ENGINE.discovery_run()})
+        if path == "/api/research":
+            iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
+            return self._json({"research": ENGINE.research_run(iid)})
         if path == "/api/regimes":
             return self._json({"regimes": ENGINE.store.recent_regimes(50),
                                "incidents": ENGINE.store.recent_incidents(20)})
@@ -162,6 +173,11 @@ class Handler(BaseHTTPRequestHandler):
                 if iid:
                     return self._json({"result": ENGINE.run_cycle_v2(iid, context=ctx)})
                 return self._json({"results": ENGINE.run_all_cycles_v2()})
+            if path == "/api/research/run":
+                return self._json({"research": ENGINE.research_run(
+                    body.get("instrument_id", "EURUSD.SPOT"), context=body.get("context") or {})})
+            if path == "/api/discovery/run":
+                return self._json({"discovery": ENGINE.discovery_run()})
             if path == "/api/predictions/resolve":
                 return self._json({"resolution": ENGINE.resolve_predictions()})
             if path == "/api/data/reset-health":
