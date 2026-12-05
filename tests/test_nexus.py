@@ -349,7 +349,7 @@ class TestServerSmoke(unittest.TestCase):
             self.assertTrue(health["live"]["paper_only"])
             html = urllib.request.urlopen(base + "/", timeout=5).read().decode()
             self.assertIn("NEXUS-AI", html)
-            self.assertIn("MT5", html)
+            self.assertIn("paper-only", html)
             req = urllib.request.Request(base + "/api/cycle",
                                          data=js.dumps({"instrument_id": "EURUSD.SPOT"}).encode(),
                                          headers={"Content-Type": "application/json", "X-Api-Token": operator}, method="POST")

@@ -25,6 +25,7 @@ button:disabled{opacity:.45}
 .small{color:var(--muted);font-size:13px}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-word}
 input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px}
 label{font-size:13px;font-weight:650;color:var(--muted)}
+.card div[id]{white-space:pre-wrap;overflow-wrap:anywhere}
 pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-radius:8px;font-size:12px;max-height:300px;overflow:auto}
 </style>
 </head>
@@ -34,6 +35,15 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   <p id="sysline">Loading…</p>
 </header>
 <main>
+  <section class="card">
+    <h2>Local access</h2>
+    <p class="small">Local use only. Enter a reader or operator token from your private token file. It is kept only in this page's memory until locked or closed. The server enforces the actual role; this selector only controls the interface. Never use this page through an untrusted proxy.</p>
+    <label>Token <input id="accessToken" type="password" autocomplete="off" spellcheck="false"></label>
+    <label>Interface role <select id="accessRole"><option value="reader">Reader</option><option value="operator">Operator</option></select></label>
+    <div class="row"><button id="unlock">Use token</button><button id="lock" class="secondary">Lock / clear</button></div>
+    <p id="accessState" class="small">Locked. No protected requests are sent.</p>
+  </section>
+
   <section class="card">
     <h2>System state</h2>
     <div id="badges"></div>
@@ -49,32 +59,6 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   <section class="card">
     <h2>Execution safety</h2>
     <p class="small">Phase 4 is paper-only. Live authorisation and submission are disabled.</p>
-    <div hidden>
-    <div id="liveBadges"></div>
-    <label>Platform
-      <select id="livePlatform"><option>MT5</option><option>MT4</option></select>
-    </label>
-    <label>Login <input id="liveLogin" inputmode="numeric" placeholder="account login"></label>
-    <label>Password <input id="livePassword" type="password" placeholder="sent once over this connection; never stored or shown back"></label>
-    <label>Server (MT5) / Bridge host:port (MT4) <input id="liveServer" placeholder="e.g. Broker-Demo  ·  MT4: host in Host field below"></label>
-    <label>MT4 bridge host <input id="liveHost" value="127.0.0.1"></label>
-    <label>MT4 bridge port <input id="livePort" type="number" value="9050"></label>
-    <label>MT5 terminal path (Windows, optional) <input id="livePath" placeholder="C:\Program Files\MetaTrader 5\terminal64.exe"></label>
-    <div class="row">
-      <button id="btnLiveConnect">Connect &amp; test</button>
-      <button id="btnLiveDisconnect" class="secondary">Disconnect</button>
-    </div>
-    <h3 style="margin:16px 0 6px;font-size:15px">Authorise live mandate (only after CONNECTED)</h3>
-    <label>Capital mandate (max exposed) <input id="liveCapital" type="number" value="10000"></label>
-    <label>Max daily loss <input id="liveMaxLoss" type="number" value="500"></label>
-    <label>Instruments (comma-separated canonical ids) <input id="liveInstruments" value="EURUSD.SPOT"></label>
-    <label>Type exactly: I AUTHORISE LIVE TRADING <input id="liveConfirm" placeholder="I AUTHORISE LIVE TRADING"></label>
-    <div class="row">
-      <button id="btnLiveAuthorise">Authorise &amp; arm live</button>
-      <button id="btnLiveDisarm" class="secondary">Disarm live</button>
-    </div>
-    <p class="small">Arming only permits the deterministic risk gate to consider LIVE orders within your mandate. It does not place an order by itself.</p>
-    </div>
   </section>
 
   <section class="card">
@@ -183,7 +167,7 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
 
   <section class="card">
     <h2>Phase 4 — Data and research</h2>
-    <p class="small">Research reports below use synthetic replay, not live evidence. Provider availability requires a successful connection.</p>
+    <p class="small">Research reports below may use synthetic replay and do not establish real market evidence.</p>
     <div class="row"><button id="p4Inventory" class="secondary">Dataset inventory</button><button id="p4Reliability" class="secondary">Provider reliability</button><button id="p4Research" class="secondary">Cross-asset &amp; research</button><button id="p4Stress" class="secondary">Portfolio stress</button></div>
   </section>
 
@@ -207,99 +191,6 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
     <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
   </section>
 </main>
-<script>
-const $ = id => document.getElementById(id);
-const out = (o) => { $('output').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 2); };
-async function post(path, body) {
-  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
-  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
-}
-function badge(text, cls){ return `<span class="badge ${cls||''}">${text}</span>`; }
-async function refresh() {
-  try {
-    const s = await (await fetch('/api/state')).json();
-    $('sysline').textContent = s.system + ' · ' + s.version;
-    $('feednote').textContent = s.feed_label + ' · ' + s.feed_source;
-    $('badges').innerHTML =
-      badge('PAPER: INTERNAL ENGINE', 'ok') + ' ' +
-      (s.live.armed ? badge('LIVE: ARMED via '+s.live.platform,'bad') : badge('LIVE: DISABLED — PAPER ONLY','warn')) + ' ' +
-      (s.kill_switch_active ? badge('KILL SWITCH ACTIVE','bad') : badge('Kill switch off','ok'));
-    const L = s.live;
-    $('liveBadges').innerHTML =
-      badge(L.platform ? ('Platform: '+L.platform) : 'No platform connected', L.connected?'ok':'warn') + ' ' +
-      badge(L.connected ? 'CONNECTED' : 'NOT CONNECTED', L.connected?'ok':'warn') + ' ' +
-      badge(L.armed ? 'ARMED' : 'NOT ARMED', L.armed?'bad':'') +
-      (L.next_step ? `<p class="small">${L.next_step}</p>` : '');
-    $('riskBadges').innerHTML = badge('Policy '+s.risk_policy.version) + ' ' +
-      badge('Max order '+s.risk_policy.max_order_notional) + ' ' +
-      badge(s.risk_policy.live_trading_enabled ? 'Risk gate: LIVE permitted' : 'Risk gate: LIVE not permitted', s.risk_policy.live_trading_enabled?'warn':'');
-    $('accounts').innerHTML = '<table><tr><th>Account</th><th>Cohort</th><th>Cash</th><th>Equity*</th><th>Fees</th><th>Positions</th></tr>' +
-      s.paper_accounts.map(a=>`<tr><td>${a.account_id}<br><span class="small">${a.strategy_id} ${a.model_version}</span></td><td>${a.cohort}</td><td>${a.cash}</td><td>${a.equity_marked}</td><td>${a.fees_paid}</td><td>${a.positions.map(p=>p.instrument_id+' '+p.qty).join(', ')||'—'}</td></tr>`).join('') + '</table><p class="small">*marked at synthetic replay prices</p>';
-    $('instruments').innerHTML = '<table><tr><th>Instrument</th><th>Class</th><th>Replay mark</th><th>Tick / Lot / Mult</th></tr>' +
-      s.instruments.map(i=>`<tr><td>${i.instrument_id}</td><td>${i.asset_class}</td><td>${s.marks_synthetic_replay[i.instrument_id]}</td><td>${i.tick_size} / ${i.lot_step} / ×${i.contract_multiplier}</td></tr>`).join('') + '</table>';
-    $('decisions').innerHTML = s.recent_decisions.length ? '<table><tr><th>Time (UTC)</th><th>State</th><th>Reasons</th></tr>' +
-      s.recent_decisions.map(d=>`<tr><td class="mono">${d.ts}</td><td>${d.payload.state}</td><td class="mono">${(d.payload.reasons||[]).join('; ')}</td></tr>`).join('') + '</table>'
-      : '<p class="small">No decisions yet — run an evaluation cycle.</p>';
-  } catch(e) { out('Refresh failed: '+e.message); }
-}
-$('btnRefresh').onclick = refresh;
-$('btnCycle').onclick = async () => { try { out(await post('/api/cycle', {})); } catch(e){ out('Error: '+e.message); } refresh(); };
-$('btnBacktest').onclick = async () => { try { out(await post('/api/backtest', {instrument_id:'EURUSD.SPOT'})); } catch(e){ out('Error: '+e.message); } refresh(); };
-$('btnKill').onclick = async () => { if (confirm('Emergency stop: block all new orders?')) { try{ out(await post('/api/kill-switch',{active:true})); }catch(e){out(e.message);} refresh(); } };
-$('btnKillOff').onclick = async () => { const c = prompt('Type CONFIRM to reset the emergency stop:'); if(c==='CONFIRM'){ try{ out(await post('/api/kill-switch',{active:false,confirm:c})); }catch(e){out(e.message);} refresh(); } };
-$('btnLiveConnect').onclick = async () => { try { out(await post('/api/live/connect', {
-  platform:$('livePlatform').value, login:$('liveLogin').value, password:$('livePassword').value,
-  server:$('liveServer').value, host:$('liveHost').value, port:Number($('livePort').value||9050),
-  terminal_path:$('livePath').value })); $('livePassword').value=''; } catch(e){ out('Connect error: '+e.message); } refresh(); };
-$('btnLiveDisconnect').onclick = async () => { try{ out(await post('/api/live/disconnect',{})); }catch(e){ out(e.message);} refresh(); };
-$('btnLiveAuthorise').onclick = async () => { try { out(await post('/api/live/authorise', {
-  authorised_by:'owner', capital_mandate:Number($('liveCapital').value), max_daily_loss:Number($('liveMaxLoss').value),
-  instruments:$('liveInstruments').value.split(',').map(x=>x.trim()).filter(Boolean), confirm:$('liveConfirm').value })); } catch(e){ out('Authorise error: '+e.message); } refresh(); };
-$('btnLiveDisarm').onclick = async () => { try{ out(await post('/api/live/disarm',{})); }catch(e){ out(e.message);} refresh(); };
-async function loadMarkets(){
-  const m = await (await fetch('/api/markets')).json();
-  const sel = $('v2Instrument');
-  if (!sel.options.length) m.instruments.forEach(i=>{ const o=document.createElement('option'); o.value=i.instrument_id; o.textContent=i.instrument_id+' ('+i.asset_class+')'; sel.appendChild(o); });
-  $('markets').innerHTML = '<table><tr><th>Instrument</th><th>Class</th><th>Research</th><th>Live route</th></tr>' +
-    m.eligibility.map(e=>`<tr><td>${e.instrument_id}</td><td>${e.asset_class}</td><td>${e.research_eligible?e.data_quality_label:'NO'}</td><td>${e.broker_route}</td></tr>`).join('') + '</table>';
-}
-$('btnMarkets').onclick = async()=>{ try{ await loadMarkets(); out('Markets loaded below.'); }catch(e){ out(e.message);} };
-$('btnCycleV2').onclick = async()=>{ try{ out(await post('/api/cycle-v2',{instrument_id:$('v2Instrument').value})); }catch(e){ out('Error: '+e.message);} refresh(); };
-$('btnResolve').onclick = async()=>{ try{ const r=await post('/api/predictions/resolve',{}); out(r); loadPredictions(); }catch(e){ out(e.message);} };
-async function loadPredictions(){
-  const p = await (await fetch('/api/predictions')).json();
-  $('predictions').innerHTML = p.predictions.length ? '<table><tr><th>Time</th><th>Instrument</th><th>Side</th><th>P(side)*</th><th>Outcome</th></tr>' +
-    p.predictions.map(x=>{const q=x.payload; return `<tr><td class="mono">${x.ts}</td><td>${q.instrument_id||'—'}</td><td>${q.side||'—'}</td><td>${q.probability_of_side??'—'}</td><td>${q.resolution?('correct='+(q.resolution.correct)):'open'}</td></tr>`;}).join('') +
-    '</table><p class="small">*uncalibrated transform — not a calibrated probability.</p>'
-    : '<p class="small">No predictions yet — run a verification cycle that produces a candidate.</p>';
-}
-$('btnPredictions').onclick = async()=>{ try{ await loadPredictions(); }catch(e){ out(e.message);} };
-$('btnPortfolio').onclick = async()=>{ try{ const p=await (await fetch('/api/portfolio')).json(); out(p.portfolio); $('portfolio').innerHTML='<p class="small">Gross '+p.portfolio.exposures.gross_exposure+' · HHI '+p.portfolio.exposures.concentration_hhi_by_asset+' · Stress P&amp;L '+p.portfolio.stress.stress_pnl_total+' · Margin used '+p.portfolio.margin.margin_used+'</p>'; }catch(e){ out(e.message);} };
-$('btnDataHealth').onclick = async()=>{ try{ const d=await (await fetch('/api/data/health')).json(); out(d.data_centre); $('datahealth').innerHTML='<table><tr><th>Provider</th><th>Status</th><th>Calls/Failures</th><th>Last error</th></tr>'+d.data_centre.providers.map(p=>`<tr><td>${p.provider}</td><td>${p.status}</td><td>${p.calls||0}/${p.failures||0}</td><td class="mono">${(p.last_error||'').slice(0,80)}</td></tr>`).join('')+'</table>'; }catch(e){ out(e.message);} };
-$('btnDataReset').onclick = async()=>{ try{ out(await post('/api/data/reset-health',{})); }catch(e){ out(e.message);} };
-$('btnLab').onclick = async()=>{ try{ const l=await (await fetch('/api/lab?instrument_id='+encodeURIComponent($('v2Instrument').value||'EURUSD.SPOT'))).json(); out(l.lab); $('lab').innerHTML='<p class="small">Trials: '+l.lab.sensitivity.n_trials+' · Drift: '+l.lab.drift.drift+' · Benchmark return: '+(l.lab.benchmark.buy_hold_return_pct??'—')+'%</p>'; }catch(e){ out(e.message);} };
-$('btnObs').onclick = async()=>{ try{ const d=await (await fetch('/api/data/observations?limit=15')).json(); out(d);
-  $('observations').innerHTML='<table><tr><th>Instrument</th><th>Source</th><th>Label</th><th>Observed (UTC)</th><th>Latency ms</th><th>Quality</th></tr>'+
-  d.observations.map(o=>{const q=o.payload; return `<tr><td>${q.instrument_id}</td><td>${q.source}</td><td>${q.label}</td><td class="mono">${q.observation_ts}</td><td>${q.received_latency_ms??'—'}</td><td>${q.quality_ok?'OK':'ISSUES'}</td></tr>`;}).join('')+'</table>'; }catch(e){ out(e.message);} };
-$('btnResearch3').onclick = async()=>{ try{ const r=await (await fetch('/api/research?instrument_id='+encodeURIComponent($('v2Instrument').value||'EURUSD.SPOT'))).json(); out(r.research);
-  $('research3').innerHTML='<p class="small">Regime transition: '+JSON.stringify(r.research.regime_transition)+'</p><table><tr><th>Discipline</th><th>Stance</th><th>Confidence</th><th>Key findings</th></tr>'+
-  r.research.disciplines.map(d=>`<tr><td>${d.discipline}</td><td>${d.stance}</td><td>${d.confidence??'—'}</td><td class="mono">${(d.findings||[]).slice(0,2).join(' · ')}</td></tr>`).join('')+'</table>'; }catch(e){ out(e.message);} };
-$('btnModelPerf').onclick = async()=>{ try{ const m=await (await fetch('/api/models/performance')).json(); out(m.model_performance); const p=m.model_performance;
-  $('modelperf').innerHTML='<p class="small">Resolved n='+p.n_resolved_with_probability+' · Brier '+(p.brier.brier??'—')+' · LogLoss '+(p.log_loss.log_loss??'—')+' · ECE '+(p.calibration.ece??'—')+' · Promotion gate: '+(p.champion_promotion_gate?JSON.stringify(p.champion_promotion_gate.reasons):'n/a')+'</p>'; }catch(e){ out(e.message);} };
-$('btnAdvPort').onclick = async()=>{ try{ const p=await (await fetch('/api/portfolio/advanced')).json(); out(p.portfolio); const a=p.portfolio;
-  $('advport').innerHTML='<p class="small">VaR% '+(a.tail_risk.var_pct??'—')+' · ES% '+(a.tail_risk.expected_shortfall_pct??'—')+' · Worst liquidity days '+a.liquidity.worst_days_to_liquidate+' · Margin stress loss '+a.margin_stress.stress_loss+' (breach: '+a.margin_stress.breaches_cash+') · Clusters '+JSON.stringify(a.clusters.clusters)+'</p>'; }catch(e){ out(e.message);} };
-$('btnDiscovery').onclick = async()=>{ try{ const d=await (await fetch('/api/discovery')).json(); out(d.discovery); const x=d.discovery;
-  $('discovery').innerHTML='<p class="small">Tested '+x.hypotheses_tested+' · supported-in-sample '+x.supported_in_sample+' · rejected '+x.rejected+' · Overfit suspected: '+x.overfitting.overfit_suspected+'</p>'; }catch(e){ out(e.message);} };
-for (const [id,path] of [['p4Inventory','/api/data/inventory'], ['p4Reliability','/api/data/reliability'], ['p4Research','/api/phase4/research'], ['p4Stress','/api/phase4/portfolio-stress']]) {
-  $(id).onclick = async()=>{ try { const r = await fetch(path); if (!r.ok) throw new Error('HTTP '+r.status); out(await r.json()); } catch(e) { out(e.message); } };
-}
-$('archiveCycle').onclick = async()=>{ try { const r=await post('/api/predictions/archive/cycle',{instrument_id:$('v2Instrument').value,source:$('archiveSource').value.trim()}); $('archivePredictionResult').textContent=JSON.stringify(r,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
-$('archiveResolve').onclick = async()=>{ try { const r=await post('/api/predictions/archive/resolve',{}); $('archivePredictionResult').textContent=JSON.stringify(r,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
-$('archiveReport').onclick = async()=>{ try { const r=await fetch('/api/predictions/archive/performance'); const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); $('archivePredictionResult').textContent=JSON.stringify(d,null,2); } catch(e) { $('archivePredictionResult').textContent=e.message; } };
-$('p4bArchive').onclick = async()=>{ try { const r=await fetch('/api/data/archive-status'); if(!r.ok) throw new Error('HTTP '+r.status); $('p4bArchiveResult').textContent=JSON.stringify(await r.json(),null,2); } catch(e) { $('p4bArchiveResult').textContent=e.message; } };
-loadMarkets().catch(()=>{});
-refresh();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
-</script>
+<script src="/dashboard.js" defer></script>
 </body>
 </html>

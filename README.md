@@ -38,10 +38,11 @@ python3 scripts/backup.py                    # ledger backup + audit export
 ```
 
 Protected API routes require distinct reader/operator token files; with no
-credentials configured they fail closed. The static development dashboard does
-not currently provide token entry; an authenticated local client or independently
-reviewed private gateway is needed. Do not expose the server to the Internet.
-See `docs/04_handoff_iphone.md` and the latest Phase 4B verification report.
+credentials configured they fail closed. The local development dashboard accepts
+a reader or operator token into page memory, clears its input, and never stores it
+in browser storage. Lock or close the page after use. Staging does not serve the
+dashboard. Do not expose the server to the Internet; it is not production-ready.
+See `docs/04_handoff_iphone.md` and `docs/27_phase4b_dashboard_security.md`.
 
 ## What’s implemented (Milestone 1 vertical slice)
 

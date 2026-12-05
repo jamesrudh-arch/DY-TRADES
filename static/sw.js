@@ -1,10 +1,9 @@
-/* Minimal PWA shell cache. API responses are never cached. */
-const CACHE = 'nexus-ai-v1';
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])));
-  self.skipWaiting();
-});
-self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('/api/')) return; // always network for API
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+/* Retire the old offline shell: never serve a cached dashboard or API. */
+self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    await Promise.all((await caches.keys()).filter(k => k.startsWith('nexus-ai-')).map(k => caches.delete(k)));
+    await self.clients.claim();
+    await self.registration.unregister();
+  })());
 });

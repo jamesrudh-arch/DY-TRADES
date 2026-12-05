@@ -428,7 +428,7 @@ class NexusEngine:
                 "gap": gap_risk(positions, bars, marks), "funding": funding_stress(positions, marks),
                 "note": "Hypothetical shocks on a synthetic-marked paper book, not observed crises."}
 
-    def portfolio_snapshot(self) -> dict:
+    def portfolio_snapshot(self, *, persist: bool = True) -> dict:
         from .portfolio import correlations, exposures as pf_exposures, margin_utilisation, stress_test
         marks = self.latest_marks()
         acct = self.paper.get_account("paper-champion-momentum")
@@ -441,7 +441,8 @@ class NexusEngine:
                 "margin": margin_utilisation(acct.cash, positions, marks),
                 "positions": positions,
                 "note": "Marks are synthetic replay; correlations/stress are methodology on labelled data."}
-        self.store.save_portfolio_snapshot(snap)
+        if persist:
+            self.store.save_portfolio_snapshot(snap)
         return snap
 
     def lab_run(self, instrument_id: str) -> dict:
@@ -479,7 +480,7 @@ class NexusEngine:
         report["experiments_run_total"] = self.store.counts().get("experiments_run", 0)
         return report
 
-    def advanced_portfolio(self) -> dict:
+    def advanced_portfolio(self, *, persist: bool = True) -> dict:
         from .portfolio import advanced_portfolio_report
         marks = self.latest_marks()
         acct = self.paper.get_account("paper-champion-momentum")
@@ -487,7 +488,8 @@ class NexusEngine:
                      for iid, p in acct.positions.items() if p.qty != 0]
         bars_by = {iid: self.feed.bars(iid, n=120) for iid in inst_mod.INSTRUMENTS}
         report = advanced_portfolio_report(positions, bars_by, marks, acct.cash)
-        self.store.save_portfolio_snapshot(report)
+        if persist:
+            self.store.save_portfolio_snapshot(report)
         return report
 
     def discovery_run(self) -> dict:

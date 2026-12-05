@@ -28,13 +28,13 @@ if environment() == "staging":
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
 
 
-def _open_configured_history():
+def _open_configured_history(*, readonly=False):
     """Never create an archive implicitly through an HTTP request."""
     from .history_store import HistoryStore
     path = os.environ.get("NEXUS_HISTORY_DB")
     if not path or path == ":memory:" or not Path(path).is_file():
         raise ValueError("persistent archive not configured or not found")
-    return HistoryStore(path)
+    return HistoryStore(path, readonly=readonly)
 
 
 class RateLimiter:
@@ -89,6 +89,10 @@ class Handler(BaseHTTPRequestHandler):
         data = p.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
 
@@ -102,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         if not local or not client:
             self._json({"error": "forbidden"}, 403)
             return False
-        if not staging and method == "GET" and path in ("/", "/manifest.webmanifest", "/sw.js", "/api/health"):
+        if not staging and method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js", "/api/health"):
             return True
         try:
             role = role_for(self.headers.get("X-Api-Token", ""))
@@ -111,7 +115,8 @@ class Handler(BaseHTTPRequestHandler):
         allowed_paths = READ_PATHS if method == "GET" else WRITE_PATHS
         safe_path = path if path in READ_PATHS or path in WRITE_PATHS else "OTHER"
         blocked_live = path in ("/api/live/connect", "/api/live/authorise", "/api/live/order")
-        status = 401 if role is None else 403 if blocked_live or (staging and path not in allowed_paths) or (method != "GET" and role != "operator") else 200
+        mutating_get = method == "GET" and path in ("/api/lab", "/api/discovery")
+        status = 401 if role is None else 403 if blocked_live or (staging and path not in allowed_paths) or ((method != "GET" or mutating_get) and role != "operator") else 200
         try:
             # Never log token, body, query string or arbitrary path text.
             ENGINE.store.log("staging_access", {"method": method, "path": safe_path,
@@ -189,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
         if path == "/":
             return self._static("index.html", "text/html; charset=utf-8")
+        if path == "/dashboard.js":
+            return self._static("dashboard.js", "text/javascript; charset=utf-8")
         if path == "/manifest.webmanifest":
             return self._static("manifest.webmanifest", "application/manifest+json")
         if path == "/sw.js":
@@ -196,7 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             return self._json({"ok": True, "service": "nexus-ai",
                                "feed": "SYNTHETIC_REPLAY",
-                               "live": ENGINE.live.state_dict()})
+                               "live": {"live_available": not ENGINE.live.paper_only,
+                                        "paper_only": ENGINE.live.paper_only}})
         if path == "/api/state":
             return self._json(ENGINE.dashboard_state())
         if path == "/api/decisions":
@@ -216,13 +224,13 @@ class Handler(BaseHTTPRequestHandler):
                                "eligibility": [_inst.eligibility(i, sources) for i in items],
                                "asset_classes": _inst.asset_classes()})
         if path == "/api/portfolio":
-            return self._json({"portfolio": ENGINE.portfolio_snapshot()})
+            return self._json({"portfolio": ENGINE.portfolio_snapshot(persist=False)})
         if path in ("/api/predictions/archive", "/api/predictions/archive/performance"):
             try:
                 from .accountability import PredictionLedger
-                history = _open_configured_history()
+                history = _open_configured_history(readonly=True)
                 try:
-                    ledger = PredictionLedger(history)
+                    ledger = PredictionLedger(history, initialize=False)
                     if path.endswith("/performance"):
                         from .archive_reporting import prediction_report
                         return self._json(prediction_report(ledger))
@@ -254,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/models/performance":
             return self._json({"model_performance": ENGINE.model_performance()})
         if path == "/api/portfolio/advanced":
-            return self._json({"portfolio": ENGINE.advanced_portfolio()})
+            return self._json({"portfolio": ENGINE.advanced_portfolio(persist=False)})
         if path == "/api/discovery":
             return self._json({"discovery": ENGINE.discovery_run()})
         if path == "/api/research":

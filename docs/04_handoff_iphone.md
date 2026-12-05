@@ -5,8 +5,9 @@ Phase 4B is paper-only; live connection, authorization, orders and promotion
 are disabled. No broker credentials should be entered.
 
 The server binds loopback only. Protected endpoints require separate reader and
-operator token files, and staging has a narrow allowlist. The current static
-browser dashboard does not support direct token entry. It is not ready for
+operator token files, and staging has a narrow allowlist which does not serve the
+dashboard. The development dashboard accepts a local token in page memory;
+its reader/operator selector does not grant authorization. It is not ready for
 remote iPhone use without a separately reviewed private authenticated gateway,
 TLS, individual access controls and appropriate content security review. Do
 not forward the server publicly merely to use the phone. The backend worker is

@@ -113,14 +113,21 @@ def _validate(b: Bar, instrument: str, source: str, interval: int,
 class HistoryStore:
     """Thread-safe, transactional SQLite bar archive; one writer per batch."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, readonly: bool = False):
         self.path = str(path)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        if readonly:
+            if self.path == ':memory:' or not Path(path).is_file():
+                raise ValueError('existing archive required for read-only access')
+            self._conn = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True,
+                                         timeout=10, check_same_thread=False)
+        else:
+            self._conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         self._conn.execute("PRAGMA busy_timeout=10000")
         self._conn.execute("PRAGMA recursive_triggers=ON")
-        self._conn.executescript(SCHEMA)
-        self._conn.commit()
+        if not readonly:
+            self._conn.executescript(SCHEMA)
+            self._conn.commit()
 
     def close(self):
         with self._lock:

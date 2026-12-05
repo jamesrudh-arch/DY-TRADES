@@ -57,11 +57,12 @@ BEGIN SELECT RAISE(ABORT, 'resolutions are append-only'); END;
 
 
 class PredictionLedger:
-    def __init__(self, history: HistoryStore):
+    def __init__(self, history: HistoryStore, *, initialize: bool = True):
         self.history = history
-        with history._lock:
-            history._conn.executescript(SCHEMA)
-            history._conn.commit()
+        if initialize:
+            with history._lock:
+                history._conn.executescript(SCHEMA)
+                history._conn.commit()
 
     def create(self, *, prediction_id: str, prediction_ts: datetime,
                instrument_id: str, entry_observation_id: str,
