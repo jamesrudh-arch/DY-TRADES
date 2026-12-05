@@ -230,6 +230,78 @@ def advanced_portfolio_report(positions: List[dict], bars_by_instrument: Dict[st
             "note": "Computed on labelled (possibly synthetic replay) bars — methodology, not live risk truth."}
 
 
+CRISIS_SCENARIOS = {
+    # Hypothetical shock vectors by asset class (labelled hypothetical).
+    "COVID_2020_STYLE": {"EQUITY": -0.30, "ETF": -0.30, "INDEX": -0.30, "CRYPTO": -0.45,
+                         "FUTURES": -0.20, "METAL": +0.05, "ENERGY": -0.40, "AGRI": -0.10,
+                         "FX": -0.03, "FIXED_INCOME": +0.08, "OPTION": -0.60},
+    "RATE_SHOCK_2022_STYLE": {"EQUITY": -0.20, "ETF": -0.18, "INDEX": -0.20, "CRYPTO": -0.35,
+                              "FUTURES": -0.12, "METAL": -0.10, "ENERGY": +0.10, "AGRI": +0.05,
+                              "FX": -0.02, "FIXED_INCOME": -0.15, "OPTION": -0.40},
+    "LIQUIDITY_CRUNCH": {"EQUITY": -0.15, "ETF": -0.15, "INDEX": -0.15, "CRYPTO": -0.50,
+                        "FUTURES": -0.10, "METAL": -0.20, "ENERGY": -0.25, "AGRI": -0.15,
+                        "FX": -0.05, "FIXED_INCOME": -0.05, "OPTION": -0.70},
+}
+
+
+def crisis_simulations(positions: List[dict], marks: Dict[str, float],
+                       scenarios: Optional[dict] = None) -> dict:
+    scenarios = scenarios or CRISIS_SCENARIOS
+    results = {}
+    for name, shocks in scenarios.items():
+        total = 0.0
+        for p in positions:
+            inst = inst_mod.get(p["instrument_id"])
+            mark = marks.get(p["instrument_id"], inst.start_price)
+            shock = shocks.get(inst.asset_class, -0.15)
+            total += p["qty"] * mark * shock * inst.contract_multiplier
+        results[name] = {"pnl": round(total, 2),
+                         "kind": "HYPOTHETICAL_SCENARIO (not observed data)"}
+    return {"scenarios": results,
+            "note": "Shock vectors are stylised hypotheticals inspired by historical episodes — "
+                    "not replays of actual crisis data. Compare magnitudes, not predictions."}
+
+
+def gap_risk(positions: List[dict], bars_by_instrument: Dict[str, List[Bar]],
+             marks: Dict[str, float]) -> dict:
+    """Gap risk from each instrument's own historical overnight/largest-move distribution."""
+    out = []
+    for p in positions:
+        bl = bars_by_instrument.get(p["instrument_id"], [])
+        if len(bl) < 20:
+            out.append({"instrument_id": p["instrument_id"], "gap_risk": None})
+            continue
+        c = [b.close for b in bl]
+        rets = sorted(abs(c[i] / c[i - 1] - 1) for i in range(1, len(c)))
+        p99 = rets[int(0.99 * (len(rets) - 1))]
+        inst = inst_mod.get(p["instrument_id"])
+        mark = marks.get(p["instrument_id"], inst.start_price)
+        worst = abs(p["qty"]) * mark * p99 * inst.contract_multiplier
+        out.append({"instrument_id": p["instrument_id"],
+                    "hist_1pct_abs_move_pct": round(p99 * 100, 2),
+                    "gap_loss_at_1pct_move": round(worst, 2)})
+    return {"per_position": out,
+            "total_gap_loss_1pct": round(sum(o.get("gap_loss_at_1pct_move") or 0 for o in out), 2),
+            "note": "1-in-100 historical absolute move per instrument, applied adversely to direction."}
+
+
+def funding_stress(positions: List[dict], marks: Dict[str, float],
+                   stressed_rate_bps_per_period: float = 50.0, periods: int = 9) -> dict:
+    """Cost if perp funding spikes to stressed rate for `periods` (longs pay)."""
+    total = 0.0; rows = []
+    for p in positions:
+        inst = inst_mod.get(p["instrument_id"])
+        if not inst.funding_applies:
+            continue
+        mark = marks.get(p["instrument_id"], inst.start_price)
+        cost = -p["qty"] * mark * inst.contract_multiplier * stressed_rate_bps_per_period / 10_000.0 * periods
+        total += cost
+        rows.append({"instrument_id": p["instrument_id"], "funding_cash_stressed": round(cost, 2)})
+    return {"per_position": rows, "total_funding_cash": round(total, 2),
+            "assumption": f"{stressed_rate_bps_per_period} bps × {periods} periods (3 days at 8h)",
+            "note": "Only funding_applies instruments (crypto perps) are charged."}
+
+
 def portfolio_fit_check(candidate_instrument: str, side: str, proposed_notional: float,
                         positions: List[dict], marks: Dict[str, float],
                         max_position_notional: float = 500_000.0,

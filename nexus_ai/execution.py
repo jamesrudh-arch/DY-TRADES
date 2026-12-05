@@ -43,8 +43,10 @@ class LiveAuthorisation:
 class LiveSession:
     """Owns the optional live connection. Paper trading works without it."""
 
-    def __init__(self, risk_gate: RiskGate, adapter: Optional[BrokerAdapter] = None):
+    def __init__(self, risk_gate: RiskGate, adapter: Optional[BrokerAdapter] = None, *, paper_only: bool = True):
         self.risk = risk_gate
+        # Phase 4 is unconditionally paper-only; no runtime opt-out.
+        self.paper_only = True
         self.adapter = adapter
         self.config: Optional[BrokerConfig] = None
         self.status: Optional[ConnectionStatus] = None
@@ -77,6 +79,8 @@ class LiveSession:
 
     # -- authorisation ------------------------------------------------------
     def authorise(self, auth: LiveAuthorisation):
+        if self.paper_only:
+            raise LiveNotArmed("PHASE4_PAPER_ONLY: live authorisation disabled")
         if not self.adapter or not self.adapter.is_connected():
             raise LiveNotArmed("cannot authorise live: no platform connected "
                                "(connect MT4/MT5 first and test the connection)")
@@ -97,7 +101,8 @@ class LiveSession:
 
     def state_dict(self):
         return {
-            "live_available": True,  # it is an option once a platform connects
+            "live_available": not self.paper_only,
+            "paper_only": self.paper_only,
             "platform": self.config.platform if self.config else None,
             "connected": bool(self.adapter and self.adapter.is_connected()),
             "armed": self.armed,
@@ -109,7 +114,7 @@ class LiveSession:
                               if self.authorisation else None),
             "config_public": self.config.public_dict() if self.config else None,
             "unknown_outcomes": list(self.unknown_outcomes),
-            "next_step": (None if self.armed else
+            "next_step": ("Phase 4: paper-only; live execution disabled." if self.paper_only else None if self.armed else
                           "Connect MT4/MT5, then authorise a live mandate to arm live trading."
                           if (self.adapter and self.adapter.is_connected()) else
                           "Connect a platform (MT4/MT5) to enable the live option. Paper trading works now."),
@@ -117,6 +122,8 @@ class LiveSession:
 
     # -- order routing --------------------------------------------------------
     def submit_live(self, intent: OrderIntent, quote, risk_verdict) -> dict:
+        if self.paper_only:
+            raise LiveNotArmed("PHASE4_PAPER_ONLY: live submission disabled")
         if not self.armed:
             raise LiveNotArmed("live trading is not armed (connect + authorise first)")
         if not risk_verdict.approved:

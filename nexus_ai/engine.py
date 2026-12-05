@@ -32,8 +32,8 @@ class NexusEngine:
         self.seed = seed
         self.paper = PaperEngine()
         self.risk = RiskGate(RiskPolicy())
-        self.live = LiveSession(self.risk)
-        self.registry = ModelRegistry()
+        self.live = LiveSession(self.risk, paper_only=True)
+        self.registry = ModelRegistry(promotion_enabled=False)
         self._seed_accounts_and_models()
 
     def _seed_accounts_and_models(self):
@@ -57,7 +57,7 @@ class NexusEngine:
         self.registry._history["momentum-20"] = ["v1"]
         self.store.log("engine_started", {"mode": "PAPER_INTERNAL",
                                           "feed": "SYNTHETIC_REPLAY",
-                                          "live_option": "MT4/MT5 via connect+authorise"})
+                                          "live_option": "DISABLED_PHASE4_PAPER_ONLY"})
 
     # -- one full cycle for one instrument --------------------------------
     def run_cycle(self, instrument_id: str, n_bars: int = 120) -> dict:
@@ -142,16 +142,54 @@ class NexusEngine:
     def data_feed(self):
         """Shared FailoverFeed (Binance public → Stooq → labelled replay)."""
         if getattr(self, "_failover", None) is None:
-            from .real_data import BinanceRestFeed, FailoverFeed, StooqFeed
+            from .real_data import BinanceRestFeed, FailoverFeed, KrakenFeed, StooqFeed
             self._binance = BinanceRestFeed()
+            self._kraken = KrakenFeed()
             self._stooq = StooqFeed()
-            self._failover = FailoverFeed([self._binance, self._stooq],
+            self._failover = FailoverFeed([self._binance, self._kraken, self._stooq],
                                           replay=self.feed, allow_synthetic_fallback=True)
         return self._failover
 
+    def dataset_inventory(self) -> dict:
+        """Historical dataset inventory from the observation ledger."""
+        from collections import Counter
+        rows = self.store.recent_observations(1000)
+        groups: Dict[str, dict] = {}
+        for r in reversed(rows):
+            p = r["payload"]
+            key = f"{p.get('instrument_id')}|{p.get('source')}|{p.get('label')}"
+            g = groups.setdefault(key, {"instrument_id": p.get("instrument_id"),
+                                        "source": p.get("source"), "label": p.get("label"),
+                                        "observations": 0, "lineages": set(),
+                                        "first_seen": r["ts"], "last_seen": r["ts"],
+                                        "latest_n_bars": p.get("n_bars")})
+            g["observations"] += 1
+            if p.get("lineage"):
+                g["lineages"].add(p["lineage"])
+            g["last_seen"] = r["ts"]
+        out = []
+        for g in groups.values():
+            g = dict(g); g["lineages"] = sorted(g.pop("lineages"))
+            out.append(g)
+        return {"datasets": out, "total_observations": len(rows),
+                "note": "Inventory of datasets actually fetched/observed by this process. "
+                        "Lineage hash identifies dataset version."}
+
+    def provider_reliability(self) -> dict:
+        from .real_data import reliability_score
+        feed = self.data_feed
+        scores = []
+        for p in getattr(feed, "providers", []):
+            h = getattr(p, "health", None)
+            if h:
+                scores.append(reliability_score(h))
+        return {"providers": scores, "last_latency_ms": feed.last_latency_ms,
+                "note": "Scores from this process's observed calls only. DOWN in this "
+                        "sandbox = egress blocked, not provider outage evidence."}
+
     def data_health(self) -> dict:
         feed = self.data_feed
-        sources = {"BINANCE_PUBLIC", "STOOQ", "SYNTHETIC_REPLAY"}
+        sources = {"BINANCE_PUBLIC", "KRAKEN_PUBLIC", "STOOQ", "SYNTHETIC_REPLAY"}
         return {"providers": feed.health(), "last_provider": feed.last_provider,
                 "last_label": feed.last_label,
                 "instruments_eligible": [inst_mod.eligibility(i, sources)
@@ -175,9 +213,13 @@ class NexusEngine:
             self.store.save_incident("data_all_providers_failed",
                                      {"instrument_id": instrument_id, "error": str(e)})
             bars = self.feed.bars(instrument_id, n=n_bars)
+            feed.last_provider = feed.last_label = "SYNTHETIC_REPLAY"
+            feed.last_latency_ms = None
         provider_label = feed.last_label or (bars[0].source if bars else None)
-        quote = self.feed.latest_quote(instrument_id, bars=bars) \
-            if provider_label and "SYNTHETIC" in str(provider_label) else None
+        quote = self.feed.latest_quote(instrument_id, bars=bars,
+                                       now=bars[-1].ts + (bars[-1].ts - bars[-2].ts)) \
+            if provider_label and "SYNTHETIC" in str(provider_label) and len(bars) >= 2 else None
+        derived_quote = quote is None
         if quote is None:
             # real bars: derive quote from last close (labelled by bar source)
             from .market_data import Quote as _Q
@@ -185,14 +227,18 @@ class NexusEngine:
             half = max(inst.max_spread_bps * 0.15, 1.0) / 2.0 / 10_000.0
             quote = _Q(instrument_id, round(last.close * (1 - half), 8),
                        round(last.close * (1 + half), 8), last.ts, last.seq + 1,
-                       source=bars[0].source, receive_ts=last.ts)
+                       source="DERIVED_FROM_" + bars[0].source, receive_ts=last.ts)
         quality = quality_report(bars, quote)
+        if derived_quote:
+            quality["issues"].append("MODELLED_QUOTE_NOT_EXECUTABLE")
+            quality["ok"] = False
         from .real_data import Observation, classify_source, lineage_hash, verify_timestamps
         ts_check = verify_timestamps(bars, quote, now=quote.ts)
         lineage = lineage_hash(bars)
         obs = Observation(instrument_id=instrument_id,
                           source=bars[0].source if bars else (feed.last_provider or "UNKNOWN"),
-                          label=classify_source(bars[0].source) if bars else "SYNTHETIC_REPLAY",
+                          label=("CACHED" if bars and bars[0].source.startswith("CACHED") else
+                                 "SYNTHETIC_REPLAY" if bars and "SYNTHETIC" in bars[0].source else "HISTORICAL"),
                           observation_ts=quote.ts.isoformat(),
                           received_latency_ms=getattr(feed, "last_latency_ms", None),
                           quality_ok=quality["ok"] and ts_check["ok"],
@@ -234,12 +280,25 @@ class NexusEngine:
         p_up = quant.get("evidence", {}).get("p_up_uncalibrated")
         self.store.save_prediction(packet["candidate_id"], {
             "candidate_id": packet["candidate_id"],
-            "instrument_id": instrument_id, "side": packet["side"],
+            "instrument_id": instrument_id, "asset_class": inst.asset_class,
+            "data_source": bars[0].source if bars else None,
+            "data_label": obs.label, "lineage": lineage,
+            "side": packet["side"],
+            "prediction_ts_utc": quote.ts.isoformat(),
+            "entry_bar_ts_utc": bars[-1].ts.isoformat(),
+            "entry_close": bars[-1].close,
+            "bar_interval_seconds": ((bars[-1].ts - bars[-2].ts).total_seconds() if len(bars) >= 2 else None),
             "horizon_bars": 20, "as_of_bar_index": len(bars) - 1,
             "probability_up_uncalibrated": p_up,
             "probability_of_side": (p_up if packet["side"] == "BUY" else
                                     (1 - p_up if p_up is not None else None)),
             "expected_edge_bps": packet["expected_edge_bps"],
+            "expected_movement_bps": packet["expected_edge_bps"],
+            "supporting_evidence": [f"{r['discipline']}:{r['stance']}" for r in report["discipline_reports"] if r["stance"] == ("SUPPORT_BUY" if packet["side"] == "BUY" else "SUPPORT_SELL")],
+            "contradictory_evidence": report["gates"]["9_adversarial_review"]["counter_evidence"],
+            "discipline_contributions": {r["discipline"]: r["stance"] for r in report["discipline_reports"]},
+            "risk_assessment": {"portfolio_fit": fit, "spread_bps": round(quote.spread_bps, 2),
+                                "verification_state": report["state"]},
             "invalidation": packet["invalidation_conditions"],
             "model_version": packet["model_version"], "regime": report["regime"],
             "outcome_side": None})
@@ -274,42 +333,101 @@ class NexusEngine:
     def run_all_cycles_v2(self, n_bars: int = 120) -> List[dict]:
         return [self.run_cycle_v2(iid, n_bars=n_bars) for iid in inst_mod.INSTRUMENTS]
 
-    def resolve_predictions(self) -> dict:
-        """Resolve open predictions whose horizon has elapsed in the replay
-        bar series (evaluation only — never feeds trading decisions)."""
+    def resolve_predictions(self, outcome_bars: Optional[Dict[str, list]] = None,
+                            now: Optional[datetime] = None) -> dict:
+        """Resolve only against supplied, timestamp-aligned observed bars.
+
+        Never regenerate a replay or substitute another feed for outcomes.
+        The caller must supply the original source and complete closed bars.
+        Old predictions without entry timestamp and interval remain unresolved.
+        """
+        import math
+        from datetime import timedelta
+        now = now or datetime.now(timezone.utc)
+        outcome_bars = outcome_bars or {}
         resolved = 0
         for row in self.store.list_predictions(limit=200):
             p = row["payload"]
             if p.get("outcome_side") or p.get("resolution"):
                 continue
-            iid, idx, horizon = p.get("instrument_id"), p.get("as_of_bar_index"), p.get("horizon_bars", 20)
-            if iid is None or idx is None:
+            try:
+                entry_ts = datetime.fromisoformat(p["entry_bar_ts_utc"])
+                prediction_ts = datetime.fromisoformat(p["prediction_ts_utc"])
+                interval = float(p["bar_interval_seconds"])
+                horizon = int(p["horizon_bars"])
+                entry_price = float(p["entry_close"])
+                source = p["data_source"]
+                if (entry_ts.tzinfo is None or prediction_ts.tzinfo is None or now.tzinfo is None or
+                    not math.isfinite(interval) or interval <= 0 or horizon <= 0 or
+                    not math.isfinite(entry_price) or entry_price <= 0 or
+                    prediction_ts != entry_ts + timedelta(seconds=interval)):
+                    continue
+                bars = outcome_bars.get(p["instrument_id"], [])
+                by_ts = {}
+                for bar in bars:
+                    if bar.ts in by_ts:
+                        raise ValueError("duplicate timestamp")
+                    by_ts[bar.ts] = bar
+                entry = by_ts[entry_ts]
+                if entry.source != source or entry.instrument_id != p["instrument_id"] or entry.close != entry_price:
+                    continue
+                future = [by_ts[entry_ts + timedelta(seconds=interval * i)] for i in range(1, horizon + 1)]
+                if any(b.instrument_id != p["instrument_id"] or b.source != source or
+                       not all(math.isfinite(x) for x in (b.open, b.high, b.low, b.close, b.volume)) or
+                       min(b.open, b.high, b.low, b.close) <= 0 or b.volume < 0 or
+                       b.high < max(b.open, b.close, b.low) or b.low > min(b.open, b.close) for b in future):
+                    continue
+                if now < future[-1].ts + timedelta(seconds=interval):
+                    continue
+                exit_ = future[-1].close
+            except (KeyError, ValueError, TypeError, OverflowError):
                 continue
-            bars = self.feed.bars(iid, n=idx + horizon + 2)
-            if len(bars) <= idx + horizon:
+            # A flat outcome is neither up nor down and stays unresolved.
+            if exit_ == entry_price:
                 continue
-            entry, exit_ = bars[idx].close, bars[idx + horizon].close
-            outcome_side = "BUY" if exit_ >= entry else "SELL"
-            # find prediction row id by scanning with ids
-            resolved += 1
-            p["outcome_side"] = outcome_side
-            p["resolution"] = {"entry_close": entry, "exit_close": exit_,
-                               "correct": outcome_side == p.get("side"),
-                               "resolved_with": "SYNTHETIC_REPLAY bars (evaluation)"}
-            # persist via direct update keyed by candidate
+            outcome_side = "BUY" if exit_ > entry_price else "SELL"
+            resolution = {"entry_close": entry_price, "exit_close": exit_,
+                          "outcome_ts_utc": future[-1].ts.isoformat(),
+                          "resolved_at_utc": now.isoformat(), "source": source,
+                          "correct": outcome_side == p.get("side")}
             with self.store._lock:
-                rows = self.store._conn.execute(
-                    "SELECT id,payload FROM predictions").fetchall()
+                rows = self.store._conn.execute("SELECT id,payload FROM predictions").fetchall()
                 for rid, raw in rows:
-                    import json as _json
-                    pl = _json.loads(raw)
+                    import json
+                    pl = json.loads(raw)
                     if pl.get("candidate_id") == p.get("candidate_id") and not pl.get("resolution"):
-                        pl["outcome_side"] = outcome_side; pl["resolution"] = p["resolution"]
+                        pl["outcome_side"] = outcome_side
+                        pl["resolution"] = resolution
                         self.store._conn.execute("UPDATE predictions SET payload=? WHERE id=?",
-                                                 (_json.dumps(pl, default=str), rid))
+                                                 (json.dumps(pl, default=str), rid))
+                        resolved += 1
                 self.store._conn.commit()
         preds = [r["payload"] for r in self.store.list_predictions(limit=200)]
-        return {"resolved_this_call": resolved, "predictions": preds}
+        return {"resolved_this_call": resolved, "predictions": preds,
+                "note": "Only explicitly supplied matching closed outcome bars can resolve forecasts."}
+
+    def phase4_research_report(self) -> dict:
+        """Exploratory demonstration; data is explicitly synthetic, not evidence."""
+        from datetime import timedelta
+        from .cross_asset import cross_asset_report
+        from .discovery import scan_unusual_behaviour, competing_explanations
+        start = datetime(2020, 1, 1, tzinfo=timezone.utc)
+        series = {iid: self.feed.bars(iid, n=120, start=start) for iid in inst_mod.INSTRUMENTS}
+        return {"data_label": "SYNTHETIC_REPLAY", "cross_asset": cross_asset_report(series),
+                "unusual_behaviour": scan_unusual_behaviour(series),
+                "competing_explanations": [competing_explanations(iid, bars) for iid, bars in series.items()],
+                "note": "Synthetic pipeline demonstration only; no market relationship has been validated."}
+
+    def phase4_portfolio_stress(self) -> dict:
+        from .portfolio import crisis_simulations, gap_risk, funding_stress
+        acct = self.paper.get_account("paper-champion-momentum")
+        positions = [{"instrument_id": iid, "qty": p.qty} for iid, p in acct.positions.items() if p.qty]
+        marks = self.latest_marks()
+        bars = {p["instrument_id"]: self.feed.bars(p["instrument_id"], n=120) for p in positions}
+        return {"data_label": "SYNTHETIC_REPLAY", "position_count": len(positions),
+                "crisis": crisis_simulations(positions, marks),
+                "gap": gap_risk(positions, bars, marks), "funding": funding_stress(positions, marks),
+                "note": "Hypothetical shocks on a synthetic-marked paper book, not observed crises."}
 
     def portfolio_snapshot(self) -> dict:
         from .portfolio import correlations, exposures as pf_exposures, margin_utilisation, stress_test
@@ -346,11 +464,15 @@ class NexusEngine:
     def model_performance(self) -> dict:
         from .models_eval import model_performance_report
         preds = [r["payload"] for r in self.store.list_predictions(limit=500)]
-        report = model_performance_report(preds)
+        eligible = [p for p in preds if not p.get("resolution") or
+                    (p.get("entry_bar_ts_utc") and p["resolution"].get("outcome_ts_utc")
+                     and p["resolution"].get("source") == p.get("data_source"))]
+        report = model_performance_report(eligible)
+        report["excluded_legacy_resolutions"] = len(preds) - len(eligible)
         gate = None
         champ = self.registry.champion("momentum-20")
         if champ:
-            gate = self.registry.strict_promotion_gate("momentum-20", champ.version, preds)
+            gate = self.registry.strict_promotion_gate("momentum-20", champ.version, eligible)
         report["champion_promotion_gate"] = gate
         report["experiments_run_total"] = self.store.counts().get("experiments_run", 0)
         return report
@@ -445,7 +567,7 @@ class NexusEngine:
         return {
             "system": "NEXUS-AI vertical slice",
             "version": "0.1.0-vertical-slice",
-            "mode": "PAPER_INTERNAL (live optional via MT4/MT5 connect+authorise)",
+            "mode": "PAPER_ONLY_PHASE4 (live execution disabled)",
             "feed_label": "SYNTHETIC_REPLAY — NOT LIVE MARKET DATA",
             "feed_source": "ReplayFeed (deterministic test double)",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),

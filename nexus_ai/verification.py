@@ -91,10 +91,17 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
     gates["8_liquidity_execution"] = {"pass": micro["stance"] != "AGAINST_BOTH", "detail": micro["findings"]}
     if micro["stance"] == "AGAINST_BOTH":
         reasons.append("EXECUTION_INFEASIBLE: spread too wide")
-    # 9 adversarial review (veto)
-    gates["9_adversarial_review"] = {"pass": not adv["material_contradiction"],
-                                     "counter_evidence": adv["counter_evidence"]}
-    if adv["material_contradiction"]:
+    # 9 adversarial review (veto) — Phase-4 10-question checklist layered on
+    from .adversarial import adversarial_checklist
+    from .intelligence import regime_transition as _rt
+    checklist = adversarial_checklist(packet, bars, quote, reports, issues,
+                                      regime_transition=_rt(bars),
+                                      overfit_flag=(context or {}).get("overfit_flag"))
+    adv_material = adv["material_contradiction"] or checklist["material_contradiction"]
+    gates["9_adversarial_review"] = {"pass": not adv_material,
+                                     "counter_evidence": adv["counter_evidence"] + checklist["counter_evidence"],
+                                     "checklist": checklist}
+    if adv_material:
         reasons.append("ADVERSARIAL_MATERIAL_CONTRADICTION")
     # 10 portfolio fit (supplied by portfolio.py; absent = neutral pass, recorded)
     if portfolio_check is None:

@@ -53,7 +53,8 @@ class TestDataInfra(unittest.TestCase):
         first = cache.bars("EURUSD.SPOT", n=10)
         second = cache.bars("EURUSD.SPOT", n=10)
         self.assertEqual(first[0].source, "SYNTHETIC_REPLAY")
-        self.assertEqual(second[0].source, "CACHED")
+        self.assertEqual(second[0].source, "CACHED:SYNTHETIC_REPLAY")
+        self.assertEqual(classify_source(second[0].source), "CACHED")
 
     def test_lineage_hash_deterministic_and_sensitive(self):
         a = bars_for("EURUSD.SPOT", n=50)

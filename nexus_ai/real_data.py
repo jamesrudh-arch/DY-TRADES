@@ -27,10 +27,57 @@ class DataSourceError(RuntimeError):
     pass
 
 
-def urllib_fetcher(url: str, timeout: float = 6.0, headers: Optional[dict] = None) -> bytes:
-    req = urllib.request.Request(url, headers=headers or {"User-Agent": "NEXUS-AI/2.0 research"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def urllib_fetcher(url: str, timeout: float = 6.0, headers: Optional[dict] = None,
+                   retries: int = 2, _sleep=None) -> bytes:
+    """HTTP fetch with rate-limit/transient retry.
+
+    Retries only HTTP 429/5xx (with backoff, honouring Retry-After when
+    present). Connection errors raise immediately — the circuit breaker in
+    FailoverFeed handles dead providers without hammering them.
+    """
+    import time as _t
+    sleep = _sleep or _t.sleep
+    last_err = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, headers=headers or {"User-Agent": "NEXUS-AI/2.0 research"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code == 429 or e.code >= 500:
+                if attempt < retries:
+                    retry_after = e.headers.get("Retry-After") if e.headers else None
+                    if retry_after:
+                        try:
+                            wait = max(0.0, float(retry_after))
+                        except ValueError:
+                            from email.utils import parsedate_to_datetime
+                            try:
+                                wait = max(0.0, (parsedate_to_datetime(retry_after) - datetime.now(timezone.utc)).total_seconds())
+                            except (ValueError, TypeError, OverflowError):
+                                raise DataSourceError("invalid Retry-After; not retrying") from e
+                        if wait > 5.0:
+                            raise DataSourceError("Retry-After exceeds request wait budget; not retrying early") from e
+                    else:
+                        wait = 0.5 * (2 ** attempt)
+                    sleep(wait)
+                    continue
+            raise DataSourceError(f"HTTP {e.code} for {url.split('?')[0]} (rate-limit/upstream)") from e
+    raise DataSourceError(f"retries exhausted for {url.split('?')[0]}: {last_err}")
+
+
+def reliability_score(health: "ProviderHealth") -> dict:
+    """Observed call success rate, only when all attempts have known outcomes."""
+    complete = health.calls > 0 and health.successes + health.failures == health.calls
+    rate = health.successes / health.calls if complete else None
+    return {"provider": health.provider, "status": health.status,
+            "calls": health.calls, "successes": health.successes, "failures": health.failures,
+            "success_rate": round(rate, 3) if rate is not None else None,
+            "avg_latency_ms": health.avg_latency_ms,
+            "reliability_score_0_100": round(100 * rate, 1) if rate is not None else None,
+            "note": "Observed attempts only; unavailable if accounting incomplete. Not an SLA.",
+            "last_ok_utc": health.last_ok_utc, "last_error": health.last_error}
 
 
 @dataclass
@@ -42,6 +89,8 @@ class ProviderHealth:
     latency_note: str = ""
     calls: int = 0
     failures: int = 0
+    successes: int = 0
+    avg_latency_ms: Optional[float] = None
 
     def to_dict(self):
         return dict(vars(self))
@@ -58,7 +107,7 @@ class BinanceRestFeed:
     (or LIVE_PUBLIC when the last kline is the forming bar), quote LIVE_PUBLIC.
     """
     source = "BINANCE_PUBLIC"
-    label = "LIVE_PUBLIC"
+    label = "HISTORICAL"
 
     def __init__(self, fetcher: Callable = urllib_fetcher,
                  base: str = "https://api.binance.com"):
@@ -67,6 +116,8 @@ class BinanceRestFeed:
         self.health = ProviderHealth("BINANCE_PUBLIC")
 
     def bars(self, instrument_id: str, n: int = 120, interval: str = "1h") -> List[Bar]:
+        if instrument_id not in ("BTCUSDT.SPOT", "ETHUSDT.SPOT"):
+            raise DataSourceError(f"BINANCE_PUBLIC: unsupported spot instrument {instrument_id}")
         symbol = instrument_id.split(".")[0].replace("/", "")
         url = f"{self.base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={n}"
         try:
@@ -84,10 +135,13 @@ class BinanceRestFeed:
                            close=float(r[4]), volume=float(r[5]), seq=i + 1,
                            source=self.source))
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         return out
 
     def latest_quote(self, instrument_id: str) -> Quote:
+        if instrument_id not in ("BTCUSDT.SPOT", "ETHUSDT.SPOT"):
+            raise DataSourceError(f"BINANCE_PUBLIC: unsupported spot instrument {instrument_id}")
         symbol = instrument_id.split(".")[0].replace("/", "")
         url = f"{self.base}/api/v3/ticker/bookTicker?symbol={symbol}"
         try:
@@ -100,10 +154,82 @@ class BinanceRestFeed:
             raise DataSourceError(f"BINANCE_PUBLIC quote failed: {e}")
         ts = _ts_ms(d.get("time") or datetime.now(timezone.utc).timestamp() * 1000)
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         return Quote(instrument_id=instrument_id, bid=float(d["bidPrice"]),
                      ask=float(d["askPrice"]), ts=ts, seq=0, source=self.source,
                      receive_ts=datetime.now(timezone.utc))
+
+
+KRAKEN_PAIRS = {"BTCUSDT.SPOT": "XBTUSDT", "ETHUSDT.SPOT": "ETHUSDT"}
+
+
+class KrakenFeed:
+    """Kraken public REST (no auth): OHLC candles + Ticker.
+
+    Second crypto spot source; perpetual contracts are not mapped to spot.
+    OHLC rows: [time, open, high, low, close, vwap, volume, count].
+    Retrieval is limited to one response; no pagination is implemented.
+    """
+    source = "KRAKEN_PUBLIC"
+    label = "HISTORICAL"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher,
+                 base: str = "https://api.kraken.com"):
+        self.fetcher = fetcher
+        self.base = base
+        self.health = ProviderHealth("KRAKEN_PUBLIC")
+
+    def _get(self, path: str) -> dict:
+        self.health.calls += 1
+        raw = self.fetcher(f"{self.base}{path}")
+        d = json.loads(raw.decode())
+        if d.get("error"):
+            raise DataSourceError(f"KRAKEN_PUBLIC error: {d['error']}")
+        return d["result"]
+
+    def bars(self, instrument_id: str, n: int = 120, interval: int = 60) -> List[Bar]:
+        pair = KRAKEN_PAIRS.get(instrument_id)
+        if not pair:
+            raise DataSourceError(f"KRAKEN_PUBLIC: no pair mapping for {instrument_id}")
+        try:
+            result = self._get(f"/0/public/OHLC?pair={pair}&interval={interval}")
+        except DataSourceError:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            raise
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"KRAKEN_PUBLIC bars failed: {e}")
+        key = next(k for k in result if k != "last")
+        rows = result[key][-n:]
+        out = []
+        for i, r in enumerate(rows):
+            out.append(Bar(instrument_id=instrument_id,
+                           ts=datetime.fromtimestamp(int(r[0]), tz=timezone.utc),
+                           open=float(r[1]), high=float(r[2]), low=float(r[3]),
+                           close=float(r[4]), volume=float(r[6]), seq=i + 1,
+                           source=self.source))
+        self.health.status = "OK"; self.health.successes += 1
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return out
+
+    def latest_quote(self, instrument_id: str) -> Quote:
+        pair = KRAKEN_PAIRS.get(instrument_id)
+        if not pair:
+            raise DataSourceError(f"KRAKEN_PUBLIC: no pair mapping for {instrument_id}")
+        try:
+            result = self._get(f"/0/public/Ticker?pair={pair}")
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            raise DataSourceError(f"KRAKEN_PUBLIC ticker failed: {e}")
+        key = next(iter(result))
+        t = result[key]
+        self.health.status = "OK"; self.health.successes += 1
+        now = datetime.now(timezone.utc)
+        return Quote(instrument_id=instrument_id, bid=float(t["b"][0]),
+                     ask=float(t["a"][0]), ts=now, seq=0, source=self.source,
+                     receive_ts=now)
 
 
 class StooqFeed:
@@ -116,7 +242,13 @@ class StooqFeed:
         self.health = ProviderHealth("STOOQ")
 
     def bars(self, instrument_id: str, symbol: str | None = None) -> List[Bar]:
-        sym = (symbol or instrument_id.split(".")[0]).lower()
+        # Conservative explicit mappings; never silently substitute spot for a derivative.
+        mappings = {"EURUSD.SPOT": "eurusd", "GBPUSD.SPOT": "gbpusd", "USDJPY.SPOT": "usdjpy",
+                    "SPY.US": "spy.us", "AAPL.US": "aapl.us", "MSFT.US": "msft.us",
+                    "AGG.US": "agg.us"}
+        if symbol is None and instrument_id not in mappings:
+            raise DataSourceError(f"STOOQ: no verified instrument mapping for {instrument_id}")
+        sym = (symbol or mappings[instrument_id]).lower()
         url = f"https://stooq.com/q/d/l/?s={sym}&i=d"
         try:
             self.health.calls += 1
@@ -127,7 +259,7 @@ class StooqFeed:
             self.health.last_error = f"{type(e).__name__}: {e}"
             raise DataSourceError(f"STOOQ bars failed: {e}")
         if "Exceeded the daily hits limit" in text or "No data" in text:
-            self.health.status = "DEGRADED"; self.health.last_error = text.strip()[:200]
+            self.health.status = "DEGRADED"; self.health.failures += 1; self.health.last_error = text.strip()[:200]
             raise DataSourceError(f"STOOQ: {text.strip()[:120]}")
         out = []
         for i, row in enumerate(csv.DictReader(io.StringIO(text))):
@@ -137,6 +269,7 @@ class StooqFeed:
                            close=float(row["Close"]), volume=float(row.get("Volume") or 0),
                            seq=i + 1, source=self.source))
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         return out
 
@@ -160,6 +293,7 @@ class CboeDelayedAdapter:
         self.health.calls += 1
         raw = self.fetcher(url)
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         return json.loads(raw.decode())
 
@@ -202,6 +336,7 @@ class FredClient:
             self.health.last_error = f"{type(e).__name__}: {e}"
             raise DataSourceError(f"FRED series failed: {e}")
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         obs = [{"date": o["date"], "value": float(o["value"]) if o["value"] != "." else None,
                 "source": self.source} for o in d.get("observations", []) if o["value"] != "."]
@@ -228,6 +363,7 @@ class EdgarClient:
             self.health.last_error = f"{type(e).__name__}: {e}"
             raise DataSourceError(f"SEC_EDGAR facts failed: {e}")
         self.health.status = "OK"
+        self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
         return {"entity": d.get("entityName"), "cik": d.get("cik"),
                 "source": self.source, "facts_keys": sorted(list(d.get("facts", {}).keys()))[:50]}
@@ -295,11 +431,13 @@ DATA_LABELS = ("LIVE", "DELAYED", "HISTORICAL", "CACHED", "SYNTHETIC_REPLAY")
 
 def classify_source(source: str) -> str:
     s = (source or "").upper()
+    if s.startswith("CACHED"):
+        return "CACHED"
     if "SYNTHETIC" in s:
         return "SYNTHETIC_REPLAY"
     if "CBOE" in s:
         return "DELAYED"
-    if "BINANCE" in s:
+    if "BINANCE" in s or "KRAKEN" in s:
         return "LIVE"
     if "STOOQ" in s or "FRED" in s or "EDGAR" in s or "CSV" in s:
         return "HISTORICAL"
@@ -310,7 +448,7 @@ def lineage_hash(bars: List[Bar]) -> str:
     """Content hash of a bar series — version identity for datasets."""
     h = hashlib.sha256()
     for b in bars:
-        h.update(f"{b.ts.isoformat()}|{b.open}|{b.high}|{b.low}|{b.close}|{b.volume}\n".encode())
+        h.update(f"{b.instrument_id}|{b.source}|{b.ts.isoformat()}|{b.open}|{b.high}|{b.low}|{b.close}|{b.volume}\n".encode())
     return h.hexdigest()[:16]
 
 
@@ -372,7 +510,7 @@ class CachedFeed:
             out = []
             for b in hit[1]:
                 c = Bar(b.instrument_id, b.ts, b.open, b.high, b.low, b.close,
-                        b.volume, b.seq, "CACHED")
+                        b.volume, b.seq, "CACHED:" + b.source)
                 out.append(c)
             return out
         bars = self.inner.bars(instrument_id, n=n) if hasattr(self.inner, "bars") else []
@@ -383,7 +521,7 @@ class CachedFeed:
 # Provider selection by asset class (Phase 3 routing matrix).
 PROVIDER_MATRIX = {
     "FX": ["STOOQ", "BINANCE_PUBLIC"],
-    "CRYPTO": ["BINANCE_PUBLIC"],
+    "CRYPTO": ["BINANCE_PUBLIC", "KRAKEN_PUBLIC"],
     "EQUITY": ["STOOQ", "SEC_EDGAR"],
     "ETF": ["STOOQ"],
     "INDEX": ["STOOQ", "CBOE_DELAYED"],

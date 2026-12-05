@@ -1,5 +1,13 @@
 # DY-TRADES — NEXUS-AI
 
+> **Phase 4 in progress — paper-only.** Live authorisation and order submission
+> are disabled, and automatic model promotion is disabled. Real-provider
+> connectivity and predictive accuracy have not been established in this
+> sandbox. Older Phase-3 replay-resolution metrics were invalidated; see
+> `docs/12_phase4_audit_and_plan.md` and `docs/13_phase4_status_architecture.md`.
+> The service is not hardened for public Internet exposure; see
+> `docs/14_phase4_deployment.md`.
+
 A modular, multi-asset market-intelligence & trading platform built from the
 NEXUS-AI Master Blueprint (`docs/blueprint_source.html`).
 

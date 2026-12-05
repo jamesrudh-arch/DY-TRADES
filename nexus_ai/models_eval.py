@@ -122,6 +122,32 @@ def error_analysis(predictions: List[dict]) -> dict:
             "note": "High mean prob on errors = overconfidence — calibration failure, not bad luck."}
 
 
+def performance_breakdowns(predictions: List[dict]) -> dict:
+    """Accuracy/Brier/ECE by asset class, horizon and regime (resolved only)."""
+    def group(keyfn):
+        groups: Dict[str, List[dict]] = {}
+        for p in predictions:
+            if not p.get("resolution"):
+                continue
+            groups.setdefault(keyfn(p), []).append(p)
+        out = {}
+        for k, ps in groups.items():
+            probs, outs = resolved_pairs(ps)
+            correct = sum(1 for p in ps if p["resolution"].get("correct"))
+            out[k] = {"n": len(ps), "accuracy": wilson_interval(correct, len(ps)),
+                      "brier": brier_score(probs, outs)["brier"] if probs else None,
+                      "ece": calibration_curve(probs, outs)["ece"] if probs else None}
+        return out
+    return {
+        "by_asset_class": group(lambda p: p.get("asset_class") or "UNKNOWN"),
+        "by_horizon_bars": group(lambda p: str(p.get("horizon_bars", "?"))),
+        "by_regime": group(lambda p: (p.get("regime") or {}).get("regime", "UNKNOWN")),
+        "by_data_label": group(lambda p: p.get("data_label") or "UNKNOWN"),
+        "note": "Breakdowns on synthetic-label predictions measure the pipeline, "
+                "not market skill. Failed predictions are included, never filtered.",
+    }
+
+
 def resolved_pairs(predictions: List[dict]):
     """(probs_of_side, outcomes) for calibration metrics; side-relative."""
     probs, outs = [], []
@@ -149,6 +175,12 @@ def model_performance_report(predictions: List[dict]) -> dict:
         "calibration": calibration_curve(probs, outs),
         "bayesian_posterior": bayes,
         "by_regime": regime_performance(predictions),
+        "breakdowns": performance_breakdowns(predictions),
+        "benchmarks": {
+            "base_rate_brier": round(bench_brier, 4) if bench_brier is not None else None,
+            "coin_flip_brier": 0.25,
+            "coin_flip_log_loss": 0.6931,
+            "note": "Model must beat base-rate/coin-flip benchmarks out-of-sample to claim skill."},
         "error_analysis": error_analysis(predictions),
         "honesty": "Metrics on resolved predictions only. Uncalibrated slice "
                    "probabilities will look poor — that is the point of measuring.",
@@ -166,6 +198,8 @@ def promotion_gate(record: dict, predictions: List[dict], *,
     if not record.get("validation", {}).get("leakage_checked"):
         reasons.append("LEAKAGE_AUDIT_NOT_RECORDED")
     probs, outs = resolved_pairs(oos)
+    if len(probs) < min_oos:
+        reasons.append(f"PROBABILITY_N_TOO_SMALL: {len(probs)} < {min_oos} resolved scored predictions")
     ece = calibration_curve(probs, outs)["ece"] if probs else None
     if ece is not None and ece > max_ece:
         reasons.append(f"CALIBRATION_POOR: ECE {ece} > {max_ece}")

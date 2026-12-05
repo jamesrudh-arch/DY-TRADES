@@ -133,6 +133,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"portfolio": ENGINE.portfolio_snapshot()})
         if path == "/api/predictions":
             return self._json({"predictions": ENGINE.store.list_predictions(100)})
+        if path == "/api/phase4/research":
+            return self._json(ENGINE.phase4_research_report())
+        if path == "/api/phase4/portfolio-stress":
+            return self._json(ENGINE.phase4_portfolio_stress())
+        if path == "/api/data/inventory":
+            return self._json(ENGINE.dataset_inventory())
+        if path == "/api/data/reliability":
+            return self._json(ENGINE.provider_reliability())
         if path == "/api/data/health":
             return self._json({"data_centre": ENGINE.data_health()})
         if path == "/api/lab":

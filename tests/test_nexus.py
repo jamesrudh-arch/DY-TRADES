@@ -259,31 +259,18 @@ class TestLiveOptionMT4MT5(unittest.TestCase):
         self.assertEqual(status.status, "MT4_BRIDGE_UNREACHABLE")
 
     def test_live_requires_connect_then_authorise_then_arms(self):
+        # Phase 4 supersedes the legacy live-arm behaviour, even on a fake adapter.
         gate = RiskGate()
-        session = LiveSession(gate)
-        q = quote_for()
-        intent = OrderIntent("live1", "live", "EURUSD.SPOT", "BUY", 1000.0, mode="LIVE")
-        # not connected/armed: risk gate blocks live
-        v = gate.evaluate(intent, account_cash=1e6, position_notional=0, gross_exposure=0, quote=q)
-        self.assertFalse(v.approved)
-        with self.assertRaises(LiveNotArmed):
-            session.submit_live(intent, q, v)
-        # connect fake platform (test double), authorise mandate -> armed
+        session = LiveSession(gate, paper_only=False)  # no runtime opt-out
         fake = FakeBrokerAdapter()
         status = session.connect("FAKE", BrokerConfig(platform="FAKE"), adapter=fake)
         self.assertTrue(status.connected)
         auth = LiveAuthorisation("owner", 50_000.0, 1_000.0, ["EURUSD.SPOT"], CONFIRM_PHRASE)
-        session.authorise(auth)
-        self.assertTrue(session.armed)
-        self.assertTrue(gate.policy.live_trading_enabled)
-        v2 = gate.evaluate(intent, account_cash=1e6, position_notional=0, gross_exposure=0, quote=q)
-        self.assertTrue(v2.approved, v2.reasons)
-        result = session.submit_live(intent, q, v2)
-        self.assertEqual(result["state"], "FILLED")
-        self.assertEqual(len(fake.orders), 1)
-        # disarm blocks again
-        session.disarm()
+        with self.assertRaises(LiveNotArmed):
+            session.authorise(auth)
+        self.assertFalse(session.armed)
         self.assertFalse(gate.policy.live_trading_enabled)
+        self.assertEqual(fake.orders, [])
 
     def test_live_authorise_without_connection_blocked(self):
         session = LiveSession(RiskGate())
@@ -295,7 +282,7 @@ class TestLiveOptionMT4MT5(unittest.TestCase):
         session = LiveSession(RiskGate())
         session.connect("FAKE", BrokerConfig(platform="FAKE"), adapter=FakeBrokerAdapter())
         auth = LiveAuthorisation("owner", 1000.0, 100.0, ["EURUSD.SPOT"], "yes")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(LiveNotArmed):
             session.authorise(auth)
 
 
@@ -308,7 +295,7 @@ class TestEngineVerticalSlice(unittest.TestCase):
         self.assertIn("decisions_by_state", counts)
         state = eng.dashboard_state()
         self.assertIn("SYNTHETIC_REPLAY", state["feed_label"])
-        self.assertTrue(state["live"]["live_available"])  # option exists
+        self.assertFalse(state["live"]["live_available"])  # Phase 4 paper-only lock
         self.assertFalse(state["live"]["armed"])          # not armed without connect+authorise
         # every paper order, if any, is internal paper — never a live fill
         for acct in state["paper_accounts"]:
@@ -360,7 +347,8 @@ class TestServerSmoke(unittest.TestCase):
             base = f"http://127.0.0.1:{port}"
             health = js.loads(urllib.request.urlopen(base + "/api/health", timeout=5).read())
             self.assertTrue(health["ok"])
-            self.assertTrue(health["live"]["live_available"])
+            self.assertFalse(health["live"]["live_available"])
+            self.assertTrue(health["live"]["paper_only"])
             html = urllib.request.urlopen(base + "/", timeout=5).read().decode()
             self.assertIn("NEXUS-AI", html)
             self.assertIn("MT5", html)

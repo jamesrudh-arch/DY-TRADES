@@ -28,7 +28,8 @@ class ModelRecord:
 class ModelRegistry:
     MIN_OOS_N = 30
 
-    def __init__(self):
+    def __init__(self, *, promotion_enabled: bool = True):
+        self.promotion_enabled = promotion_enabled
         self.models: Dict[tuple, ModelRecord] = {}
         self._champion: Dict[str, str] = {}       # name -> version
         self._history: Dict[str, List[str]] = {}  # name -> [versions promoted]
@@ -45,6 +46,8 @@ class ModelRegistry:
         return self.models.get((name, v)) if v else None
 
     def promote_to_champion(self, name, version) -> ModelRecord:
+        if not self.promotion_enabled:
+            raise ValueError("promotion disabled: Phase 4 independent validation not implemented")
         rec = self.get(name, version)
         if rec is None:
             raise KeyError(f"unknown model {name}@{version}")
@@ -83,7 +86,12 @@ class ModelRegistry:
         rec = self.get(name, version)
         if rec is None:
             raise KeyError(f"unknown model {name}@{version}")
-        return promotion_gate(rec.to_dict(), predictions)
+        gate = promotion_gate(rec.to_dict(), predictions)
+        if not self.promotion_enabled:
+            gate["promotable"] = False
+            gate["reasons"] = [r for r in gate["reasons"] if r != "ALL_PROMOTION_GATES_PASSED"]
+            gate["reasons"].append("PHASE4_PROMOTION_DISABLED_PENDING_INDEPENDENT_VALIDATION")
+        return gate
 
     def list_models(self):
         return [m.to_dict() for m in self.models.values()]

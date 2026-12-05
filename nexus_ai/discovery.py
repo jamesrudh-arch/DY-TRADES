@@ -90,6 +90,74 @@ def evaluate_hypotheses(bars_by_instrument: Dict[str, List[Bar]],
     return results
 
 
+def scan_unusual_behaviour(bars_by_instrument: Dict[str, List[Bar]]) -> List[dict]:
+    """Autonomous scanner: flag unusual behaviour as research leads (not trades)."""
+    leads = []
+    for iid, bars in bars_by_instrument.items():
+        if len(bars) < 60:
+            continue
+        c = [b.close for b in bars]
+        rets = [c[i] / c[i - 1] - 1 for i in range(1, len(c))]
+        m = sum(rets) / len(rets)
+        sd = (sum((r - m) ** 2 for r in rets) / max(len(rets) - 1, 1)) ** 0.5 or 1e-12
+        z_last = (rets[-1] - m) / sd
+        vols = [b.volume for b in bars]
+        mv = sum(vols[-20:]) / 20
+        sv = (sum((v - mv) ** 2 for v in vols[-20:]) / 20) ** 0.5 or 1e-12
+        vol_z = (vols[-1] - mv) / sv
+        if abs(z_last) >= 2.5:
+            leads.append({"instrument_id": iid, "lead": "UNUSUAL_RETURN",
+                          "detail": f"latest return z={z_last:+.1f}",
+                          "hypothesis": "investigate cause: news/event vs data error vs positioning unwind",
+                          "test": "check news timestamps + cross-asset co-movement that day"})
+        if vol_z >= 3:
+            leads.append({"instrument_id": iid, "lead": "UNUSUAL_VOLUME",
+                          "detail": f"volume z={vol_z:+.1f} vs 20-bar mean",
+                          "hypothesis": "information event or abnormal activity — verify before interpreting price",
+                          "test": "compare volume spike timing with news/event calendar"})
+        # volatility expansion
+        vol_recent = (sum((r - m) ** 2 for r in rets[-10:]) / 10) ** 0.5
+        vol_prior = (sum((r - m) ** 2 for r in rets[-60:-10]) / 50) ** 0.5 or 1e-12
+        if vol_recent / vol_prior >= 2.0:
+            leads.append({"instrument_id": iid, "lead": "VOLATILITY_EXPANSION",
+                          "detail": f"10-bar vol {vol_recent/vol_prior:.1f}x prior 50-bar vol",
+                          "hypothesis": "regime shift underway — prior strategy evidence may be stale",
+                          "test": "regime transition + strategy performance split by regime"})
+    return leads
+
+
+def competing_explanations(instrument_id: str, bars: List[Bar]) -> dict:
+    """For the latest move, list competing explanations with supporting data
+    checks. No explanation is selected without independent evidence."""
+    if len(bars) < 60:
+        return {"instrument_id": instrument_id, "explanations": [],
+                "note": "insufficient bars"}
+    c = [b.close for b in bars]
+    mom20 = (c[-1] / c[-21] - 1) * 10_000
+    mom5 = (c[-1] / c[-6] - 1) * 10_000
+    sma20 = sum(c[-20:]) / 20
+    vols = [b.volume for b in bars]
+    vol_ratio = vols[-1] / (sum(vols[-20:]) / 20) if sum(vols[-20:]) > 0 else 0.0
+    exps = [
+        {"explanation": "TREND_CONTINUATION",
+         "for": f"20-bar momentum {mom20:+.0f} bps aligns with 5-bar {mom5:+.0f} bps" if (mom20 > 0) == (mom5 > 0) else "horizons disagree",
+         "against": "momentum is descriptive, not causal"},
+        {"explanation": "MEAN_REVERSION",
+         "for": f"deviation from SMA20 {(c[-1]/sma20-1)*10_000:+.0f} bps",
+         "against": "extended moves can extend further"},
+        {"explanation": "EVENT_DRIVEN",
+         "for": f"volume ratio {vol_ratio:.1f}x 20-bar average" if vol_ratio > 1.5 else "no volume confirmation",
+         "against": "requires timestamped news verification (not supplied here)"},
+        {"explanation": "DATA_ARTEFACT",
+         "for": "check quality report + cross-provider reconciliation",
+         "against": "no artefact flags in latest bars" if vol_ratio <= 3 else "volume spike needs verification"},
+    ]
+    return {"instrument_id": instrument_id, "latest_momentum_20_bps": round(mom20, 1),
+            "explanations": exps,
+            "verdict": "UNRESOLVED — competing explanations preserved; verification pipeline must weigh evidence",
+            "note": "Never auto-convert an explanation into a trade. Each needs independent historical validation."}
+
+
 def overfitting_report(sensitivity_results: List[dict]) -> dict:
     """Best-of-grid vs neighbourhood stability — isolated spikes = overfit."""
     pnls = [(r.get("net_pnl") or 0) for r in sensitivity_results]

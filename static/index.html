@@ -47,8 +47,9 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   </section>
 
   <section class="card">
-    <h2>Live trading — connect a platform</h2>
-    <p class="small">Live is an option: connect MT4/MT5, test the connection, authorise a mandate, then arm. Until then it stays unconnected and paper trading runs internally.</p>
+    <h2>Execution safety</h2>
+    <p class="small">Phase 4 is paper-only. Live authorisation and submission are disabled.</p>
+    <div hidden>
     <div id="liveBadges"></div>
     <label>Platform
       <select id="livePlatform"><option>MT5</option><option>MT4</option></select>
@@ -73,6 +74,7 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
       <button id="btnLiveDisarm" class="secondary">Disarm live</button>
     </div>
     <p class="small">Arming only permits the deterministic risk gate to consider LIVE orders within your mandate. It does not place an order by itself.</p>
+    </div>
   </section>
 
   <section class="card">
@@ -180,6 +182,12 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   </section>
 
   <section class="card">
+    <h2>Phase 4 — Data and research</h2>
+    <p class="small">Research reports below use synthetic replay, not live evidence. Provider availability requires a successful connection.</p>
+    <div class="row"><button id="p4Inventory" class="secondary">Dataset inventory</button><button id="p4Reliability" class="secondary">Provider reliability</button><button id="p4Research" class="secondary">Cross-asset &amp; research</button><button id="p4Stress" class="secondary">Portfolio stress</button></div>
+  </section>
+
+  <section class="card">
     <h2>Result</h2>
     <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
   </section>
@@ -199,7 +207,7 @@ async function refresh() {
     $('feednote').textContent = s.feed_label + ' · ' + s.feed_source;
     $('badges').innerHTML =
       badge('PAPER: INTERNAL ENGINE', 'ok') + ' ' +
-      (s.live.armed ? badge('LIVE: ARMED via '+s.live.platform,'bad') : badge('LIVE: NOT ARMED','warn')) + ' ' +
+      (s.live.armed ? badge('LIVE: ARMED via '+s.live.platform,'bad') : badge('LIVE: DISABLED — PAPER ONLY','warn')) + ' ' +
       (s.kill_switch_active ? badge('KILL SWITCH ACTIVE','bad') : badge('Kill switch off','ok'));
     const L = s.live;
     $('liveBadges').innerHTML =
@@ -267,6 +275,9 @@ $('btnAdvPort').onclick = async()=>{ try{ const p=await (await fetch('/api/portf
   $('advport').innerHTML='<p class="small">VaR% '+(a.tail_risk.var_pct??'—')+' · ES% '+(a.tail_risk.expected_shortfall_pct??'—')+' · Worst liquidity days '+a.liquidity.worst_days_to_liquidate+' · Margin stress loss '+a.margin_stress.stress_loss+' (breach: '+a.margin_stress.breaches_cash+') · Clusters '+JSON.stringify(a.clusters.clusters)+'</p>'; }catch(e){ out(e.message);} };
 $('btnDiscovery').onclick = async()=>{ try{ const d=await (await fetch('/api/discovery')).json(); out(d.discovery); const x=d.discovery;
   $('discovery').innerHTML='<p class="small">Tested '+x.hypotheses_tested+' · supported-in-sample '+x.supported_in_sample+' · rejected '+x.rejected+' · Overfit suspected: '+x.overfitting.overfit_suspected+'</p>'; }catch(e){ out(e.message);} };
+for (const [id,path] of [['p4Inventory','/api/data/inventory'], ['p4Reliability','/api/data/reliability'], ['p4Research','/api/phase4/research'], ['p4Stress','/api/phase4/portfolio-stress']]) {
+  $(id).onclick = async()=>{ try { const r = await fetch(path); if (!r.ok) throw new Error('HTTP '+r.status); out(await r.json()); } catch(e) { out(e.message); } };
+}
 loadMarkets().catch(()=>{});
 refresh();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
