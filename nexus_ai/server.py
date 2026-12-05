@@ -137,6 +137,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ENGINE.phase4_research_report())
         if path == "/api/phase4/portfolio-stress":
             return self._json(ENGINE.phase4_portfolio_stress())
+        if path == "/api/data/archive-status":
+            from .archive_status import archive_status
+            return self._json(archive_status(os.environ.get("NEXUS_HISTORY_DB")))
         if path == "/api/data/inventory":
             return self._json(ENGINE.dataset_inventory())
         if path == "/api/data/reliability":

@@ -188,6 +188,13 @@ pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-ra
   </section>
 
   <section class="card">
+    <h2>Historical acquisition status</h2>
+    <p class="small">A readable archive or recent attempt does not prove the worker is running, provider connectivity, complete coverage, or market skill. Historical forecasts use a separate ledger.</p>
+    <button id="p4bArchive" class="secondary">Load archive status</button>
+    <pre id="p4bArchiveResult">Not loaded.</pre>
+  </section>
+
+  <section class="card">
     <h2>Result</h2>
     <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
   </section>
@@ -278,6 +285,7 @@ $('btnDiscovery').onclick = async()=>{ try{ const d=await (await fetch('/api/dis
 for (const [id,path] of [['p4Inventory','/api/data/inventory'], ['p4Reliability','/api/data/reliability'], ['p4Research','/api/phase4/research'], ['p4Stress','/api/phase4/portfolio-stress']]) {
   $(id).onclick = async()=>{ try { const r = await fetch(path); if (!r.ok) throw new Error('HTTP '+r.status); out(await r.json()); } catch(e) { out(e.message); } };
 }
+$('p4bArchive').onclick = async()=>{ try { const r=await fetch('/api/data/archive-status'); if(!r.ok) throw new Error('HTTP '+r.status); $('p4bArchiveResult').textContent=JSON.stringify(await r.json(),null,2); } catch(e) { $('p4bArchiveResult').textContent=e.message; } };
 loadMarkets().catch(()=>{});
 refresh();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

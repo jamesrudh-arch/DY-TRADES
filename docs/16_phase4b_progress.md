@@ -134,3 +134,20 @@ not certify statistical significance or skill.
 Five reproducible synthetic tests exercise partitions, ranking, invalid input,
 deflation sensitivity, seeded intervals and known correction examples. Full
 regression **142 passed**. No market performance result was produced.
+
+## Increment 7: dashboard archive visibility
+
+`GET /api/data/archive-status` and a dashboard panel read the optional
+`NEXUS_HISTORY_DB` file read-only. They expose archive classification,
+observation counts/date ranges, recent attempt outcomes and separate archived
+prediction/resolution counts. Missing configuration/file does not create a
+store; unreadable databases return a truthful status. Worker liveness is
+always UNKNOWN: an old attempt is not proof of a running service or provider
+connection. Ranges are not a guarantee of continuous data.
+
+Two tests, including an actual local HTTP request with a synthetic archived
+bar, passed; full regression **144 passed**. An independent local server check
+returned archive `NOT_CONFIGURED`, live availability false, promotion false,
+and HTTP 403 on live authorise/order. Existing API authentication, CORS and
+TLS deficiencies remain: **do not expose this server to the public Internet**.
+No production dashboard or external access was verified.
