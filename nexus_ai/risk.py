@@ -37,6 +37,7 @@ class OrderIntent:
     order_type: str = "MARKET"
     limit_price: float | None = None
     mode: str = "PAPER"       # PAPER | LIVE
+    stop_price: float | None = None   # STOP / STOP_LIMIT trigger price
 
     @property
     def notional(self, price: float) -> float:

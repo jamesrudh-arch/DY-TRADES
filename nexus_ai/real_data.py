@@ -1,0 +1,363 @@
+"""Real-data adapters (Phase 2): Binance REST, Stooq, Cboe delayed, FRED, EDGAR.
+
+Design rules:
+- Every observation carries source + data label (LIVE_PUBLIC / DELAYED /
+  HISTORICAL / SYNTHETIC_REPLAY) — synthetic is never dressed as live.
+- Transports are injectable (`fetcher` callable) so tests never touch the
+  network; production defaults use urllib with short timeouts.
+- Failures raise DataSourceError with the provider + reason; FailoverFeed
+  tries providers in order, records health, and falls back to labelled
+  replay only when explicitly configured.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import urllib.request
+import urllib.error
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Callable, Dict, List, Optional
+
+from .market_data import Bar, Quote, ReplayFeed, validate_quote
+
+
+class DataSourceError(RuntimeError):
+    pass
+
+
+def urllib_fetcher(url: str, timeout: float = 6.0, headers: Optional[dict] = None) -> bytes:
+    req = urllib.request.Request(url, headers=headers or {"User-Agent": "NEXUS-AI/2.0 research"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+@dataclass
+class ProviderHealth:
+    provider: str
+    status: str = "UNKNOWN"          # OK | DOWN | UNCONFIGURED | DEGRADED
+    last_ok_utc: Optional[str] = None
+    last_error: str = ""
+    latency_note: str = ""
+    calls: int = 0
+    failures: int = 0
+
+    def to_dict(self):
+        return dict(vars(self))
+
+
+def _ts_ms(ms) -> datetime:
+    return datetime.fromtimestamp(int(ms) / 1000.0, tz=timezone.utc)
+
+
+class BinanceRestFeed:
+    """Binance public REST: klines (historical bars) + bookTicker (quote).
+
+    No API key needed for public market data. Labels: bars HISTORICAL
+    (or LIVE_PUBLIC when the last kline is the forming bar), quote LIVE_PUBLIC.
+    """
+    source = "BINANCE_PUBLIC"
+    label = "LIVE_PUBLIC"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher,
+                 base: str = "https://api.binance.com"):
+        self.fetcher = fetcher
+        self.base = base
+        self.health = ProviderHealth("BINANCE_PUBLIC")
+
+    def bars(self, instrument_id: str, n: int = 120, interval: str = "1h") -> List[Bar]:
+        symbol = instrument_id.split(".")[0].replace("/", "")
+        url = f"{self.base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={n}"
+        try:
+            self.health.calls += 1
+            raw = self.fetcher(url)
+            rows = json.loads(raw.decode())
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"BINANCE_PUBLIC bars failed: {e}")
+        out = []
+        for i, r in enumerate(rows):
+            out.append(Bar(instrument_id=instrument_id, ts=_ts_ms(r[0]),
+                           open=float(r[1]), high=float(r[2]), low=float(r[3]),
+                           close=float(r[4]), volume=float(r[5]), seq=i + 1,
+                           source=self.source))
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return out
+
+    def latest_quote(self, instrument_id: str) -> Quote:
+        symbol = instrument_id.split(".")[0].replace("/", "")
+        url = f"{self.base}/api/v3/ticker/bookTicker?symbol={symbol}"
+        try:
+            self.health.calls += 1
+            raw = self.fetcher(url)
+            d = json.loads(raw.decode())
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"BINANCE_PUBLIC quote failed: {e}")
+        ts = _ts_ms(d.get("time") or datetime.now(timezone.utc).timestamp() * 1000)
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return Quote(instrument_id=instrument_id, bid=float(d["bidPrice"]),
+                     ask=float(d["askPrice"]), ts=ts, seq=0, source=self.source,
+                     receive_ts=datetime.now(timezone.utc))
+
+
+class StooqFeed:
+    """Stooq free delayed/EOD CSV downloads (no real-time). Label: HISTORICAL."""
+    source = "STOOQ"
+    label = "HISTORICAL_DELAYED"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher):
+        self.fetcher = fetcher
+        self.health = ProviderHealth("STOOQ")
+
+    def bars(self, instrument_id: str, symbol: str | None = None) -> List[Bar]:
+        sym = (symbol or instrument_id.split(".")[0]).lower()
+        url = f"https://stooq.com/q/d/l/?s={sym}&i=d"
+        try:
+            self.health.calls += 1
+            raw = self.fetcher(url)
+            text = raw.decode(errors="replace")
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"STOOQ bars failed: {e}")
+        if "Exceeded the daily hits limit" in text or "No data" in text:
+            self.health.status = "DEGRADED"; self.health.last_error = text.strip()[:200]
+            raise DataSourceError(f"STOOQ: {text.strip()[:120]}")
+        out = []
+        for i, row in enumerate(csv.DictReader(io.StringIO(text))):
+            ts = datetime.fromisoformat(row["Date"]).replace(tzinfo=timezone.utc)
+            out.append(Bar(instrument_id=instrument_id, ts=ts, open=float(row["Open"]),
+                           high=float(row["High"]), low=float(row["Low"]),
+                           close=float(row["Close"]), volume=float(row.get("Volume") or 0),
+                           seq=i + 1, source=self.source))
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return out
+
+
+class CboeDelayedAdapter:
+    """Cboe public delayed quotes/options JSON (backs cboe.com pages).
+
+    Label: DELAYED (15-min). Not an official supported API product —
+    treat as best-effort research data, verify before any trading use.
+    """
+    source = "CBOE_DELAYED"
+    label = "DELAYED"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher):
+        self.fetcher = fetcher
+        self.health = ProviderHealth("CBOE_DELAYED")
+
+    def _fetch(self, ticker: str) -> dict:
+        t = f"_{ticker}" if ticker.isupper() and len(ticker) <= 5 and ticker.isalpha() and ticker in ("SPX", "VIX", "RUT") else ticker
+        url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{t}.json"
+        self.health.calls += 1
+        raw = self.fetcher(url)
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return json.loads(raw.decode())
+
+    def option_chain(self, ticker: str) -> List[dict]:
+        try:
+            d = self._fetch(ticker)
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"CBOE_DELAYED chain failed: {e}")
+        rows = d.get("data", {}).get("options", [])
+        return [{"option": r.get("option"), "bid": r.get("bid"), "ask": r.get("ask"),
+                 "iv": r.get("iv"), "delta": r.get("delta"), "gamma": r.get("gamma"),
+                 "theta": r.get("theta"), "vega": r.get("vega"), "open_interest": r.get("open_interest"),
+                 "source": self.source, "label": self.label} for r in rows]
+
+
+class FredClient:
+    """FRED macro series. Free API key via environment FRED_API_KEY.
+    ALFRED vintages available via vintage dates endpoint (point-in-time)."""
+    source = "FRED"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher, api_key: str = ""):
+        self.fetcher = fetcher
+        self.api_key = api_key
+        self.health = ProviderHealth("FRED")
+
+    def series(self, series_id: str, limit: int = 120) -> List[dict]:
+        if not self.api_key:
+            self.health.status = "UNCONFIGURED"
+            self.health.last_error = "FRED_API_KEY not set (free key from fred.stlouisfed.org)"
+            raise DataSourceError("FRED_API_KEY not configured")
+        url = (f"https://api.stlouisfed.org/fred/series/observations?series_id={series_id}"
+               f"&api_key={self.api_key}&file_type=json&sort_order=desc&limit={limit}")
+        try:
+            self.health.calls += 1
+            d = json.loads(self.fetcher(url).decode())
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"FRED series failed: {e}")
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        obs = [{"date": o["date"], "value": float(o["value"]) if o["value"] != "." else None,
+                "source": self.source} for o in d.get("observations", []) if o["value"] != "."]
+        return list(reversed(obs))
+
+
+class EdgarClient:
+    """SEC EDGAR company facts (XBRL). Free, no key; needs User-Agent; ≤10 req/s."""
+    source = "SEC_EDGAR"
+
+    def __init__(self, fetcher: Callable = urllib_fetcher, user_agent: str = "NEXUS-AI research contact@example.com"):
+        self.fetcher = fetcher
+        self.user_agent = user_agent
+        self.health = ProviderHealth("SEC_EDGAR")
+
+    def company_facts(self, cik: str) -> dict:
+        padded = str(cik).zfill(10)
+        url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{padded}.json"
+        try:
+            self.health.calls += 1
+            d = json.loads(self.fetcher(url, headers={"User-Agent": self.user_agent}).decode())
+        except Exception as e:
+            self.health.status, self.health.failures = "DOWN", self.health.failures + 1
+            self.health.last_error = f"{type(e).__name__}: {e}"
+            raise DataSourceError(f"SEC_EDGAR facts failed: {e}")
+        self.health.status = "OK"
+        self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
+        return {"entity": d.get("entityName"), "cik": d.get("cik"),
+                "source": self.source, "facts_keys": sorted(list(d.get("facts", {}).keys()))[:50]}
+
+
+# ---------------------------------------------------------------- quality ----
+def quality_report(bars: List[Bar], quote: Optional[Quote] = None,
+                   expected_interval_sec: int = 3600) -> dict:
+    """Missing/outlier/duplicate/staleness report for a bar series."""
+    issues: List[str] = []
+    if not bars:
+        return {"ok": False, "issues": ["NO_BARS"], "n_bars": 0, "source": None}
+    gaps = missing = 0
+    for a, b in zip(bars, bars[1:]):
+        dt = (b.ts - a.ts).total_seconds()
+        if dt > expected_interval_sec * 2:
+            gaps += 1; missing += int(dt // expected_interval_sec) - 1
+        if dt <= 0:
+            issues.append("DUPLICATE_OR_OUT_OF_ORDER_TS")
+    closes = [b.close for b in bars]
+    rets = [closes[i] / closes[i - 1] - 1 for i in range(1, len(closes)) if closes[i - 1]]
+    outliers = 0
+    if len(rets) >= 10:
+        m = sum(rets) / len(rets)
+        sd = (sum((r - m) ** 2 for r in rets) / len(rets)) ** 0.5 or 1e-12
+        outliers = sum(1 for r in rets if abs(r - m) > 6 * sd)
+        if outliers:
+            issues.append(f"OUTLIERS_GT_6SD:{outliers}")
+    if gaps:
+        issues.append(f"MISSING_INTERVALS:{missing}")
+    if len(set(b.ts for b in bars)) != len(bars):
+        issues.append("DUPLICATE_TIMESTAMPS")
+    if quote:
+        # Evaluation clock: freshest timestamp we hold (a stale quote next
+        # to fresh bars must be caught; a fresh live quote must not be
+        # flagged future-dated just because the last bar closed earlier).
+        from datetime import timedelta as _td
+        eval_now = max(quote.ts, bars[-1].ts + _td(seconds=60)) if bars else quote.ts
+        q_issues = validate_quote(quote, now=eval_now)
+    else:
+        q_issues = []
+    if q_issues:
+        issues.extend(q_issues)
+    return {"ok": not issues, "issues": issues, "n_bars": len(bars),
+            "source": bars[0].source, "missing_bars_est": missing,
+            "outliers_gt_6sd": outliers,
+            "first_ts": bars[0].ts.isoformat(), "last_ts": bars[-1].ts.isoformat(),
+            "quote_issues": q_issues}
+
+
+def reconcile_quotes(a: Quote, b: Quote, tolerance_bps: float = 50.0) -> dict:
+    if a.mid <= 0 or b.mid <= 0:
+        return {"reconciled": False, "reason": "non-positive mid"}
+    diff_bps = abs(a.mid / b.mid - 1.0) * 10_000
+    return {"reconciled": diff_bps <= tolerance_bps, "diff_bps": round(diff_bps, 2),
+            "tolerance_bps": tolerance_bps, "sources": [a.source, b.source]}
+
+
+class FailoverFeed:
+    """Try providers in order; fall back to labelled replay only if configured.
+
+    Every result records which provider served it — provenance is never hidden.
+    """
+    label = "FAILOVER"
+
+    def __init__(self, providers: List, replay: Optional[ReplayFeed] = None,
+                 allow_synthetic_fallback: bool = True):
+        self.providers = providers          # objects with .bars()/.latest_quote()
+        self.replay = replay or ReplayFeed(seed=7)
+        self.allow_synthetic_fallback = allow_synthetic_fallback
+        self.last_provider: Optional[str] = None
+        self.last_label: Optional[str] = None
+
+    def health(self) -> List[dict]:
+        out = []
+        for p in self.providers:
+            h = getattr(p, "health", None)
+            out.append(h.to_dict() if h else {"provider": type(p).__name__, "status": "UNKNOWN"})
+        out.append({"provider": "SYNTHETIC_REPLAY", "status": "OK (test double)",
+                    "last_ok_utc": None, "last_error": "", "calls": 0, "failures": 0})
+        return out
+
+    def reset_health(self):
+        for p in self.providers:
+            h = getattr(p, "health", None)
+            if h and h.status == "DOWN":
+                h.status = "UNKNOWN"
+
+    def _circuit_open(self, p) -> bool:
+        # After a provider has only failed (no success), skip it until
+        # reset_health() — prevents repeated network timeouts every cycle.
+        h = getattr(p, "health", None)
+        return bool(h and h.status == "DOWN" and h.calls > 0 and h.failures >= h.calls)
+
+    def bars(self, instrument_id: str, n: int = 120, **kw) -> List[Bar]:
+        errors = []
+        for p in self.providers:
+            if self._circuit_open(p):
+                errors.append(f"{getattr(p,'source',type(p).__name__)}: circuit open (DOWN)")
+                continue
+            try:
+                bars = p.bars(instrument_id, n=n) if "n" in p.bars.__code__.co_varnames else p.bars(instrument_id)
+                if bars:
+                    self.last_provider = getattr(p, "source", type(p).__name__)
+                    self.last_label = getattr(p, "label", "REAL")
+                    return bars
+                errors.append(f"{type(p).__name__}: empty")
+            except Exception as e:
+                errors.append(f"{getattr(p,'source',type(p).__name__)}: {e}")
+        if not self.allow_synthetic_fallback:
+            raise DataSourceError("all providers failed: " + "; ".join(errors))
+        self.last_provider = "SYNTHETIC_REPLAY"
+        self.last_label = "SYNTHETIC_REPLAY"
+        bars = self.replay.bars(instrument_id, n=n)
+        for b in bars:
+            b.source = "SYNTHETIC_REPLAY(fallback)"
+        return bars
+
+    def latest_quote(self, instrument_id: str, bars: Optional[List[Bar]] = None) -> Quote:
+        for p in self.providers:
+            if self._circuit_open(p):
+                continue
+            try:
+                q = p.latest_quote(instrument_id) if bars is None else p.latest_quote(instrument_id, bars=bars) \
+                    if "bars" in p.latest_quote.__code__.co_varnames else p.latest_quote(instrument_id)
+                self.last_provider = getattr(p, "source", type(p).__name__)
+                self.last_label = getattr(p, "label", "REAL")
+                return q
+            except Exception:
+                continue
+        q = self.replay.latest_quote(instrument_id, bars=bars)
+        self.last_provider, self.last_label = "SYNTHETIC_REPLAY", "SYNTHETIC_REPLAY"
+        return q

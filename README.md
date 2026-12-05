@@ -17,9 +17,10 @@ authorise a mandate → arm), under an independent deterministic risk gate.
 ## Quick start (Python 3.11+, no dependencies)
 
 ```bash
-python3 -m unittest discover -s tests -v     # 33 tests
-python3 scripts/run_demo.py                  # vertical-slice demo report
+python3 -m unittest discover -s tests -v     # 64 tests (Phase 1 + Phase 2)
+python3 scripts/run_demo.py                  # Phase-1 vertical-slice demo
 python3 -m nexus_ai.server                   # dashboard on 0.0.0.0:$PORT (8000)
+python3 scripts/backup.py                    # ledger backup + audit export
 ```
 
 Open the printed preview URL on your iPhone (Safari → Add to Home Screen for
@@ -52,12 +53,35 @@ the PWA). Full handoff: `docs/04_handoff_iphone.md`.
 3. Authorise a mandate (capital, max daily loss, instruments, confirmation
    phrase) → live is armed within those limits. Disarm/disconnect anytime.
 
+## Phase 2 additions
+
+- **20-instrument universe** across 11 asset classes (FX, crypto incl. perp
+  with funding, equities, ETFs, index, metals, energy, agri, futures, bonds,
+  options) with sessions/settlement/margin/eligibility discovery.
+- **Real-data adapters** (`real_data.py`): Binance public REST, Stooq, Cboe
+  delayed options, FRED/ALFRED, SEC EDGAR — with provider health, circuit-
+  breaker failover to labelled replay, quality (missing/outlier/dup) and
+  price-reconciliation reports. In this sandbox providers report DOWN honestly.
+- **8 research disciplines** (`intelligence.py`) + regime classification +
+  **11-gate verification** (`verification.py`) with adversarial veto.
+- **Portfolio intelligence** (exposures, correlations, stress, margin, fit gate).
+- **Paper upgrades**: stop/stop-limit, latency, market impact, funding,
+  financing, expiry force-close.
+- **Strategy lab** (sensitivity, regime splits, cost stress, benchmark, drift),
+  **prediction tracking with resolution** (accuracy/calibration/Brier/log-loss/selection rates).
+- Dashboard: Market Explorer, verification cycle, Portfolio, Predictions,
+  Data Centre, Strategy Lab. API rate limiting + security headers.
+
 ## Docs
 
 - `docs/01_research_report.md` — engine/data/broker comparison, costs, sources (A)
 - `docs/02_technical_specification.md` — architecture, contracts, live flow (B)
 - `docs/03_verification_report.md` — what actually ran, results, limitations (D)
 - `docs/04_handoff_iphone.md` — iPhone operation + MT4/MT5 live setup (E)
+- `docs/05_phase2_audit.md` — full Phase-1 audit before Phase-2 build
+- `docs/06_phase2_research.md` — provider/engine/licence research update
+- `docs/07_phase2_architecture.md` — updated architecture + new API
+- `docs/08_phase2_verification_and_security.md` — Phase-2 verification, security, limitations
 - `docs/adr/` — architecture decision records
 
 ## API (selected)

@@ -23,6 +23,24 @@ STATIC = ROOT / "static"
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
 
 
+class RateLimiter:
+    """Simple per-IP token bucket (Phase 2 security): 120 req/min default."""
+    def __init__(self, limit_per_min: int = 120):
+        self.limit = limit_per_min
+        self._hits: dict = {}
+
+    def allow(self, ip: str) -> bool:
+        import time as _t
+        now = _t.time()
+        window = [t for t in self._hits.get(ip, []) if now - t < 60]
+        window.append(now)
+        self._hits[ip] = window
+        return len(window) <= self.limit
+
+
+LIMITER = RateLimiter(int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "120")))
+
+
 def _token_ok(handler) -> bool:
     expected = os.environ.get("NEXUS_API_TOKEN", "")
     if not expected:
@@ -34,10 +52,20 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # keep logs clean; audit trail lives in Store
         pass
 
+    def _rate_ok(self):
+        if not LIMITER.allow(self.client_address[0]):
+            self._json({"error": "rate limit exceeded (120/min)"}, 429)
+            return False
+        return True
+
     def _json(self, obj, status=200):
         body = json.dumps(obj, default=str).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Token")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -68,7 +96,11 @@ class Handler(BaseHTTPRequestHandler):
         self._json({})
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        if not self._rate_ok():
+            return
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
         if path == "/":
             return self._static("index.html", "text/html; charset=utf-8")
         if path == "/manifest.webmanifest":
@@ -87,9 +119,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"audit": ENGINE.store.recent_audit(50)})
         if path == "/api/live/status":
             return self._json(ENGINE.live.state_dict())
+        if path == "/api/markets":
+            from . import instruments as _inst
+            sources = {"BINANCE_PUBLIC", "STOOQ", "FRED", "SEC_EDGAR", "CBOE_DELAYED", "SYNTHETIC_REPLAY"}
+            ac = (qs.get("asset_class") or [None])[0]
+            items = _inst.all_instruments()
+            if ac:
+                items = [i for i in items if i.asset_class == ac.upper()]
+            return self._json({"instruments": [i.to_dict() for i in items],
+                               "eligibility": [_inst.eligibility(i, sources) for i in items],
+                               "asset_classes": _inst.asset_classes()})
+        if path == "/api/portfolio":
+            return self._json({"portfolio": ENGINE.portfolio_snapshot()})
+        if path == "/api/predictions":
+            return self._json({"predictions": ENGINE.store.list_predictions(100)})
+        if path == "/api/data/health":
+            return self._json({"data_centre": ENGINE.data_health()})
+        if path == "/api/lab":
+            iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
+            return self._json({"lab": ENGINE.lab_run(iid)})
+        if path == "/api/regimes":
+            return self._json({"regimes": ENGINE.store.recent_regimes(50),
+                               "incidents": ENGINE.store.recent_incidents(20)})
         return self._json({"error": "not found", "path": path}, 404)
 
     def do_POST(self):
+        if not self._rate_ok():
+            return
         path = urlparse(self.path).path
         if not _token_ok(self):
             return self._json({"error": "unauthorised: set X-Api-Token (NEXUS_API_TOKEN)"}, 401)
@@ -100,6 +156,19 @@ class Handler(BaseHTTPRequestHandler):
                 if iid:
                     return self._json({"result": ENGINE.run_cycle(iid)})
                 return self._json({"results": ENGINE.run_all_cycles()})
+            if path == "/api/cycle-v2":
+                iid = body.get("instrument_id")
+                ctx = body.get("context") or {}
+                if iid:
+                    return self._json({"result": ENGINE.run_cycle_v2(iid, context=ctx)})
+                return self._json({"results": ENGINE.run_all_cycles_v2()})
+            if path == "/api/predictions/resolve":
+                return self._json({"resolution": ENGINE.resolve_predictions()})
+            if path == "/api/data/reset-health":
+                ENGINE.data_feed.reset_health()
+                return self._json({"data_centre": ENGINE.data_health()})
+            if path == "/api/lab":
+                return self._json({"lab": ENGINE.lab_run(body.get("instrument_id", "EURUSD.SPOT"))})
             if path == "/api/backtest":
                 iid = body.get("instrument_id", "EURUSD.SPOT")
                 return self._json({"report": ENGINE.run_backtest(iid)})

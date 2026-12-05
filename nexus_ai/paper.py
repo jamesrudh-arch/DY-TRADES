@@ -67,6 +67,8 @@ class Order:
     fills: List[Fill] = field(default_factory=list)
     filled_qty: float = 0.0
     reason: str = ""
+    stop_price: Optional[float] = None
+    triggered: bool = False
 
     @property
     def remaining(self):
@@ -127,9 +129,11 @@ class VirtualAccount:
 
 
 class PaperEngine:
-    def __init__(self):
+    def __init__(self, latency_ticks: int = 0):
         self.accounts: Dict[str, VirtualAccount] = {}
         self.orders: Dict[str, Order] = {}   # client_order_id -> Order (idempotency)
+        self.latency_ticks = max(0, latency_ticks)
+        self._pending: list = []             # (order, ticks_left, assumed_volume)
 
     def create_account(self, account_id, cohort, strategy_id, model_version,
                        cash=100_000.0, quote_currency="USD") -> VirtualAccount:
@@ -155,19 +159,70 @@ class PaperEngine:
         order = Order(intent.client_order_id, intent.account_id,
                       intent.instrument_id, intent.side, qty,
                       intent.order_type, intent.limit_price,
-                      state="RISK_APPROVED")
+                      state="RISK_APPROVED", stop_price=intent.stop_price)
         self.orders[intent.client_order_id] = order
         if qty <= 0:
             order.state, order.reason = "REJECTED", "QTY_ROUNDS_TO_ZERO_LOT"
             return order
         order.state = "ACKNOWLEDGED"
+        if intent.order_type in ("STOP", "STOP_LIMIT"):
+            order.state = "WORKING"  # rests until trigger (see on_quote)
+            self._check_trigger(order, acct, quote, assumed_volume)
+            return order
+        if self.latency_ticks > 0 and intent.order_type == "MARKET":
+            order.state = "SUBMITTED"  # in flight; fills after latency ticks
+            self._pending.append([order, self.latency_ticks, assumed_volume])
+            return order
         self._attempt_fill(order, acct, quote, assumed_volume)
         return order
+
+    def on_quote(self, quote: Quote, assumed_volume: float = 10_000.0):
+        """Advance resting/pending orders with a new quote (stop triggers,
+        stop-limit conversion, latency countdown). Returns touched orders."""
+        touched = []
+        for order in list(self.orders.values()):
+            if order.state == "WORKING" and order.order_type in ("STOP", "STOP_LIMIT") \
+                    and order.instrument_id == quote.instrument_id:
+                acct = self.get_account(order.account_id)
+                if self._check_trigger(order, acct, quote, assumed_volume):
+                    touched.append(order)
+        still = []
+        for entry in self._pending:
+            order, ticks_left, vol = entry
+            if order.instrument_id != quote.instrument_id:
+                still.append(entry); continue
+            ticks_left -= 1
+            if ticks_left <= 0:
+                acct = self.get_account(order.account_id)
+                order.state = "ACKNOWLEDGED"
+                self._attempt_fill(order, acct, quote, vol)
+                touched.append(order)
+            else:
+                entry[1] = ticks_left; still.append(entry)
+        self._pending = still
+        return touched
+
+    def _check_trigger(self, order: Order, acct: VirtualAccount,
+                       quote: Quote, assumed_volume: float) -> bool:
+        if order.stop_price is None:
+            return False
+        triggered = (order.side == "BUY" and quote.ask >= order.stop_price) or \
+                    (order.side == "SELL" and quote.bid <= order.stop_price)
+        if not triggered:
+            return False
+        order.triggered = True
+        if order.order_type == "STOP_LIMIT":
+            # becomes a limit order at the limit price
+            self._attempt_fill(order, acct, quote, assumed_volume)
+        else:
+            order.order_type = "MARKET"
+            self._attempt_fill(order, acct, quote, assumed_volume)
+        return True
 
     def _attempt_fill(self, order: Order, acct: VirtualAccount,
                       quote: Quote, assumed_volume: float):
         inst = inst_mod.get(order.instrument_id)
-        if order.order_type == "LIMIT":
+        if order.order_type in ("LIMIT", "STOP_LIMIT"):  # triggered stop-limit acts as limit
             marketable = (order.side == "BUY" and quote.ask <= order.limit_price) or \
                          (order.side == "SELL" and quote.bid >= order.limit_price)
             if not marketable:
@@ -175,9 +230,12 @@ class PaperEngine:
                 return
             ref_price = min(quote.ask, order.limit_price) if order.side == "BUY" \
                 else max(quote.bid, order.limit_price)
-        else:  # MARKET
+        else:  # MARKET (incl. triggered STOP)
             base = quote.ask if order.side == "BUY" else quote.bid
-            slip = SLIPPAGE_BPS / 10_000.0
+            # Market impact (modelled): slippage grows with participation.
+            participation = min(order.remaining / assumed_volume, 1.0) if assumed_volume else 0.0
+            impact_bps = SLIPPAGE_BPS + 100.0 * participation
+            slip = impact_bps / 10_000.0
             ref_price = base * (1 + slip) if order.side == "BUY" else base * (1 - slip)
 
         # participation-limited partial fill (documented assumption)
@@ -236,6 +294,62 @@ class PaperEngine:
 
     def cancel(self, client_order_id: str) -> Order:
         order = self.orders[client_order_id]
-        if order.state in ("WORKING", "PARTIALLY_FILLED"):
+        if order.state in ("WORKING", "PARTIALLY_FILLED", "SUBMITTED"):
             order.state = "CANCELLED"
+            self._pending = [e for e in self._pending if e[0] is not order]
         return order
+
+    # -- carry costs & contract lifecycle --------------------------------
+    def accrue_funding(self, account_id: str, marks: Dict[str, float],
+                       funding_rate_bps: float, periods: int = 1) -> dict:
+        """Perp funding: longs pay when rate>0, shorts receive (signed qty).
+        Only instruments with funding_applies are charged."""
+        acct = self.get_account(account_id)
+        total = 0.0; charged = []
+        for iid, pos in acct.positions.items():
+            inst = inst_mod.get(iid)
+            if not inst.funding_applies or pos.qty == 0 or iid not in marks:
+                continue
+            amount = -pos.qty * marks[iid] * inst.contract_multiplier * funding_rate_bps / 10_000.0 * periods
+            acct.cash += amount; total += amount
+            charged.append({"instrument_id": iid, "qty": pos.qty, "funding_cash": round(amount, 4)})
+        return {"total_funding_cash": round(total, 4), "periods": periods,
+                "funding_rate_bps": funding_rate_bps, "charged": charged}
+
+    def accrue_financing(self, account_id: str, marks: Dict[str, float],
+                         annual_rate_pct: float = 5.0, borrow_rate_pct: float = 7.0,
+                         days: int = 1) -> dict:
+        """Margin financing on long spot value + borrow fee on shorts (simple model)."""
+        acct = self.get_account(account_id)
+        total = 0.0
+        for iid, pos in acct.positions.items():
+            inst = inst_mod.get(iid)
+            if inst.asset_class == "FUTURES" or pos.qty == 0 or iid not in marks:
+                continue
+            value = abs(pos.qty) * marks[iid] * inst.contract_multiplier
+            rate = (annual_rate_pct if pos.qty > 0 else borrow_rate_pct) / 100.0
+            cost = value * rate * days / 365.0
+            acct.cash -= cost; total -= cost
+        return {"total_financing_cash": round(total, 4), "days": days}
+
+    def check_expiry(self, account_id: str, quote: Quote) -> List[dict]:
+        """Force-close expired futures at the quote mid (documented policy:
+        no auto-roll in paper engine — operator/strategy must roll explicitly)."""
+        acct = self.get_account(account_id)
+        inst = inst_mod.get(quote.instrument_id)
+        actions = []
+        if not inst.expiry:
+            return actions
+        if quote.ts.date().isoformat() > inst.expiry:
+            pos = acct.position(quote.instrument_id)
+            if pos.qty != 0:
+                side = "SELL" if pos.qty > 0 else "BUY"
+                qty = abs(pos.qty)
+                self._apply_fill(acct, quote.instrument_id,
+                                 -qty if side == "SELL" else qty,
+                                 quote.mid, 0.0)
+                actions.append({"action": "EXPIRED_CONTRACT_CLOSED",
+                                "instrument_id": quote.instrument_id,
+                                "qty_closed": qty, "price": quote.mid,
+                                "note": "no auto-roll; re-establish in front contract deliberately"})
+        return actions

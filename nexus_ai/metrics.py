@@ -79,6 +79,37 @@ def pnl_summary(pnls: Sequence[float]) -> dict:
     }
 
 
+def log_loss(probs: Sequence[float], outcomes: Sequence[int], eps: float = 1e-15) -> dict:
+    pairs = list(zip(probs, outcomes))
+    if not pairs:
+        return {"log_loss": None, "n": 0, "metric": "log_loss (lower better; coin-flip = 0.693)"}
+    total = 0.0
+    for p, o in pairs:
+        p = min(max(p, eps), 1 - eps)
+        total += -(o * math.log(p) + (1 - o) * math.log(1 - p))
+    return {"log_loss": round(total / len(pairs), 4), "n": len(pairs),
+            "metric": "log_loss (lower better; coin-flip = 0.693)"}
+
+
+def selection_rates(predictions: Sequence[dict]) -> dict:
+    """Opportunity-selection precision/recall from resolved predictions.
+
+    predictions: {taken: bool, outcome_good: bool} — taken = system traded
+    it, outcome_good = the move actually happened in predicted direction.
+    """
+    tp = sum(1 for p in predictions if p.get("taken") and p.get("outcome_good"))
+    fp = sum(1 for p in predictions if p.get("taken") and p.get("outcome_good") is False)
+    fn = sum(1 for p in predictions if not p.get("taken") and p.get("outcome_good"))
+    tn = sum(1 for p in predictions if not p.get("taken") and p.get("outcome_good") is False)
+    precision = wilson_interval(tp, tp + fp)
+    recall = wilson_interval(tp, tp + fn)
+    return {"precision": precision, "recall_coverage_of_good_moves": recall,
+            "false_positive_rate": wilson_interval(fp, fp + tn),
+            "false_negative_rate": wilson_interval(fn, fn + tp),
+            "tp": tp, "fp": fp, "fn": fn, "tn": tn, "n": len(list(predictions)),
+            "note": "Precision without coverage is meaningless — report both."}
+
+
 def max_drawdown(equity_curve: Sequence[float]) -> dict:
     if not equity_curve:
         return {"max_drawdown": None, "n": 0}

@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS predictions(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, candidate_id TEXT, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS experiments(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, name TEXT, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS regimes(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, instrument_id TEXT, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS incidents(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, kind TEXT, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portfolio_snapshots(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, payload TEXT NOT NULL);
 """
 
 
@@ -91,6 +97,49 @@ class Store:
             self._conn.commit()
         self.log("experiment", {"name": name})
 
+    def save_regime(self, instrument_id: str, payload: dict):
+        with self._lock:
+            self._conn.execute("INSERT INTO regimes(ts,instrument_id,payload) VALUES(?,?,?)",
+                               (self._now(), instrument_id, json.dumps(payload, default=str)))
+            self._conn.commit()
+
+    def save_incident(self, kind: str, payload: dict):
+        with self._lock:
+            self._conn.execute("INSERT INTO incidents(ts,kind,payload) VALUES(?,?,?)",
+                               (self._now(), kind, json.dumps(payload, default=str)))
+            self._conn.commit()
+        self.log("incident", {"kind": kind, **{k: payload.get(k) for k in list(payload)[:3]}})
+
+    def save_portfolio_snapshot(self, payload: dict):
+        with self._lock:
+            self._conn.execute("INSERT INTO portfolio_snapshots(ts,payload) VALUES(?,?)",
+                               (self._now(), json.dumps(payload, default=str)))
+            self._conn.commit()
+
+    def list_predictions(self, limit=50):
+        return self._rows("SELECT ts,payload FROM predictions ORDER BY id DESC LIMIT ?", (limit,))
+
+    def resolve_prediction(self, prediction_row_id: int, outcome: dict):
+        """Attach outcome to a prediction payload (resolution is evaluation,
+        never a rewrite of the original forecast fields)."""
+        with self._lock:
+            row = self._conn.execute("SELECT payload FROM predictions WHERE id=?",
+                                     (prediction_row_id,)).fetchone()
+            if not row:
+                raise KeyError(f"prediction {prediction_row_id} not found")
+            payload = json.loads(row[0])
+            payload["resolution"] = outcome
+            self._conn.execute("UPDATE predictions SET payload=? WHERE id=?",
+                               (json.dumps(payload, default=str), prediction_row_id))
+            self._conn.commit()
+        self.log("prediction_resolved", {"prediction_id": prediction_row_id})
+
+    def recent_regimes(self, limit=20):
+        return self._rows("SELECT ts,payload FROM regimes ORDER BY id DESC LIMIT ?", (limit,))
+
+    def recent_incidents(self, limit=20):
+        return self._rows("SELECT ts,payload FROM incidents ORDER BY id DESC LIMIT ?", (limit,))
+
     # -- reads --------------------------------------------------------------
     def _rows(self, sql, args=()):
         with self._lock:
@@ -112,7 +161,8 @@ class Store:
     def counts(self):
         with self._lock:
             out = {}
-            for t in ("candidates", "decisions", "orders", "predictions", "experiments", "audit_events"):
+            for t in ("candidates", "decisions", "orders", "predictions", "experiments", "audit_events",
+                      "regimes", "incidents", "portfolio_snapshots"):
                 out[t] = self._conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
             rows = self._conn.execute(
                 "SELECT state, COUNT(*) FROM decisions GROUP BY state").fetchall()
