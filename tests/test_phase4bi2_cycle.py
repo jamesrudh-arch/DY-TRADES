@@ -26,6 +26,7 @@ class ArchiveCycleTests(unittest.TestCase):
         result=archive_cycle(self.h,IID,SRC,now=self.now)
         self.assertEqual(result['prediction_status'],'CREATED')
         self.assertTrue(result['is_no_trade']); self.assertIsNone(result['paper_order'])
+        self.assertFalse(result['verified_real_data_eligible'])
         p=result['prediction']; self.assertEqual(p['classification'],SRC)
         self.assertEqual(len(p['observation_ids']),120)
         self.assertEqual(p['observation_cutoff'],p['prediction_ts'])

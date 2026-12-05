@@ -19,9 +19,9 @@ NEXUS-AI Master Blueprint (`docs/blueprint_source.html`).
 
 **Operating principle:** opportunity-driven, never trade-driven. No trade
 quotas — `NO_TRADE` / `INSUFFICIENT_EVIDENCE` with recorded reasons are
-first-class outcomes. The internal paper engine runs with no connection;
-**live trading is an option when you connect MT4/MT5** (connect → test →
-authorise a mandate → arm), under an independent deterministic risk gate.
+first-class outcomes. The internal paper engine runs without a broker;
+**live connection, authorization and orders are blocked** in the HTTP service.
+Model promotion remains locked.
 
 > Honesty: this environment has no live market feed or MT terminal, so the
 > running system uses a clearly-labelled **SYNTHETIC_REPLAY** feed. Prices
@@ -31,14 +31,17 @@ authorise a mandate → arm), under an independent deterministic risk gate.
 ## Quick start (Python 3.11+, no dependencies)
 
 ```bash
-python3 -m unittest discover -s tests -v     # 91 tests (Phases 1–3)
+python3 -m unittest discover -s tests -v     # full Python regression
 python3 scripts/run_demo.py                  # Phase-1 vertical-slice demo
-python3 -m nexus_ai.server                   # dashboard on 0.0.0.0:$PORT (8000)
+python3 -m nexus_ai.server                   # loopback only, default port 8000
 python3 scripts/backup.py                    # ledger backup + audit export
 ```
 
-Open the printed preview URL on your iPhone (Safari → Add to Home Screen for
-the PWA). Full handoff: `docs/04_handoff_iphone.md`.
+Protected API routes require distinct reader/operator token files; with no
+credentials configured they fail closed. The static development dashboard does
+not currently provide token entry; an authenticated local client or independently
+reviewed private gateway is needed. Do not expose the server to the Internet.
+See `docs/04_handoff_iphone.md` and the latest Phase 4B verification report.
 
 ## What’s implemented (Milestone 1 vertical slice)
 
@@ -55,17 +58,14 @@ the PWA). Full handoff: `docs/04_handoff_iphone.md`.
 | Separate metrics (accuracy/calibration/coverage/P&L with intervals) | `nexus_ai/metrics.py` |
 | Persistent ledgers + append-only audit (SQLite) | `nexus_ai/store.py` |
 | Model registry (promotion gate + rollback) | `nexus_ai/registry.py` |
-| **MT5 official API + MT4 bridge adapters; live connect→authorise→arm** | `nexus_ai/brokers.py`, `nexus_ai/execution.py` |
+| Legacy broker adapter code (live HTTP connection, authorization and orders blocked) | `nexus_ai/brokers.py`, `nexus_ai/execution.py` |
 | iPhone PWA control centre + JSON API | `nexus_ai/server.py`, `static/` |
 
-## Live via MT4/MT5
+## Live trading remains disabled
 
-1. MT5: Windows host with MT5 terminal logged in (demo first) +
-   `pip install MetaTrader5`; MT4: terminal running the bridge EA
-   (contract in `docs/02_technical_specification.md` §9).
-2. Dashboard → Live section → Connect & test (status shows the real result).
-3. Authorise a mandate (capital, max daily loss, instruments, confirmation
-   phrase) → live is armed within those limits. Disarm/disconnect anytime.
+No broker connection, authorization or live order endpoint is available in the
+current paper-only HTTP service. Historical broker documentation is not an
+instruction to enable live trading.
 
 ## Phase 2 additions
 
@@ -124,9 +124,10 @@ the PWA). Full handoff: `docs/04_handoff_iphone.md`.
 ## API (selected)
 
 `GET /api/health` · `GET /api/state` · `POST /api/cycle` · `POST /api/backtest`
-`POST /api/kill-switch` · `GET /api/live/status` · `POST /api/live/connect`
-`POST /api/live/authorise` · `POST /api/live/disarm` · `POST /api/live/disconnect`
-`POST /api/live/reconcile` · `POST /api/live/order`
-
-Set `NEXUS_API_TOKEN` to require `X-Api-Token` on POSTs; set `NEXUS_DB` for a
-persistent ledger file; `PORT` for the listen port.
+· `POST /api/kill-switch` · archive status/prediction routes. Development health
+and static files are loopback-only and public; other GETs require a reader or
+operator token, and POSTs require an operator token. Staging further restricts
+the route list and requires credentials for all allowed routes. Configure
+`NEXUS_STAGING_READER_TOKEN_FILE` and `NEXUS_STAGING_OPERATOR_TOKEN_FILE` as
+separate owner-only token files. `NEXUS_API_TOKEN` no longer grants access.
+Never expose this HTTP server publicly; production mode is not implemented.

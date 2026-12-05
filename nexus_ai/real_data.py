@@ -36,13 +36,24 @@ def urllib_fetcher(url: str, timeout: float = 6.0, headers: Optional[dict] = Non
     FailoverFeed handles dead providers without hammering them.
     """
     import time as _t
+    from urllib.parse import urlsplit
+    from .provider_http import _NoRedirect
+    parts = urlsplit(url)
+    allowed = {'api.binance.com', 'api.kraken.com', 'stooq.com',
+               'cdn.cboe.com', 'api.stlouisfed.org', 'data.sec.gov'}
+    if parts.scheme != 'https' or parts.netloc not in allowed or parts.fragment:
+        raise DataSourceError('provider endpoint not allowed')
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     sleep = _sleep or _t.sleep
     last_err = None
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, headers=headers or {"User-Agent": "NEXUS-AI/2.0 research"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+            with opener.open(req, timeout=timeout) as r:
+                data = r.read(8 * 1024 * 1024 + 1)
+                if len(data) > 8 * 1024 * 1024:
+                    raise DataSourceError('provider response too large')
+                return data
         except urllib.error.HTTPError as e:
             last_err = e
             if e.code == 429 or e.code >= 500:
@@ -56,15 +67,17 @@ def urllib_fetcher(url: str, timeout: float = 6.0, headers: Optional[dict] = Non
                             try:
                                 wait = max(0.0, (parsedate_to_datetime(retry_after) - datetime.now(timezone.utc)).total_seconds())
                             except (ValueError, TypeError, OverflowError):
-                                raise DataSourceError("invalid Retry-After; not retrying") from e
+                                raise DataSourceError("invalid Retry-After; not retrying") from None
                         if wait > 5.0:
-                            raise DataSourceError("Retry-After exceeds request wait budget; not retrying early") from e
+                            raise DataSourceError("Retry-After exceeds request wait budget; not retrying early") from None
                     else:
                         wait = 0.5 * (2 ** attempt)
                     sleep(wait)
                     continue
-            raise DataSourceError(f"HTTP {e.code} for {url.split('?')[0]} (rate-limit/upstream)") from e
-    raise DataSourceError(f"retries exhausted for {url.split('?')[0]}: {last_err}")
+            raise DataSourceError(f"provider HTTP {e.code}") from None
+        except (urllib.error.URLError, OSError) as e:
+            raise DataSourceError(f"provider transport failed: {type(e).__name__}") from None
+    raise DataSourceError(f"provider retries exhausted: {type(last_err).__name__}")
 
 
 def reliability_score(health: "ProviderHealth") -> dict:
@@ -126,8 +139,8 @@ class BinanceRestFeed:
             rows = json.loads(raw.decode())
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"BINANCE_PUBLIC bars failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"BINANCE_PUBLIC bars failed: {type(e).__name__}") from None
         out = []
         for i, r in enumerate(rows):
             out.append(Bar(instrument_id=instrument_id, ts=_ts_ms(r[0]),
@@ -150,8 +163,8 @@ class BinanceRestFeed:
             d = json.loads(raw.decode())
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"BINANCE_PUBLIC quote failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"BINANCE_PUBLIC quote failed: {type(e).__name__}") from None
         ts = _ts_ms(d.get("time") or datetime.now(timezone.utc).timestamp() * 1000)
         self.health.status = "OK"
         self.health.successes += 1
@@ -185,7 +198,7 @@ class KrakenFeed:
         raw = self.fetcher(f"{self.base}{path}")
         d = json.loads(raw.decode())
         if d.get("error"):
-            raise DataSourceError(f"KRAKEN_PUBLIC error: {d['error']}")
+            raise DataSourceError("KRAKEN_PUBLIC returned an error")
         return d["result"]
 
     def bars(self, instrument_id: str, n: int = 120, interval: int = 60) -> List[Bar]:
@@ -199,8 +212,8 @@ class KrakenFeed:
             raise
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"KRAKEN_PUBLIC bars failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"KRAKEN_PUBLIC bars failed: {type(e).__name__}") from None
         key = next(k for k in result if k != "last")
         rows = result[key][-n:]
         out = []
@@ -222,7 +235,7 @@ class KrakenFeed:
             result = self._get(f"/0/public/Ticker?pair={pair}")
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            raise DataSourceError(f"KRAKEN_PUBLIC ticker failed: {e}")
+            raise DataSourceError(f"KRAKEN_PUBLIC ticker failed: {type(e).__name__}") from None
         key = next(iter(result))
         t = result[key]
         self.health.status = "OK"; self.health.successes += 1
@@ -256,11 +269,11 @@ class StooqFeed:
             text = raw.decode(errors="replace")
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"STOOQ bars failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"STOOQ bars failed: {type(e).__name__}") from None
         if "Exceeded the daily hits limit" in text or "No data" in text:
-            self.health.status = "DEGRADED"; self.health.failures += 1; self.health.last_error = text.strip()[:200]
-            raise DataSourceError(f"STOOQ: {text.strip()[:120]}")
+            self.health.status = "DEGRADED"; self.health.failures += 1; self.health.last_error = "provider unavailable or rate limited"
+            raise DataSourceError("STOOQ: provider unavailable or rate limited")
         out = []
         for i, row in enumerate(csv.DictReader(io.StringIO(text))):
             ts = datetime.fromisoformat(row["Date"]).replace(tzinfo=timezone.utc)
@@ -302,8 +315,8 @@ class CboeDelayedAdapter:
             d = self._fetch(ticker)
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"CBOE_DELAYED chain failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"CBOE_DELAYED chain failed: {type(e).__name__}") from None
         rows = d.get("data", {}).get("options", [])
         return [{"option": r.get("option"), "bid": r.get("bid"), "ask": r.get("ask"),
                  "iv": r.get("iv"), "delta": r.get("delta"), "gamma": r.get("gamma"),
@@ -333,8 +346,8 @@ class FredClient:
             d = json.loads(self.fetcher(url).decode())
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"FRED series failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"FRED series failed: {type(e).__name__}") from None
         self.health.status = "OK"
         self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
@@ -360,8 +373,8 @@ class EdgarClient:
             d = json.loads(self.fetcher(url, headers={"User-Agent": self.user_agent}).decode())
         except Exception as e:
             self.health.status, self.health.failures = "DOWN", self.health.failures + 1
-            self.health.last_error = f"{type(e).__name__}: {e}"
-            raise DataSourceError(f"SEC_EDGAR facts failed: {e}")
+            self.health.last_error = type(e).__name__
+            raise DataSourceError(f"SEC_EDGAR facts failed: {type(e).__name__}") from None
         self.health.status = "OK"
         self.health.successes += 1
         self.health.last_ok_utc = datetime.now(timezone.utc).isoformat()
@@ -593,7 +606,7 @@ class FailoverFeed:
                     return bars
                 errors.append(f"{type(p).__name__}: empty")
             except Exception as e:
-                errors.append(f"{getattr(p,'source',type(p).__name__)}: {e}")
+                errors.append(f"{getattr(p,'source',type(p).__name__)}: {type(e).__name__}")
         if not self.allow_synthetic_fallback:
             raise DataSourceError("all providers failed: " + "; ".join(errors))
         self.last_provider = "SYNTHETIC_REPLAY"
@@ -604,17 +617,19 @@ class FailoverFeed:
         return bars
 
     def latest_quote(self, instrument_id: str, bars: Optional[List[Bar]] = None) -> Quote:
+        failures = []
         for p in self.providers:
-            if self._circuit_open(p):
-                continue
-            try:
-                q = p.latest_quote(instrument_id) if bars is None else p.latest_quote(instrument_id, bars=bars) \
-                    if "bars" in p.latest_quote.__code__.co_varnames else p.latest_quote(instrument_id)
-                self.last_provider = getattr(p, "source", type(p).__name__)
-                self.last_label = getattr(p, "label", "REAL")
-                return q
-            except Exception:
-                continue
+            if not self._circuit_open(p):
+                try:
+                    q = p.latest_quote(instrument_id) if bars is None else p.latest_quote(instrument_id, bars=bars) \
+                        if "bars" in p.latest_quote.__code__.co_varnames else p.latest_quote(instrument_id)
+                    self.last_provider = getattr(p, "source", type(p).__name__)
+                    self.last_label = getattr(p, "label", "REAL")
+                    return q
+                except Exception as exc:
+                    failures.append(type(exc).__name__)
+        if not self.allow_synthetic_fallback:
+            raise DataSourceError("all quote providers failed: " + ", ".join(failures))
         q = self.replay.latest_quote(instrument_id, bars=bars)
         self.last_provider, self.last_label = "SYNTHETIC_REPLAY", "SYNTHETIC_REPLAY"
         return q

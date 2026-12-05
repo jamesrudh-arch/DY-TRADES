@@ -138,12 +138,11 @@ class PredictionLedger:
         conflicts = []
         cutoff = _iso(now or datetime.now(timezone.utc))
         values = sorted(ids)
-        for start in range(0, len(values), 900):
-            batch = values[start:start+900]
-            placeholders = ','.join('?' for _ in batch)
+        # Indexed point lookups avoid dynamic SQL while retaining parameter binding.
+        for oid in values:
             rows = self.history._conn.execute("""SELECT original_observation_id, conflicting_observation_id,
-                open_ts, observed_ts FROM historical_conflicts WHERE original_observation_id IN (""" + placeholders + ") AND observed_ts<=?",
-                (*batch, cutoff)).fetchall()
+                open_ts, observed_ts FROM historical_conflicts WHERE original_observation_id=? AND observed_ts<=?""",
+                (oid, cutoff)).fetchall()
             conflicts.extend(dict(zip(("original_observation_id", "conflicting_observation_id", "open_ts", "observed_ts"), row)) for row in rows)
         return {"prediction": p, "resolution": r, "status": "DISPUTED" if conflicts else "RESOLVED" if r else "OPEN",
                 "conflicts": conflicts}

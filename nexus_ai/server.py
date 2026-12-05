@@ -1,9 +1,7 @@
 """HTTP API + iPhone PWA dashboard server (stdlib only).
 
-Binds 0.0.0.0:$PORT (default 8000). Optional token: set NEXUS_API_TOKEN to
-require `X-Api-Token` on POST endpoints. Secrets (broker passwords) are
-accepted only on POST /api/live/connect, kept in memory for the session,
-never persisted, logged, or returned (see BrokerConfig.public_dict).
+Loopback-only server. Reader/operator tokens are required on protected routes.
+The staging profile restricts routes further; no public deployment is supported.
 """
 from __future__ import annotations
 
@@ -59,14 +57,11 @@ class RateLimiter:
 LIMITER = RateLimiter(int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "120")))
 
 
-def _token_ok(handler) -> bool:
-    expected = os.environ.get("NEXUS_API_TOKEN", "")
-    if not expected:
-        return True
-    return handler.headers.get("X-Api-Token", "") == expected
-
 
 class Handler(BaseHTTPRequestHandler):
+    server_version = "DY-TRADES"
+    sys_version = ""
+
     def log_message(self, *a):  # keep logs clean; audit trail lives in Store
         pass
 
@@ -84,10 +79,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
-        if environment() != "staging":
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Token")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(body)
 
@@ -98,23 +89,29 @@ class Handler(BaseHTTPRequestHandler):
         data = p.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        if environment() != "staging":
-            self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(data)
 
     def _staging_authorized(self, method, path):
-        if environment() != "staging":
-            return True
+        staging = environment() == "staging"
         try:
             local = ipaddress.ip_address(self.connection.getsockname()[0]).is_loopback
             client = ipaddress.ip_address(self.client_address[0]).is_loopback
-            role = role_for(self.headers.get("X-Api-Token", "")) if local and client else None
+        except ValueError:
+            local = client = False
+        if not local or not client:
+            self._json({"error": "forbidden"}, 403)
+            return False
+        if not staging and method == "GET" and path in ("/", "/manifest.webmanifest", "/sw.js", "/api/health"):
+            return True
+        try:
+            role = role_for(self.headers.get("X-Api-Token", ""))
         except (ValueError, OSError, UnicodeError):
             role = None
         allowed_paths = READ_PATHS if method == "GET" else WRITE_PATHS
         safe_path = path if path in READ_PATHS or path in WRITE_PATHS else "OTHER"
-        status = 401 if role is None else 403 if path not in allowed_paths or (method != "GET" and role != "operator") else 200
+        blocked_live = path in ("/api/live/connect", "/api/live/authorise", "/api/live/order")
+        status = 401 if role is None else 403 if blocked_live or (staging and path not in allowed_paths) or (method != "GET" and role != "operator") else 200
         try:
             # Never log token, body, query string or arbitrary path text.
             ENGINE.store.log("staging_access", {"method": method, "path": safe_path,
@@ -150,23 +147,39 @@ class Handler(BaseHTTPRequestHandler):
             if set(result) - {"after_rowid"} or ("after_rowid" in result and
                 (type(result["after_rowid"]) is not int or result["after_rowid"] < 0)):
                 raise ValueError("invalid scan request")
+        else:
+            schemas = {
+                "/api/cycle": {"instrument_id"},
+                "/api/cycle-v2": {"instrument_id", "context"},
+                "/api/research/run": {"instrument_id", "context"},
+                "/api/discovery/run": set(), "/api/predictions/resolve": set(),
+                "/api/data/reset-health": set(), "/api/lab": {"instrument_id"},
+                "/api/backtest": {"instrument_id"}, "/api/kill-switch": {"active", "confirm"},
+                "/api/live/disarm": set(), "/api/live/disconnect": set(), "/api/live/reconcile": set(),
+            }
+            if path not in schemas or set(result) - schemas[path]:
+                raise ValueError("unknown route or fields")
+            if "instrument_id" in result and (not isinstance(result["instrument_id"], str) or
+                    not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", result["instrument_id"])):
+                raise ValueError("invalid instrument")
+            if "context" in result and not isinstance(result["context"], dict):
+                raise ValueError("invalid context")
+            if "active" in result and type(result["active"]) is not bool:
+                raise ValueError("invalid switch")
+            if "confirm" in result and (not isinstance(result["confirm"], str) or len(result["confirm"]) > 80):
+                raise ValueError("invalid confirmation")
         return result
 
-    def _body(self):
-        length = int(self.headers.get("Content-Length") or 0)
-        if not length:
-            return {}
-        try:
-            return json.loads(self.rfile.read(length).decode() or "{}")
-        except Exception:
-            return {}
-
     def do_OPTIONS(self):
-        if environment() == "staging":
-            return self._json({"error": "cross-origin requests disabled"}, 403)
-        self._json({})
+        return self._json({"error": "cross-origin requests disabled"}, 403)
 
     def do_GET(self):
+        try:
+            return self._do_GET()
+        except Exception:
+            return self._json({"error": "request failed"}, 400)
+
+    def _do_GET(self):
         if not self._rate_ok():
             return
         parsed = urlparse(self.path)
@@ -256,17 +269,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._rate_ok():
             return
         path = urlparse(self.path).path
-        if environment() == "staging":
-            if not self._staging_authorized("POST", path):
-                return
-            try:
-                body = self._staging_body(path)
-            except (ValueError, UnicodeError):
-                return self._json({"error": "invalid request body"}, 400)
-        else:
-            if not _token_ok(self):
-                return self._json({"error": "unauthorised: set X-Api-Token (NEXUS_API_TOKEN)"}, 401)
-            body = self._body()
+        if not self._staging_authorized("POST", path):
+            return
+        try:
+            body = self._staging_body(path)
+        except (ValueError, UnicodeError):
+            return self._json({"error": "invalid request body"}, 400)
         try:
             if path == "/api/cycle":
                 iid = body.get("instrument_id")
@@ -371,12 +379,10 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("instrument_id", "EURUSD.SPOT"),
                     body.get("side", "BUY"), float(body.get("qty", 1000)))
                 return self._json({"result": result})
-        except LiveNotArmed as e:
-            return self._json({"error": str(e)}, 403)
-        except Exception as e:
-            if environment() == "staging":
-                return self._json({"error": "request failed"}, 400)
-            return self._json({"error": f"{type(e).__name__}: {e}"}, 400)
+        except LiveNotArmed:
+            return self._json({"error": "paper-only"}, 403)
+        except Exception:
+            return self._json({"error": "request failed"}, 400)
         return self._json({"error": "not found", "path": path}, 404)
 
 
@@ -385,7 +391,9 @@ def main():
     staging = environment() == "staging"
     if staging:
         validate_staging()
-    host = "127.0.0.1" if staging else "0.0.0.0"
+    host = os.environ.get("NEXUS_BIND_HOST", "127.0.0.1")
+    if host != "127.0.0.1":
+        raise ValueError("only 127.0.0.1 binding is supported")
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"NEXUS-AI listening on {host}:{port} (paper-only; live execution disabled)")
     try:

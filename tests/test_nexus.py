@@ -334,6 +334,8 @@ class TestServerSmoke(unittest.TestCase):
         import threading, urllib.request, json as js
         from http.server import ThreadingHTTPServer
         from nexus_ai.server import Handler
+        from security_fixture import install
+        _, operator = install(self)
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         port = server.server_address[1]
@@ -350,17 +352,18 @@ class TestServerSmoke(unittest.TestCase):
             self.assertIn("MT5", html)
             req = urllib.request.Request(base + "/api/cycle",
                                          data=js.dumps({"instrument_id": "EURUSD.SPOT"}).encode(),
-                                         headers={"Content-Type": "application/json"}, method="POST")
+                                         headers={"Content-Type": "application/json", "X-Api-Token": operator}, method="POST")
             resp = js.loads(urllib.request.urlopen(req, timeout=10).read())
             self.assertIn("result", resp)
             # MT4 connect to unreachable bridge must report honestly, not fake success
             req2 = urllib.request.Request(base + "/api/live/connect",
                                           data=js.dumps({"platform": "MT4", "host": "127.0.0.1", "port": 1}).encode(),
-                                          headers={"Content-Type": "application/json"}, method="POST")
-            resp2 = js.loads(urllib.request.urlopen(req2, timeout=15).read())
-            self.assertFalse(resp2["connection"]["connected"])
+                                          headers={"Content-Type": "application/json", "X-Api-Token": operator}, method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as denied:
+                urllib.request.urlopen(req2, timeout=15)
+            self.assertEqual(denied.exception.code, 403)
         finally:
-            server.shutdown()
+            server.shutdown(); server.server_close(); t.join()
 
 
 if __name__ == "__main__":

@@ -325,25 +325,27 @@ class TestEngineV2AndServer(unittest.TestCase):
         import threading, urllib.request
         from http.server import ThreadingHTTPServer
         from nexus_ai.server import Handler
+        from security_fixture import install
+        reader, operator = install(self)
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         port = server.server_address[1]
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             base = f"http://127.0.0.1:{port}"
-            markets = json.loads(urllib.request.urlopen(base + "/api/markets", timeout=10).read())
+            markets = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/api/markets", headers={"X-Api-Token":reader}), timeout=10).read())
             self.assertGreaterEqual(len(markets["instruments"]), 18)
-            health = json.loads(urllib.request.urlopen(base + "/api/data/health", timeout=10).read())
+            health = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/api/data/health", headers={"X-Api-Token":reader}), timeout=10).read())
             self.assertIn("providers", health["data_centre"])
             req = urllib.request.Request(base + "/api/cycle-v2",
                                          data=json.dumps({"instrument_id": "EURUSD.SPOT"}).encode(),
-                                         headers={"Content-Type": "application/json"}, method="POST")
+                                         headers={"Content-Type": "application/json", "X-Api-Token":operator}, method="POST")
             resp = json.loads(urllib.request.urlopen(req, timeout=30).read())
             self.assertIn("result", resp)
             html = urllib.request.urlopen(base + "/", timeout=10).read().decode()
             self.assertIn("Market Explorer", html)
             self.assertIn("Strategy lab", html)
         finally:
-            server.shutdown()
+            server.shutdown(); server.server_close()
 
 
 if __name__ == "__main__":

@@ -174,10 +174,14 @@ class Store:
 
     def counts(self):
         with self._lock:
-            out = {}
-            for t in ("candidates", "decisions", "orders", "predictions", "experiments", "audit_events",
-                      "regimes", "incidents", "portfolio_snapshots"):
-                out[t] = self._conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+            names = ("candidates", "decisions", "orders", "predictions", "experiments", "audit_events",
+                     "regimes", "incidents", "portfolio_snapshots")
+            counts = self._conn.execute("""SELECT (SELECT COUNT(*) FROM candidates),
+                (SELECT COUNT(*) FROM decisions), (SELECT COUNT(*) FROM orders),
+                (SELECT COUNT(*) FROM predictions), (SELECT COUNT(*) FROM experiments),
+                (SELECT COUNT(*) FROM audit_events), (SELECT COUNT(*) FROM regimes),
+                (SELECT COUNT(*) FROM incidents), (SELECT COUNT(*) FROM portfolio_snapshots)""").fetchone()
+            out = dict(zip(names, counts))
             rows = self._conn.execute(
                 "SELECT state, COUNT(*) FROM decisions GROUP BY state").fetchall()
             out["decisions_by_state"] = dict(rows)

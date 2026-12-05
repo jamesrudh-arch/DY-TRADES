@@ -28,7 +28,9 @@ def archive_cycle(history: HistoryStore, instrument_id: str, source: str, *,
                          end=now, as_of=now)[-n_bars:]
     base = {'instrument_id': instrument_id, 'source': source,
             'observation_cutoff': now.isoformat(), 'is_no_trade': True,
-            'paper_order': None, 'mode': 'ARCHIVE_RESEARCH_ONLY'}
+            'paper_order': None, 'mode': 'ARCHIVE_RESEARCH_ONLY',
+            'verified_real_data_eligible': False,
+            'verification_note': 'No independent provider attestation or verified-real scoring path is implemented.'}
     if len(rows) < n_bars:
         return {**base, 'state': 'INSUFFICIENT_EVIDENCE', 'reason': 'INSUFFICIENT_ARCHIVED_BARS'}
     times = [datetime.fromisoformat(r['open_ts']) for r in rows]

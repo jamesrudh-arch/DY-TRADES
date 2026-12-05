@@ -34,6 +34,11 @@ def archive_status(path: Optional[str]) -> dict:
             transport_receipts = conn.execute('SELECT COUNT(*) FROM backfill_transport_receipts').fetchone()[0] if 'backfill_transport_receipts' in tables else 0
             kraken_receipts = conn.execute('SELECT COUNT(*) FROM kraken_capture_receipts').fetchone()[0] if 'kraken_capture_receipts' in tables else 0
             observations = conn.execute('SELECT COUNT(*) FROM historical_bars').fetchone()[0]
+            attempt_count = conn.execute('SELECT COUNT(*) FROM acquisition_attempts').fetchone()[0]
+            accepted_responses = conn.execute("SELECT COUNT(*) FROM backfill_receipts WHERE outcome='ACCEPTED'").fetchone()[0] if 'backfill_receipts' in tables else 0
+            accepted_responses += conn.execute("SELECT COUNT(*) FROM kraken_capture_receipts WHERE outcome='ACCEPTED'").fetchone()[0] if 'kraken_capture_receipts' in tables else 0
+            receipt_links = conn.execute('SELECT COUNT(*) FROM backfill_receipt_observations').fetchone()[0] if 'backfill_receipt_observations' in tables else 0
+            receipt_links += conn.execute('SELECT COUNT(*) FROM kraken_capture_links').fetchone()[0] if 'kraken_capture_links' in tables else 0
             jobs = [dict(zip(('job_id','instrument_id','start_ts','end_ts','next_ts','status','updated_ts','last_error'), r)) for r in conn.execute(
                 'SELECT job_id,instrument_id,start_ts,end_ts,next_ts,status,updated_ts,last_error FROM backfill_jobs ORDER BY updated_ts DESC LIMIT 50')] if 'backfill_jobs' in tables else []
             gap_counts = {}
@@ -75,6 +80,12 @@ def archive_status(path: Optional[str]) -> dict:
             'conflicting_observations':conflicts, 'raw_response_count':receipts + kraken_receipts, 'kraken_raw_response_count':kraken_receipts,
             'transport_metadata_count':transport_receipts, 'archived_observations':observations,
             'verified_genuine_observations':0, 'last_genuine_acquisition':None,
+            'acceptance_stages': {'recorded_attempts':attempt_count, 'connection':'NOT_INDEPENDENTLY_VERIFIED',
+                'genuine_response':'UNVERIFIED', 'raw_responses_archived':receipts + kraken_receipts,
+                'accepted_receipts_unverified':accepted_responses, 'observation_links_unverified':receipt_links,
+                'persisted_reopened':'NOT_ESTABLISHED_BY_STATUS', 'verified_coverage':'UNVERIFIED',
+                'verified_real_prediction_resolution':'NOT_ENABLED',
+                'note':'Counts include injectable test data and duplicate links, not proof of genuine acquisition.'},
             'database_integrity':'NOT_RUN', 'last_successful_backup':'UNKNOWN', 'last_successful_restore_test':'UNKNOWN',
             'archive_file_bytes':sum(p.stat().st_size for p in (db, Path(str(db)+'-wal')) if p.exists()),
             'recent_attempts':[dict(zip(('attempted_ts','instrument_id','source','status'), r)) for r in attempts],

@@ -22,6 +22,8 @@ class StatusTests(unittest.TestCase):
             self.assertEqual(archive_status(path)['status'],'ARCHIVE_UNREADABLE')
     def test_real_http_status_read_only_and_labelled(self):
         from nexus_ai.server import Handler
+        from security_fixture import install
+        reader, _ = install(self)
         with tempfile.TemporaryDirectory() as d:
             path=str(Path(d)/'history.db'); db=HistoryStore(path)
             ts=datetime(2025,1,1,tzinfo=timezone.utc)
@@ -31,7 +33,7 @@ class StatusTests(unittest.TestCase):
             server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
             try:
-                with urllib.request.urlopen('http://127.0.0.1:%d/api/data/archive-status'%server.server_port) as r:
+                with urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/api/data/archive-status'%server.server_port, headers={'X-Api-Token':reader})) as r:
                     result=json.load(r)
                 self.assertEqual(result['status'],'ARCHIVE_READABLE')
                 self.assertEqual(result['datasets'][0]['classification'],'SYNTHETIC_REPLAY')

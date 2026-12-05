@@ -21,6 +21,8 @@ def mkbar(ts,i):
 class ArchiveApiTests(unittest.TestCase):
     def test_archive_http_cycle_and_safe_resolver(self):
         from nexus_ai.server import Handler
+        from security_fixture import install
+        reader, operator = install(self)
         with tempfile.TemporaryDirectory() as d:
             path=str(Path(d)/'history.db'); h=HistoryStore(path)
             now=datetime.now(timezone.utc); end=now.replace(minute=0,second=0,microsecond=0)
@@ -31,7 +33,7 @@ class ArchiveApiTests(unittest.TestCase):
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
             root='http://127.0.0.1:%d'%server.server_port
             def post(path,body):
-                req=urllib.request.Request(root+path,data=json.dumps(body).encode(),headers={'Content-Type':'application/json'},method='POST')
+                req=urllib.request.Request(root+path,data=json.dumps(body).encode(),headers={'Content-Type':'application/json','X-Api-Token':operator},method='POST')
                 with urllib.request.urlopen(req) as r:return json.load(r)
             try:
                 os.environ['NEXUS_HISTORY_DB']=str(Path(d)/'missing.db')
@@ -39,16 +41,19 @@ class ArchiveApiTests(unittest.TestCase):
                 self.assertIn('resolution',legacy)
                 self.assertEqual(legacy['archive_resolution']['status'],'ARCHIVE_UNAVAILABLE')
                 os.environ['NEXUS_HISTORY_DB']=path
-                r=post('/api/predictions/archive/cycle',{'instrument_id':IID,'source':SRC,'now':'2100-01-01T00:00:00Z'})
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    post('/api/predictions/archive/cycle',{'instrument_id':IID,'source':SRC,'now':'2100-01-01T00:00:00Z'})
+                self.assertEqual(error.exception.code,400)
+                r=post('/api/predictions/archive/cycle',{'instrument_id':IID,'source':SRC})
                 self.assertEqual(r['result']['prediction_status'],'CREATED')
                 self.assertLess(datetime.fromisoformat(r['result']['prediction']['prediction_ts']).year,2100)
                 r2=post('/api/predictions/archive/cycle',{'instrument_id':IID,'source':SRC})
                 self.assertEqual(r2['result']['prediction_status'],'ALREADY_EXISTS')
                 resolve=post('/api/predictions/archive/resolve',{})['resolution']
                 self.assertEqual(resolve['results'][0]['status'],'UNRESOLVED')
-                with urllib.request.urlopen(root+'/api/predictions/archive') as response: rows=json.load(response)['predictions']
+                with urllib.request.urlopen(urllib.request.Request(root+'/api/predictions/archive',headers={'X-Api-Token':reader})) as response: rows=json.load(response)['predictions']
                 self.assertEqual(len(rows),1); self.assertEqual(rows[0]['status'],'OPEN')
-                with urllib.request.urlopen(root+'/api/predictions/archive/performance') as response: report=json.load(response)
+                with urllib.request.urlopen(urllib.request.Request(root+'/api/predictions/archive/performance',headers={'X-Api-Token':reader})) as response: report=json.load(response)
                 self.assertEqual(report['counts']['unresolved'],1)
                 self.assertEqual(report['counts']['synthetic_test_predictions'],1)
                 self.assertEqual(report['counts']['verified_real_data_predictions'],0)

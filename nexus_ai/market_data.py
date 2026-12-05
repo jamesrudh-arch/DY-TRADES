@@ -121,7 +121,7 @@ class ReplayFeed:
         inst = inst_mod.get(instrument_id)
         # Stable seed derivation (builtin hash() is randomised per process).
         import hashlib
-        seed_int = int(hashlib.md5(f"{self.seed}:{instrument_id}".encode()).hexdigest()[:8], 16)
+        seed_int = int.from_bytes(hashlib.sha256(f"{self.seed}:{instrument_id}".encode()).digest(), "big")
         rng = random.Random(seed_int)
         start = start or (utcnow() - timedelta(seconds=interval_sec * n))
         price = inst.start_price

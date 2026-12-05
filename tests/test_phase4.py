@@ -60,12 +60,14 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(reliability_score(feed.health)['success_rate'], 1)
 
     def test_long_retry_after_is_not_retried_early(self):
-        error = urllib.error.HTTPError('https://provider.invalid', 429, 'rate limited',
+        error = urllib.error.HTTPError('https://api.binance.com', 429, 'rate limited',
                                        {'Retry-After': '60'}, None)
         waits = []
-        with patch('urllib.request.urlopen', side_effect=error) as request:
+        with patch('urllib.request.build_opener') as factory:
+            request = factory.return_value.open
+            request.side_effect = error
             with self.assertRaises(DataSourceError):
-                urllib_fetcher('https://provider.invalid', _sleep=waits.append)
+                urllib_fetcher('https://api.binance.com', _sleep=waits.append)
         self.assertEqual(request.call_count, 1)
         self.assertEqual(waits, [])
 

@@ -279,6 +279,8 @@ class TestEngineAndServerPhase3(unittest.TestCase):
         import threading, urllib.request, json as js
         from http.server import ThreadingHTTPServer
         from nexus_ai.server import Handler
+        from security_fixture import install
+        reader, _ = install(self)
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         port = server.server_address[1]
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -288,14 +290,14 @@ class TestEngineAndServerPhase3(unittest.TestCase):
                               ("/api/portfolio/advanced", "portfolio"),
                               ("/api/research?instrument_id=EURUSD.SPOT", "research"),
                               ("/api/data/observations", "observations")]:
-                data = js.loads(urllib.request.urlopen(base + path, timeout=30).read())
+                data = js.loads(urllib.request.urlopen(urllib.request.Request(base + path, headers={"X-Api-Token":reader}), timeout=30).read())
                 self.assertIn(key, data, path)
             html = urllib.request.urlopen(base + "/", timeout=10).read().decode()
             self.assertIn("Live data monitoring", html)
             self.assertIn("Model performance", html)
             self.assertIn("Strategy discovery", html)
         finally:
-            server.shutdown()
+            server.shutdown(); server.server_close()
 
 
 if __name__ == "__main__":
