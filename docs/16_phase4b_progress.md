@@ -96,3 +96,22 @@ silently reused. One local test verifies committed WAL data survives backup and
 restore. Full regression **131 passed**. This is not an encrypted off-host
 backup, does not schedule backups, and cannot restore paper accounts which are
 still in process memory; production recovery remains incomplete.
+
+## Increment 5: accounting corrections
+
+Review identified three legacy defects: futures margin was deducted from cash
+but omitted from marked equity; metal/energy/agriculture `.FUT` instruments
+were treated as spot; and reversing a position retained the old cost basis.
+These are corrected for the existing simplified initial-margin model. Reversal,
+long/short futures, commodity futures and spot cost-basis invariants have local
+unit tests. Zero, nonfinite or sub-lot assumed participation no longer produces
+an invented fill. This is still not exchange-grade settlement: variation margin,
+contract-specific units, perps and option exercise need independent review.
+Existing simulated account histories based on the old accounting should not be
+used as validated performance without recomputation.
+
+The backtest had also multiplied already-notional P&L by contract multipliers
+for non-`FUTURES` asset classes, inflating commodity/option P&L. That error is
+corrected; prior affected backtest results are invalid and should be recomputed.
+The report now explicitly states that fold metadata is **not** fold OOS
+performance. Six new accounting tests and full regression **137 passed**.

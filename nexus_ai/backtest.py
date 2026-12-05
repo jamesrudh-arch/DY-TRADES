@@ -99,7 +99,7 @@ def run_backtest(bars: List[Bar], instrument_id: str, *, cost_bps: float = 6.0,
         net_bps = gross_bps - total_cost_bps
         # fixed-fractional sizing for comparability in the lab (disclosed)
         notional = cash * 0.10
-        pnl = notional * net_bps / 10_000.0 * inst.contract_multiplier if inst.asset_class != "FUTURES" else notional * net_bps / 10_000.0
+        pnl = notional * net_bps / 10_000.0  # notional already includes contract exposure
         cash += pnl
         equity.append(cash)
         trades.append({"signal_idx": i, "entry_idx": i + 1, "exit_idx": i + 1 + hold_bars,
@@ -122,6 +122,7 @@ def run_backtest(bars: List[Bar], instrument_id: str, *, cost_bps: float = 6.0,
         "n_trades": len(trades),
         "pnl_summary_net_of_costs": pnl_summary([t["pnl"] for t in trades]),
         "drawdown": max_drawdown(equity),
+        "walk_forward_note": "Split indices only; backtest results above are in-sample, not fold OOS evaluation.",
         "walk_forward_folds": [{"train_n": len(tr), "test_n": len(te),
                                 "test_start_idx": te[0]} for tr, te in splits],
         "leakage_controls": ["next-bar execution", "chronological folds",

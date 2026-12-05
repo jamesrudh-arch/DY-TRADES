@@ -159,7 +159,7 @@ class TestPaperEngine(unittest.TestCase):
 
     def test_partial_fill_when_order_exceeds_participation(self):
         intent = OrderIntent("p2", "champ", "EURUSD.SPOT", "BUY", 100000.0)
-        order = self.engine.submit(intent, self.q, assumed_volume=1000.0)
+        order = self.engine.submit(intent, self.q, assumed_volume=10000.0)
         self.assertEqual(order.state, "PARTIALLY_FILLED")
         self.assertLess(order.filled_qty, order.qty)
 

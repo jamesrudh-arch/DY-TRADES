@@ -15,6 +15,7 @@ Paper fills will not equal live fills.
 from __future__ import annotations
 
 import uuid
+import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -99,12 +100,14 @@ class VirtualAccount:
 
     def equity(self, marks: Dict[str, float]) -> float:
         # Spot: cash + market value. Futures: cash already has margin
-        # deducted (see _apply_fill), so equity = cash + unrealised P&L.
+        # deducted (see _apply_fill), so equity includes reserved margin and unrealised P&L.
         eq = self.cash
         for iid, pos in self.positions.items():
             if pos.qty != 0 and iid in marks:
                 inst = inst_mod.get(iid)
-                if inst.asset_class == "FUTURES":
+                if iid.endswith(".FUT"):
+                    # Cash excludes posted initial margin; it remains account equity.
+                    eq += abs(pos.qty) * pos.avg_cost * inst.contract_multiplier * inst.margin_fraction
                     eq += pos.qty * (marks[iid] - pos.avg_cost) * inst.contract_multiplier
                 else:
                     eq += pos.qty * marks[iid] * inst.contract_multiplier
@@ -222,6 +225,9 @@ class PaperEngine:
     def _attempt_fill(self, order: Order, acct: VirtualAccount,
                       quote: Quote, assumed_volume: float):
         inst = inst_mod.get(order.instrument_id)
+        if not math.isfinite(assumed_volume) or assumed_volume <= 0:
+            order.state = "REJECTED"; order.reason = "NO_LIQUIDITY_ASSUMPTION"
+            return
         if order.order_type in ("LIMIT", "STOP_LIMIT"):  # triggered stop-limit acts as limit
             marketable = (order.side == "BUY" and quote.ask <= order.limit_price) or \
                          (order.side == "SELL" and quote.bid >= order.limit_price)
@@ -239,7 +245,7 @@ class PaperEngine:
             ref_price = base * (1 + slip) if order.side == "BUY" else base * (1 - slip)
 
         # participation-limited partial fill (documented assumption)
-        max_fill = max(inst.lot_step, assumed_volume * PARTICIPATION)
+        max_fill = assumed_volume * PARTICIPATION
         fill_qty = inst.round_down_to_lot(min(order.remaining, max_fill))
         if fill_qty <= 0:
             order.state = "REJECTED"; order.reason = "NO_LIQUIDITY_ASSUMPTION"
@@ -258,7 +264,7 @@ class PaperEngine:
                     signed_qty: float, price: float, fee: float):
         inst = inst_mod.get(instrument_id)
         pos = acct.position(instrument_id)
-        if inst.asset_class == "FUTURES":
+        if instrument_id.endswith(".FUT"):
             # Margin model (disclosed assumption): opening/increasing a
             # futures position deducts margin_fraction x notional; closing
             # refunds it. Realised P&L is settled below on closes.
@@ -283,14 +289,15 @@ class PaperEngine:
             direction = 1 if pos.qty > 0 else -1
             realised = direction * closing * (price - pos.avg_cost) * inst.contract_multiplier
             pos.realised_pnl += realised
-            if inst.asset_class == "FUTURES":
+            if instrument_id.endswith(".FUT"):
                 acct.cash += realised  # variation margin settlement (spot settles via trade_value above)
-            new_qty = pos.qty + signed_qty
+            old_qty = pos.qty
+            new_qty = old_qty + signed_qty
             if new_qty == 0:
                 pos.avg_cost = 0.0
-            pos.qty = new_qty
-            if new_qty != 0 and (new_qty > 0) != (pos.qty > 0):
+            elif (new_qty > 0) != (old_qty > 0):
                 pos.avg_cost = price
+            pos.qty = new_qty
 
     def cancel(self, client_order_id: str) -> Order:
         order = self.orders[client_order_id]
@@ -324,7 +331,7 @@ class PaperEngine:
         total = 0.0
         for iid, pos in acct.positions.items():
             inst = inst_mod.get(iid)
-            if inst.asset_class == "FUTURES" or pos.qty == 0 or iid not in marks:
+            if iid.endswith(".FUT") or pos.qty == 0 or iid not in marks:
                 continue
             value = abs(pos.qty) * marks[iid] * inst.contract_multiplier
             rate = (annual_rate_pct if pos.qty > 0 else borrow_rate_pct) / 100.0
