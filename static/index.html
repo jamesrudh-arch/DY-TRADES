@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1c2c">
+<title>NEXUS-AI Control Centre</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+:root{--ink:#17202b;--muted:#5b6877;--line:#dce3ea;--bg:#eef2f6;--accent:#173b61;--gold:#9b742b;--red:#b3261e;--green:#137333}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{background:#0b1c2c;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:2}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#bcd0e4;font-size:13px}
+main{max-width:900px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.card h2{margin:0 0 8px;font-size:17px;color:#132b43}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eaf1f8;color:var(--accent)}
+.badge.warn{background:#fdeeda;color:#7a4a00}.badge.bad{background:#fde8e8;color:var(--red)}.badge.ok{background:#e6f4ea;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:650;min-height:48px;cursor:pointer}
+button.secondary{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+button.danger{background:var(--red)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.small{color:var(--muted);font-size:13px}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-word}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px}
+label{font-size:13px;font-weight:650;color:var(--muted)}
+pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-radius:8px;font-size:12px;max-height:300px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>NEXUS-AI Control Centre</h1>
+  <p id="sysline">Loading…</p>
+</header>
+<main>
+  <section class="card">
+    <h2>System state</h2>
+    <div id="badges"></div>
+    <p class="small" id="feednote"></p>
+    <div class="row">
+      <button id="btnCycle">Run evaluation cycle</button>
+      <button id="btnBacktest" class="secondary">Run backtest (EURUSD)</button>
+      <button id="btnRefresh" class="secondary">Refresh</button>
+    </div>
+    <p class="small">A cycle may correctly produce <strong>NO_TRADE</strong> with zero paper orders. That is the system working, not failing.</p>
+  </section>
+
+  <section class="card">
+    <h2>Live trading — connect a platform</h2>
+    <p class="small">Live is an option: connect MT4/MT5, test the connection, authorise a mandate, then arm. Until then it stays unconnected and paper trading runs internally.</p>
+    <div id="liveBadges"></div>
+    <label>Platform
+      <select id="livePlatform"><option>MT5</option><option>MT4</option></select>
+    </label>
+    <label>Login <input id="liveLogin" inputmode="numeric" placeholder="account login"></label>
+    <label>Password <input id="livePassword" type="password" placeholder="sent once over this connection; never stored or shown back"></label>
+    <label>Server (MT5) / Bridge host:port (MT4) <input id="liveServer" placeholder="e.g. Broker-Demo  ·  MT4: host in Host field below"></label>
+    <label>MT4 bridge host <input id="liveHost" value="127.0.0.1"></label>
+    <label>MT4 bridge port <input id="livePort" type="number" value="9050"></label>
+    <label>MT5 terminal path (Windows, optional) <input id="livePath" placeholder="C:\Program Files\MetaTrader 5\terminal64.exe"></label>
+    <div class="row">
+      <button id="btnLiveConnect">Connect &amp; test</button>
+      <button id="btnLiveDisconnect" class="secondary">Disconnect</button>
+    </div>
+    <h3 style="margin:16px 0 6px;font-size:15px">Authorise live mandate (only after CONNECTED)</h3>
+    <label>Capital mandate (max exposed) <input id="liveCapital" type="number" value="10000"></label>
+    <label>Max daily loss <input id="liveMaxLoss" type="number" value="500"></label>
+    <label>Instruments (comma-separated canonical ids) <input id="liveInstruments" value="EURUSD.SPOT"></label>
+    <label>Type exactly: I AUTHORISE LIVE TRADING <input id="liveConfirm" placeholder="I AUTHORISE LIVE TRADING"></label>
+    <div class="row">
+      <button id="btnLiveAuthorise">Authorise &amp; arm live</button>
+      <button id="btnLiveDisarm" class="secondary">Disarm live</button>
+    </div>
+    <p class="small">Arming only permits the deterministic risk gate to consider LIVE orders within your mandate. It does not place an order by itself.</p>
+  </section>
+
+  <section class="card">
+    <h2>Risk &amp; emergency stop</h2>
+    <div id="riskBadges"></div>
+    <p class="small">Emergency stop blocks NEW orders immediately. Existing positions are not auto-closed — follow your broker/platform procedure for open positions.</p>
+    <div class="row">
+      <button id="btnKill" class="danger">EMERGENCY STOP</button>
+      <button id="btnKillOff" class="secondary">Reset stop (type CONFIRM)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Paper accounts (internal virtual)</h2>
+    <div id="accounts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Instruments &amp; synthetic replay marks</h2>
+    <div id="instruments"></div>
+    <p class="small">Marks are from the labelled SYNTHETIC_REPLAY test feed in this environment — not live prices.</p>
+  </section>
+
+  <section class="card">
+    <h2>Recent decisions (NO_TRADE reasons preserved)</h2>
+    <div id="decisions"></div>
+  </section>
+
+  <section class="card">
+    <h2>Result</h2>
+    <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const out = (o) => { $('output').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 2); };
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+function badge(text, cls){ return `<span class="badge ${cls||''}">${text}</span>`; }
+async function refresh() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    $('sysline').textContent = s.system + ' · ' + s.version;
+    $('feednote').textContent = s.feed_label + ' · ' + s.feed_source;
+    $('badges').innerHTML =
+      badge('PAPER: INTERNAL ENGINE', 'ok') + ' ' +
+      (s.live.armed ? badge('LIVE: ARMED via '+s.live.platform,'bad') : badge('LIVE: NOT ARMED','warn')) + ' ' +
+      (s.kill_switch_active ? badge('KILL SWITCH ACTIVE','bad') : badge('Kill switch off','ok'));
+    const L = s.live;
+    $('liveBadges').innerHTML =
+      badge(L.platform ? ('Platform: '+L.platform) : 'No platform connected', L.connected?'ok':'warn') + ' ' +
+      badge(L.connected ? 'CONNECTED' : 'NOT CONNECTED', L.connected?'ok':'warn') + ' ' +
+      badge(L.armed ? 'ARMED' : 'NOT ARMED', L.armed?'bad':'') +
+      (L.next_step ? `<p class="small">${L.next_step}</p>` : '');
+    $('riskBadges').innerHTML = badge('Policy '+s.risk_policy.version) + ' ' +
+      badge('Max order '+s.risk_policy.max_order_notional) + ' ' +
+      badge(s.risk_policy.live_trading_enabled ? 'Risk gate: LIVE permitted' : 'Risk gate: LIVE not permitted', s.risk_policy.live_trading_enabled?'warn':'');
+    $('accounts').innerHTML = '<table><tr><th>Account</th><th>Cohort</th><th>Cash</th><th>Equity*</th><th>Fees</th><th>Positions</th></tr>' +
+      s.paper_accounts.map(a=>`<tr><td>${a.account_id}<br><span class="small">${a.strategy_id} ${a.model_version}</span></td><td>${a.cohort}</td><td>${a.cash}</td><td>${a.equity_marked}</td><td>${a.fees_paid}</td><td>${a.positions.map(p=>p.instrument_id+' '+p.qty).join(', ')||'—'}</td></tr>`).join('') + '</table><p class="small">*marked at synthetic replay prices</p>';
+    $('instruments').innerHTML = '<table><tr><th>Instrument</th><th>Class</th><th>Replay mark</th><th>Tick / Lot / Mult</th></tr>' +
+      s.instruments.map(i=>`<tr><td>${i.instrument_id}</td><td>${i.asset_class}</td><td>${s.marks_synthetic_replay[i.instrument_id]}</td><td>${i.tick_size} / ${i.lot_step} / ×${i.contract_multiplier}</td></tr>`).join('') + '</table>';
+    $('decisions').innerHTML = s.recent_decisions.length ? '<table><tr><th>Time (UTC)</th><th>State</th><th>Reasons</th></tr>' +
+      s.recent_decisions.map(d=>`<tr><td class="mono">${d.ts}</td><td>${d.payload.state}</td><td class="mono">${(d.payload.reasons||[]).join('; ')}</td></tr>`).join('') + '</table>'
+      : '<p class="small">No decisions yet — run an evaluation cycle.</p>';
+  } catch(e) { out('Refresh failed: '+e.message); }
+}
+$('btnRefresh').onclick = refresh;
+$('btnCycle').onclick = async () => { try { out(await post('/api/cycle', {})); } catch(e){ out('Error: '+e.message); } refresh(); };
+$('btnBacktest').onclick = async () => { try { out(await post('/api/backtest', {instrument_id:'EURUSD.SPOT'})); } catch(e){ out('Error: '+e.message); } refresh(); };
+$('btnKill').onclick = async () => { if (confirm('Emergency stop: block all new orders?')) { try{ out(await post('/api/kill-switch',{active:true})); }catch(e){out(e.message);} refresh(); } };
+$('btnKillOff').onclick = async () => { const c = prompt('Type CONFIRM to reset the emergency stop:'); if(c==='CONFIRM'){ try{ out(await post('/api/kill-switch',{active:false,confirm:c})); }catch(e){out(e.message);} refresh(); } };
+$('btnLiveConnect').onclick = async () => { try { out(await post('/api/live/connect', {
+  platform:$('livePlatform').value, login:$('liveLogin').value, password:$('livePassword').value,
+  server:$('liveServer').value, host:$('liveHost').value, port:Number($('livePort').value||9050),
+  terminal_path:$('livePath').value })); $('livePassword').value=''; } catch(e){ out('Connect error: '+e.message); } refresh(); };
+$('btnLiveDisconnect').onclick = async () => { try{ out(await post('/api/live/disconnect',{})); }catch(e){ out(e.message);} refresh(); };
+$('btnLiveAuthorise').onclick = async () => { try { out(await post('/api/live/authorise', {
+  authorised_by:'owner', capital_mandate:Number($('liveCapital').value), max_daily_loss:Number($('liveMaxLoss').value),
+  instruments:$('liveInstruments').value.split(',').map(x=>x.trim()).filter(Boolean), confirm:$('liveConfirm').value })); } catch(e){ out('Authorise error: '+e.message); } refresh(); };
+$('btnLiveDisarm').onclick = async () => { try{ out(await post('/api/live/disarm',{})); }catch(e){ out(e.message);} refresh(); };
+refresh();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

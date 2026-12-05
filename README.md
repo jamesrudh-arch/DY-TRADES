@@ -1,1 +1,71 @@
-# DY-TRADES
+# DY-TRADES — NEXUS-AI
+
+A modular, multi-asset market-intelligence & trading platform built from the
+NEXUS-AI Master Blueprint (`docs/blueprint_source.html`).
+
+**Operating principle:** opportunity-driven, never trade-driven. No trade
+quotas — `NO_TRADE` / `INSUFFICIENT_EVIDENCE` with recorded reasons are
+first-class outcomes. The internal paper engine runs with no connection;
+**live trading is an option when you connect MT4/MT5** (connect → test →
+authorise a mandate → arm), under an independent deterministic risk gate.
+
+> Honesty: this environment has no live market feed or MT terminal, so the
+> running system uses a clearly-labelled **SYNTHETIC_REPLAY** feed. Prices
+> in the dashboard are synthetic replay values, never live quotes. No
+> accuracy/profit claim is made — see `docs/03_verification_report.md`.
+
+## Quick start (Python 3.11+, no dependencies)
+
+```bash
+python3 -m unittest discover -s tests -v     # 33 tests
+python3 scripts/run_demo.py                  # vertical-slice demo report
+python3 -m nexus_ai.server                   # dashboard on 0.0.0.0:$PORT (8000)
+```
+
+Open the printed preview URL on your iPhone (Safari → Add to Home Screen for
+the PWA). Full handoff: `docs/04_handoff_iphone.md`.
+
+## What’s implemented (Milestone 1 vertical slice)
+
+| Blueprint component | Where |
+|---|---|
+| Instrument master (FX/ETF/crypto/futures/bond, tick/lot/multiplier/margin) | `nexus_ai/instruments.py` |
+| Data validation (stale/crossed/duplicate/gap/spread), replay + CSV feeds, Binance adapter interface | `nexus_ai/market_data.py` |
+| Point-in-time features (no lookahead) | `nexus_ai/features.py` |
+| Research packet + independent challenger | `nexus_ai/research.py` |
+| Decision gates / NO_TRADE state machine | `nexus_ai/decision.py` |
+| Deterministic risk gate + emergency stop | `nexus_ai/risk.py` |
+| Internal paper engine (cohorts, spread/slippage/fees/partial fills, futures margin, idempotency) | `nexus_ai/paper.py` |
+| Leakage-safe walk-forward lab (next-bar execution, purge+embargo, costs) | `nexus_ai/backtest.py` |
+| Separate metrics (accuracy/calibration/coverage/P&L with intervals) | `nexus_ai/metrics.py` |
+| Persistent ledgers + append-only audit (SQLite) | `nexus_ai/store.py` |
+| Model registry (promotion gate + rollback) | `nexus_ai/registry.py` |
+| **MT5 official API + MT4 bridge adapters; live connect→authorise→arm** | `nexus_ai/brokers.py`, `nexus_ai/execution.py` |
+| iPhone PWA control centre + JSON API | `nexus_ai/server.py`, `static/` |
+
+## Live via MT4/MT5
+
+1. MT5: Windows host with MT5 terminal logged in (demo first) +
+   `pip install MetaTrader5`; MT4: terminal running the bridge EA
+   (contract in `docs/02_technical_specification.md` §9).
+2. Dashboard → Live section → Connect & test (status shows the real result).
+3. Authorise a mandate (capital, max daily loss, instruments, confirmation
+   phrase) → live is armed within those limits. Disarm/disconnect anytime.
+
+## Docs
+
+- `docs/01_research_report.md` — engine/data/broker comparison, costs, sources (A)
+- `docs/02_technical_specification.md` — architecture, contracts, live flow (B)
+- `docs/03_verification_report.md` — what actually ran, results, limitations (D)
+- `docs/04_handoff_iphone.md` — iPhone operation + MT4/MT5 live setup (E)
+- `docs/adr/` — architecture decision records
+
+## API (selected)
+
+`GET /api/health` · `GET /api/state` · `POST /api/cycle` · `POST /api/backtest`
+`POST /api/kill-switch` · `GET /api/live/status` · `POST /api/live/connect`
+`POST /api/live/authorise` · `POST /api/live/disarm` · `POST /api/live/disconnect`
+`POST /api/live/reconcile` · `POST /api/live/order`
+
+Set `NEXUS_API_TOKEN` to require `X-Api-Token` on POSTs; set `NEXUS_DB` for a
+persistent ledger file; `PORT` for the listen port.
