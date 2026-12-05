@@ -86,3 +86,13 @@ results in tests are labelled SYNTHETIC_REPLAY, not market skill.
 Verification: 7 synthetic tests cover missing bars, incomplete horizons,
 point-in-time information, delayed forecast alignment, persisted outcomes,
 repeat-resolution idempotency and observation IDs. Full suite **130 passed**.
+
+## Increment 4: consistent ledger backup
+
+`scripts/backup.py` now uses SQLite's online backup API rather than copying a
+potentially active database file; integrity is checked, and JSON export is read
+from the snapshot. Snapshot directory names include microseconds and are not
+silently reused. One local test verifies committed WAL data survives backup and
+restore. Full regression **131 passed**. This is not an encrypted off-host
+backup, does not schedule backups, and cannot restore paper accounts which are
+still in process memory; production recovery remains incomplete.
