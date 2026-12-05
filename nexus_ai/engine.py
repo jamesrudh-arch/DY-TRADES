@@ -5,7 +5,7 @@ verified/labelled feed -> data validation -> features -> research candidate
 paper order/fill -> ledger -> dashboard state.
 
 Zero paper trades is a valid, first-class outcome when nothing qualifies.
-Live routing exists only through LiveSession (connected platform + mandate).
+Phase 4 locks LiveSession authorisation and routing; only paper execution is enabled.
 """
 from __future__ import annotations
 
@@ -408,7 +408,6 @@ class NexusEngine:
 
     def phase4_research_report(self) -> dict:
         """Exploratory demonstration; data is explicitly synthetic, not evidence."""
-        from datetime import timedelta
         from .cross_asset import cross_asset_report
         from .discovery import scan_unusual_behaviour, competing_explanations
         start = datetime(2020, 1, 1, tzinfo=timezone.utc)

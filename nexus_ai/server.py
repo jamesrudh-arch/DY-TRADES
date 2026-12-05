@@ -15,7 +15,7 @@ from urllib.parse import urlparse, parse_qs
 
 from .brokers import BrokerConfig
 from .engine import NexusEngine
-from .execution import LiveAuthorisation, LiveNotArmed, CONFIRM_PHRASE
+from .execution import LiveAuthorisation, LiveNotArmed
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -255,8 +255,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print(f"NEXUS-AI listening on 0.0.0.0:{port}  (feed: SYNTHETIC_REPLAY, paper internal; "
-          f"live via MT4/MT5 connect+authorise)  confirm phrase for live: {CONFIRM_PHRASE!r}")
+    print(f"NEXUS-AI listening on 0.0.0.0:{port} (paper-only; live execution disabled)")
     server.serve_forever()
 
 
