@@ -51,8 +51,13 @@ class PredictionLedger:
                instrument_id: str, entry_observation_id: str,
                observation_ids: list, horizon_bars: int, direction: str,
                probability: float, expected_movement_bps: float, model_version: str,
-               evidence: list, contradictory_evidence: list, regime: str) -> dict:
+               evidence: list, contradictory_evidence: list, regime: str,
+               observation_cutoff: datetime = None, strategy_id: str = "UNSPECIFIED",
+               confidence=None, uncertainty=None, market_conditions=None) -> dict:
         at = _utc(prediction_ts)
+        cutoff = _utc(observation_cutoff or prediction_ts)
+        if cutoff > at:
+            raise HistoryError("observation cutoff exceeds prediction time")
         if not prediction_id or not model_version or not isinstance(regime, str) or not regime:
             raise HistoryError("prediction id, model version and regime required")
         if direction not in ("BUY", "SELL") or isinstance(horizon_bars, bool) or not isinstance(horizon_bars, int) or not 1 <= horizon_bars <= 10000:
@@ -77,7 +82,7 @@ class PredictionLedger:
                     row = h._conn.execute("SELECT instrument_id,source,classification,interval_seconds,open_ts,received_ts,close FROM historical_bars WHERE observation_id=?", (oid,)).fetchone()
                     if not row:
                         raise HistoryError("unknown information-set observation")
-                    if datetime.fromisoformat(row[5]) > at or datetime.fromisoformat(row[4]) + timedelta(seconds=row[3]) > at:
+                    if datetime.fromisoformat(row[5]) > cutoff or datetime.fromisoformat(row[4]) + timedelta(seconds=row[3]) > cutoff:
                         raise HistoryError("information not available at prediction time")
                     found.append((oid, row))
                 entry = next(r for oid, r in found if oid == entry_observation_id)
@@ -89,6 +94,9 @@ class PredictionLedger:
                     raise HistoryError("synthetic evidence cannot be mixed into market forecast")
                 payload = {"prediction_id": prediction_id, "prediction_ts": _iso(at),
                            "instrument_id": instrument_id, "asset_class": asset_class,
+                           "observation_cutoff": _iso(cutoff), "strategy_id": strategy_id,
+                           "confidence": confidence, "uncertainty": uncertainty,
+                           "market_conditions": market_conditions, "initial_status": "OPEN",
                            "entry_observation_id": entry_observation_id, "observation_ids": list(observation_ids),
                            "entry_open_ts": entry[4], "entry_close": entry[6],
                            "source": entry[1], "classification": entry[2], "interval_seconds": entry[3],
@@ -112,6 +120,15 @@ class PredictionLedger:
         if not p:
             raise KeyError(prediction_id)
         return {"prediction": json.loads(p[0]), "resolution": json.loads(r[0]) if r else None}
+
+    def list(self, limit: int = 1000) -> list:
+        if not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ValueError("limit must be 1..10000")
+        with self.history._lock:
+            rows = self.history._conn.execute("""SELECT p.payload,r.payload FROM archived_predictions p
+                LEFT JOIN archived_prediction_resolutions r ON p.prediction_id=r.prediction_id
+                ORDER BY p.prediction_ts DESC, p.prediction_id DESC LIMIT ?""", (limit,)).fetchall()
+        return [{"prediction": json.loads(p), "resolution": json.loads(r) if r else None} for p, r in rows]
 
     def resolve(self, prediction_id: str, *, now: datetime) -> dict:
         """Resolve once from closed matching bars received after the forecast.
@@ -163,6 +180,11 @@ class PredictionLedger:
                 resolution = {"outcome_direction": observed_direction, "correct": observed_direction == p["direction"],
                               "exit_close": exit_price, "resolved_ts": _iso(now), "source": p["source"],
                               "classification": p["classification"], "outcome_observation_ids": [r[0] for r in future],
+                              "outcome_open_timestamps": [_iso(entry_ts + timedelta(seconds=interval*i)) for i in range(first_offset, first_offset+horizon)],
+                              "outcome_received_timestamps": [r[2] for r in future],
+                              "data_completeness": "CONTIGUOUS_FIXED_INTERVAL",
+                              "validation": "SOURCE_INSTRUMENT_TIMESTAMP_CLASSIFICATION_CHECKED",
+                              "resolver_version": "archive-fixed-interval@1",
                               "methodology": "exit close versus recorded entry close; sequential same-source bars opened and received no earlier than forecast"}
                 conn.execute("INSERT INTO archived_prediction_resolutions VALUES(?,?,?)", (prediction_id, _iso(now), json.dumps(resolution, sort_keys=True)))
                 conn.commit()
