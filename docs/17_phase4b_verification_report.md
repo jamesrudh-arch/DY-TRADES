@@ -72,3 +72,11 @@ BTC/ETH archive workflow but does not establish external provider connectivity,
 continuous acquisition, independent OOS evaluation or complete Phase 4B
 acceptance; the above blockers remain. Legacy prediction issuance is still a
 separate workflow. No verified market performance is claimed.
+
+## Increment 3 data infrastructure verification
+
+Code commit `5ccd7af68e3832fdcd40300524c1c87031c6ba48` passed 171 Python
+tests, but actual provider requests failed during TLS setup in this restricted
+sandbox. No real data or provider availability was verified. The capability
+matrix, test evidence and remaining blockers are in
+`21_phase4b_data_infrastructure_verification.md`; Phase 4B is still incomplete.

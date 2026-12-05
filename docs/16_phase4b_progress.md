@@ -187,3 +187,14 @@ at that commit passed 161 tests; external connectivity, complete integration
 of legacy forecasts and independent validation remain unverified. Details,
 methodology and exact limitations are in `19_prediction_integration_status.md`.
 Phase 4B remains incomplete; live execution and promotion remain disabled.
+
+## Increment 11: partial data infrastructure and verification
+
+Code commit `5ccd7af68e3832fdcd40300524c1c87031c6ba48` adds a resumable
+Binance spot range-backfill path, transactional raw-response receipts,
+conservative capability/status reporting and chronological split planning.
+The full Python suite passed 171 tests; actual market-provider attempts failed
+from this restricted sandbox and no real observations were acquired. See
+`20_phase4b_data_infrastructure_audit.md` and
+`21_phase4b_data_infrastructure_verification.md` for scope and blockers.
+Multi-asset acquisition and Phase 4B remain incomplete.
