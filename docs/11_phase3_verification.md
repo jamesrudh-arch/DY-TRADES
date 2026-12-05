@@ -1,5 +1,11 @@
 # Phase 3 — Verification Report & Remaining Limitations
 
+> **Phase-4 correction:** the prediction-resolution method regenerated replay
+> rather than verifying elapsed outcomes against the original observation.
+> The 11 resolved forecasts and associated ECE/Brier figures below are
+> invalid as evidence and are retained only as a record of the earlier report.
+> See `12_phase4_audit_and_plan.md` and the Phase-4 implementation report.
+
 Date: 2026-12-05 · Baseline: Phase-2 commit 858735a, 64 tests OK before changes.
 
 ## Results
