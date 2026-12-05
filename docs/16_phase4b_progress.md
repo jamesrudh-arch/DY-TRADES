@@ -198,3 +198,14 @@ from this restricted sandbox and no real observations were acquired. See
 `20_phase4b_data_infrastructure_audit.md` and
 `21_phase4b_data_infrastructure_verification.md` for scope and blockers.
 Multi-asset acquisition and Phase 4B remain incomplete.
+
+## Increment 12: restricted staging profile (partial)
+
+Code commit `8ebe6cad5b41185ddab74cba99c7fc48b64b8500` adds an opt-in
+loopback staging profile with role-separated token files and request checks,
+no-overwrite private snapshots, bounded HTTPS metadata, and raw-linked Kraken
+capture. Full Python regression passed 184 tests. Actual Binance and Kraken
+requests failed in the restricted sandbox; no genuine observations were
+acquired. A hosted environment, independent authentication, market-data
+verification and production security remain unverified. See audit `22` and
+verification/deployment procedure `23`. Phase 4B remains incomplete.

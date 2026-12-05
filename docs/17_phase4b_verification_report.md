@@ -80,3 +80,12 @@ tests, but actual provider requests failed during TLS setup in this restricted
 sandbox. No real data or provider availability was verified. The capability
 matrix, test evidence and remaining blockers are in
 `21_phase4b_data_infrastructure_verification.md`; Phase 4B is still incomplete.
+
+## Increment 4 staging and connectivity
+
+For code commit `8ebe6cad5b41185ddab74cba99c7fc48b64b8500`, local
+regression passed 184 tests; actual Binance and Kraken requests failed during
+TLS setup and no real observations were acquired. Staging is loopback-only,
+not independently deployed or production-ready. Full security findings,
+provider evidence, deployment and recovery procedure are in
+`23_phase4b_staging_verification.md`. Phase 4B remains incomplete.
