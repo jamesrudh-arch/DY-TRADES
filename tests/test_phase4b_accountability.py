@@ -1,0 +1,72 @@
+"""Archive-linked prediction tests: synthetic fixtures, no market claims."""
+import sqlite3
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from nexus_ai.accountability import PredictionLedger
+from nexus_ai.history_store import HistoryError, HistoryStore
+from nexus_ai.market_data import Bar
+
+T0 = datetime(2025, 1, 1, tzinfo=timezone.utc)
+IID, SOURCE = 'BTCUSDT.SPOT', 'SYNTHETIC_REPLAY'
+
+def bar(i, close=None):
+    c = 101+i if close is None else close
+    return Bar(IID, T0+timedelta(hours=i), c, c+1, c-1, c, 100, i, SOURCE)
+
+class AccountabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.db=Path(self.tmp.name)/'history.db'
+        self.h = HistoryStore(self.db); self.ledger = PredictionLedger(self.h)
+        self.predtime = T0+timedelta(hours=1)
+        self.entry = self.h.append_bars(IID,SOURCE,3600,[bar(0)],classification=SOURCE,received_at=self.predtime)['observation_ids'][0]
+    def tearDown(self): self.h.close(); self.tmp.cleanup()
+    def create(self, **overrides):
+        params=dict(prediction_id='p1',prediction_ts=self.predtime,instrument_id=IID,
+                    entry_observation_id=self.entry,observation_ids=[self.entry],horizon_bars=2,
+                    direction='BUY',probability=0.6,expected_movement_bps=12,model_version='test',
+                    evidence=['x'],contradictory_evidence=['y'],regime='UNKNOWN')
+        params.update(overrides)
+        return self.ledger.create(**params)
+    def store_bars(self, items, received):
+        return self.h.append_bars(IID,SOURCE,3600,items,classification=SOURCE,received_at=received)
+    def test_missing_future_or_unexpired_remain_unresolved(self):
+        self.create()
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=2))['reason'],'HORIZON_INCOMPLETE')
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=4))['reason'],'MISSING_OR_UNAVAILABLE_OUTCOME_BAR')
+        self.assertIsNone(self.ledger.get('p1')['resolution'])
+    def test_independently_archived_outcomes_and_restart(self):
+        p=self.create(); self.assertEqual(p['observation_ids'],[self.entry])
+        a=self.store_bars([bar(1),bar(2)],T0+timedelta(hours=3))
+        result=self.ledger.resolve('p1',now=T0+timedelta(hours=3))
+        self.assertEqual(result['status'],'RESOLVED')
+        self.assertTrue(result['resolution']['correct'])
+        self.assertEqual(result['resolution']['classification'],SOURCE)
+        self.assertEqual(result['resolution']['outcome_observation_ids'],a['observation_ids'])
+        self.h.close(); self.h=HistoryStore(self.db); self.ledger=PredictionLedger(self.h)
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=4))['status'],'ALREADY_RESOLVED')
+        with self.assertRaises(sqlite3.IntegrityError): self.create()
+    def test_outcome_received_after_now_cannot_resolve(self):
+        self.create(); self.store_bars([bar(1),bar(2)],T0+timedelta(hours=5))
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=4))['status'],'UNRESOLVED')
+    def test_future_information_rejected(self):
+        future=self.store_bars([bar(1)],T0+timedelta(hours=2))['observation_ids'][0]
+        with self.assertRaises(HistoryError): self.create(observation_ids=[self.entry,future])
+    def test_gaps_stay_open(self):
+        self.create(); self.store_bars([bar(2)],T0+timedelta(hours=4))
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=4))['reason'],'MISSING_OR_UNAVAILABLE_OUTCOME_BAR')
+    def test_delayed_forecast_does_not_use_preforecast_open(self):
+        self.predtime=T0+timedelta(hours=1,minutes=5)
+        self.create()
+        self.store_bars([bar(1),bar(2),bar(3)],T0+timedelta(hours=4))
+        self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=3))['reason'],'HORIZON_INCOMPLETE')
+        r=self.ledger.resolve('p1',now=T0+timedelta(hours=4))
+        self.assertEqual(len(r['resolution']['outcome_observation_ids']),2)
+        ids=self.h.query(IID,SOURCE,3600,start=T0,end=T0+timedelta(hours=5),as_of=T0+timedelta(hours=4))
+        self.assertEqual(r['resolution']['outcome_observation_ids'],[ids[2]['observation_id'],ids[3]['observation_id']])
+    def test_no_synthetic_mislabelling(self):
+        p=self.create(); self.assertEqual(p['classification'],'SYNTHETIC_REPLAY')
+        with self.assertRaises(HistoryError): self.create(prediction_id='p2',probability=1.5)
+
+if __name__ == '__main__': unittest.main()

@@ -57,3 +57,32 @@ controls; full regression **123 passed**. An actual sandbox one-shot run on
 BTCUSDT tried BINANCE_PUBLIC and KRAKEN_PUBLIC: both failed with
 `DataSourceError`, recorded two FAILED attempts, and exited 1. This is evidence
 of failure from this host, not an exchange outage or a successful connection.
+
+## Increment 3: archive-linked prediction ledger (isolated foundation)
+
+`nexus_ai.accountability.PredictionLedger` stores a separate immutable forecast
+record with explicit observation IDs, entry close, source/classification,
+forecast time, evidence and contradictions. Each referenced observation must
+already have been received and its bar must have closed by the forecast time.
+Market-labelled forecasts cannot cite synthetic evidence. A resolution is a
+separate write-once record, referencing same-source hourly outcome bar IDs
+received after the forecast, with full sequential coverage. Bars opening before
+the forecast cannot be used; if the forecast is made after the next bar opens,
+the first full later bar is used. Outcomes compare the final close to the
+recorded entry close, not a real-time execution price. This convention must be
+predeclared when evaluating forecasts. Missing data, holidays, halts, flat
+outcomes and unexpired horizons stay unresolved; no calendar inference.
+
+**Not yet integrated with legacy application prediction generation, the HTTP
+resolver, dashboard, or model promotion.** The new ledger currently accepts
+caller-supplied times and IDs and trusts the local archive; it does not prove
+independent acquisition, authenticated forecast time, provider authenticity,
+OOS separation, or model independence. Never use it to claim verified real
+prediction performance until those boundaries are secured and a hosted run is
+independently checked. Legacy `Store.resolve_prediction` and the legacy engine
+resolver remain separate and must not be mistaken for this new ledger. Sample
+results in tests are labelled SYNTHETIC_REPLAY, not market skill.
+
+Verification: 7 synthetic tests cover missing bars, incomplete horizons,
+point-in-time information, delayed forecast alignment, persisted outcomes,
+repeat-resolution idempotency and observation IDs. Full suite **130 passed**.
