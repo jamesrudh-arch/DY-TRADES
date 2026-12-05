@@ -115,3 +115,22 @@ for non-`FUTURES` asset classes, inflating commodity/option P&L. That error is
 corrected; prior affected backtest results are invalid and should be recomputed.
 The report now explicitly states that fold metadata is **not** fold OOS
 performance. Six new accounting tests and full regression **137 passed**.
+
+## Increment 6: statistical diagnostic primitives
+
+`stat_validation.py` implements CSCV/PBO on aligned net-of-cost return arrays,
+an approximate per-period deflated Sharpe probability with externally supplied
+effective-trial dispersion, a seeded circular block-bootstrap mean interval,
+and Holm and Benjamini–Hochberg p-value adjustments. Inputs and assumptions
+are explicit, degenerate data are rejected, and CSCV records all partitions.
+**CSCV is a discovery-set overfitting diagnostic, not an independent OOS or
+chronological deployment test.** DSR assumes IID returns and an honest trial
+count/dispersion; bootstrap requires approximate stationarity and a defensible
+block length; BH has dependence assumptions. Multiple-testing inputs must be
+valid p-values for a predeclared family. These functions are not integrated
+with the strategy lab, durable experiment registry or promotion system, and do
+not certify statistical significance or skill.
+
+Five reproducible synthetic tests exercise partitions, ranking, invalid input,
+deflation sensitivity, seeded intervals and known correction examples. Full
+regression **142 passed**. No market performance result was produced.
