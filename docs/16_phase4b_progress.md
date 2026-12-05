@@ -151,3 +151,17 @@ returned archive `NOT_CONFIGURED`, live availability false, promotion false,
 and HTTP 403 on live authorise/order. Existing API authentication, CORS and
 TLS deficiencies remain: **do not expose this server to the public Internet**.
 No production dashboard or external access was verified.
+
+## Increment 8: promotion boundary hardening
+
+The audit found that a standalone `ModelRegistry()` could still use the old
+count-only promotion path even though the application registry disabled it.
+Registry promotion and rollback now remain disabled regardless of constructor
+argument or public property assignment until independent governance exists.
+The old implementation is retained but unreachable under the Phase-4 lock.
+This protects ordinary API use, not against a process owner directly modifying
+Python internals; independent operator permissions, append-only governance,
+demotion, review and persistent evidence are still required. The seeded
+incumbent alias is still a legacy unvalidated demonstration, not a promotion.
+The prior registry test was updated to test the stronger required lock;
+33 Phase-1 tests and the full suite **144 passed**.

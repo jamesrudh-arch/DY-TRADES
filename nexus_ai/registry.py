@@ -28,11 +28,15 @@ class ModelRecord:
 class ModelRegistry:
     MIN_OOS_N = 30
 
-    def __init__(self, *, promotion_enabled: bool = True):
-        self.promotion_enabled = promotion_enabled
+    def __init__(self, *, promotion_enabled: bool = False):
+        # No constructor/runtime opt-out until independent governance exists.
         self.models: Dict[tuple, ModelRecord] = {}
         self._champion: Dict[str, str] = {}       # name -> version
         self._history: Dict[str, List[str]] = {}  # name -> [versions promoted]
+
+    @property
+    def promotion_enabled(self):
+        return False
 
     def register(self, record: ModelRecord) -> ModelRecord:
         self.models[(record.name, record.version)] = record
@@ -66,6 +70,8 @@ class ModelRegistry:
         return rec
 
     def rollback(self, name) -> ModelRecord:
+        if not self.promotion_enabled:
+            raise ValueError("rollback disabled: independent governance not implemented")
         hist = self._history.get(name, [])
         if len(hist) < 2:
             raise ValueError("no previous champion to roll back to")

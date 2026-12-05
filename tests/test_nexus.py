@@ -227,18 +227,14 @@ class TestBacktestAndMetrics(unittest.TestCase):
 
 
 class TestRegistry(unittest.TestCase):
-    def test_promotion_blocked_without_oos_evidence_then_rollback(self):
-        reg = ModelRegistry()
+    def test_promotion_blocked_without_independent_governance(self):
+        # Phase 4B supersedes the legacy count-only promotion/rollback path.
+        reg = ModelRegistry(promotion_enabled=True)
         reg.register(ModelRecord("m", "v1", validation={"oos_n": 100, "leakage_checked": True}))
-        reg.register(ModelRecord("m", "v2", validation={"oos_n": 2, "leakage_checked": True}))
-        with self.assertRaises(ValueError):
-            reg.promote_to_champion("m", "v2")
-        reg.promote_to_champion("m", "v1")
-        reg.register(ModelRecord("m", "v3", validation={"oos_n": 100, "leakage_checked": True}))
-        reg.promote_to_champion("m", "v3")
-        self.assertEqual(reg.champion("m").version, "v3")
-        reg.rollback("m")
-        self.assertEqual(reg.champion("m").version, "v1")
+        with self.assertRaises(ValueError): reg.promote_to_champion("m", "v1")
+        with self.assertRaises(ValueError): reg.rollback("m")
+        with self.assertRaises(AttributeError): reg.promotion_enabled = True
+        self.assertIsNone(reg.champion("m"))
 
 
 class TestLiveOptionMT4MT5(unittest.TestCase):
