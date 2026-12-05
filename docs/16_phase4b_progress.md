@@ -165,3 +165,15 @@ demotion, review and persistent evidence are still required. The seeded
 incumbent alias is still a legacy unvalidated demonstration, not a promotion.
 The prior registry test was updated to test the stronger required lock;
 33 Phase-1 tests and the full suite **144 passed**.
+
+## Increment 9: archive mutation guards
+
+SQLite triggers reject UPDATE/DELETE of archived bars, acquisition attempts,
+archive-linked forecasts and resolutions; recursive triggers are enabled on
+`HistoryStore` connections so SQLite REPLACE cannot silently remove a prior
+bar through that connection. Checkpoints remain mutable operational state.
+Two negative tests cover attempted mutations and the full suite **146 passed**.
+These are application/database safeguards, **not tamper-proof security**: a
+user with database-file or schema privileges can bypass/drop triggers or open
+another connection with different settings. Independent access controls and
+externally verifiable audit storage remain necessary.

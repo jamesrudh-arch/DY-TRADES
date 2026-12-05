@@ -50,6 +50,16 @@ class AccountabilityTests(unittest.TestCase):
     def test_outcome_received_after_now_cannot_resolve(self):
         self.create(); self.store_bars([bar(1),bar(2)],T0+timedelta(hours=5))
         self.assertEqual(self.ledger.resolve('p1',now=T0+timedelta(hours=4))['status'],'UNRESOLVED')
+    def test_forecasts_and_resolutions_are_append_only(self):
+        self.create(); self.store_bars([bar(1),bar(2)],T0+timedelta(hours=3))
+        self.ledger.resolve('p1',now=T0+timedelta(hours=3))
+        for sql in ("DELETE FROM archived_predictions", "UPDATE archived_predictions SET payload='{}'",
+                    "DELETE FROM archived_prediction_resolutions", "UPDATE archived_prediction_resolutions SET payload='{}'"):
+            with self.subTest(sql=sql), self.assertRaises(sqlite3.IntegrityError):
+                self.h._conn.execute(sql)
+            self.h._conn.rollback()
+        self.assertIsNotNone(self.ledger.get('p1')['resolution'])
+
     def test_future_information_rejected(self):
         future=self.store_bars([bar(1)],T0+timedelta(hours=2))['observation_ids'][0]
         with self.assertRaises(HistoryError): self.create(observation_ids=[self.entry,future])

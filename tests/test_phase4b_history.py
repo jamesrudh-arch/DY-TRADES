@@ -1,5 +1,6 @@
 """Phase 4B archive tests use synthetic fixtures, never external connectivity."""
 import os
+import sqlite3
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -70,6 +71,16 @@ class HistoryStoreTests(unittest.TestCase):
             self.assertEqual(self.query(), [])
         with self.assertRaises(HistoryError): self.add([make_bar(0), make_bar(0)])
         with self.assertRaises(HistoryError): self.add([make_bar(1), make_bar(0)])
+
+    def test_database_triggers_prevent_history_or_audit_mutations(self):
+        self.add([make_bar(0)])
+        for sql in ('UPDATE historical_bars SET close=123', 'DELETE FROM historical_bars',
+                    'DELETE FROM acquisition_attempts', "UPDATE acquisition_attempts SET status='FAILED'",
+                    'INSERT OR REPLACE INTO historical_bars SELECT * FROM historical_bars'):
+            with self.subTest(sql=sql), self.assertRaises(sqlite3.IntegrityError):
+                self.store._conn.execute(sql)
+            self.store._conn.rollback()
+        self.assertEqual(len(self.query()), 1)
 
     def test_synthetic_cannot_be_labelled_historical(self):
         with self.assertRaises(HistoryError):

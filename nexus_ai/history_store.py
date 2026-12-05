@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS historical_bars (
   close REAL NOT NULL, volume REAL NOT NULL,
   UNIQUE(instrument_id, source, interval_seconds, open_ts)
 );
+CREATE TRIGGER IF NOT EXISTS historical_bars_no_update BEFORE UPDATE ON historical_bars
+BEGIN SELECT RAISE(ABORT, 'historical observations are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS historical_bars_no_delete BEFORE DELETE ON historical_bars
+BEGIN SELECT RAISE(ABORT, 'historical observations are append-only'); END;
 CREATE INDEX IF NOT EXISTS history_lookup ON historical_bars
  (instrument_id, source, interval_seconds, open_ts, received_ts);
 CREATE TABLE IF NOT EXISTS acquisition_attempts (
@@ -40,6 +44,10 @@ CREATE TABLE IF NOT EXISTS acquisition_attempts (
   instrument_id TEXT NOT NULL, source TEXT NOT NULL, interval_seconds INTEGER NOT NULL,
   status TEXT NOT NULL, detail TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS acquisition_attempts_no_update BEFORE UPDATE ON acquisition_attempts
+BEGIN SELECT RAISE(ABORT, 'acquisition attempts are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS acquisition_attempts_no_delete BEFORE DELETE ON acquisition_attempts
+BEGIN SELECT RAISE(ABORT, 'acquisition attempts are append-only'); END;
 CREATE TABLE IF NOT EXISTS acquisition_checkpoints (
   instrument_id TEXT NOT NULL, source TEXT NOT NULL, interval_seconds INTEGER NOT NULL,
   newest_open_ts TEXT NOT NULL, updated_ts TEXT NOT NULL,
@@ -91,6 +99,7 @@ class HistoryStore:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         self._conn.execute("PRAGMA busy_timeout=10000")
+        self._conn.execute("PRAGMA recursive_triggers=ON")
         self._conn.executescript(SCHEMA)
         self._conn.commit()
 

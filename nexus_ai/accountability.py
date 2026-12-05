@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS archived_prediction_resolutions (
  payload TEXT NOT NULL,
  FOREIGN KEY (prediction_id) REFERENCES archived_predictions(prediction_id)
 );
+CREATE TRIGGER IF NOT EXISTS archived_predictions_no_update BEFORE UPDATE ON archived_predictions
+BEGIN SELECT RAISE(ABORT, 'predictions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS archived_predictions_no_delete BEFORE DELETE ON archived_predictions
+BEGIN SELECT RAISE(ABORT, 'predictions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS archived_resolutions_no_update BEFORE UPDATE ON archived_prediction_resolutions
+BEGIN SELECT RAISE(ABORT, 'resolutions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS archived_resolutions_no_delete BEFORE DELETE ON archived_prediction_resolutions
+BEGIN SELECT RAISE(ABORT, 'resolutions are append-only'); END;
 """
 
 
