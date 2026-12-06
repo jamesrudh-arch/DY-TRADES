@@ -55,13 +55,15 @@ python3 scripts/backup.py                   # ledger backup + audit export
 There is no root npm project or frontend bundler: the static browser assets are
 served directly. `make check` validates Python syntax, JavaScript syntax and the
 web manifest; it is not a production build or a substitute for browser tests.
-The Phase 4B evaluator also requires Semgrep 1.141.0 in a separate environment
-installed from `tests/ci/semgrep-requirements.txt`, with `DY_SEMGREP_BIN` set to
-its absolute `semgrep` executable and `DY_SEMGREP_RULES` to an absolute checkout
-of `semgrep/semgrep-rules` at `8eb1ac1eaf0926a8b0434a68552f74edcda40db4`.
-The evaluator verifies the selected rule contents, expected source coverage,
+The Phase 4B evaluator also requires Semgrep 1.141.0 in `.venv/semgrep`,
+installed from `tests/ci/semgrep-requirements.txt`, and `DY_SEMGREP_RULES` set
+to an absolute checkout of `semgrep/semgrep-rules` at
+`8eb1ac1eaf0926a8b0434a68552f74edcda40db4`. The evaluator uses that fixed
+scanner path, and verifies selected rule contents, expected source coverage,
 scanner version, errors and exit status. Missing or altered rules, incomplete
 coverage or findings fail the security gate; they are never silently skipped.
+The environment must protect the checkout and installed tools from modification;
+these local checks do not attest a compromised host.
 
 ### External evidence intake and encrypted local snapshots
 

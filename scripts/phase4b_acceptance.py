@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 CONTRACT = ROOT / 'phase4b_acceptance.json'
 TIMEOUT = 600
 SEMGREP_VERSION = '1.141.0'
+# Provisioned by the hash-locked CI installation, not selected by an input or
+# environment variable. The checkout and this virtualenv must be trusted.
+SEMGREP_BIN = ROOT / '.venv' / 'semgrep' / 'bin' / 'semgrep'
 SEMGREP_RULES_SHA256 = '54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3'
 SEMGREP_CONFIGS = ('python/lang/security', 'python/requests/security', 'javascript/browser/security')
 
@@ -78,17 +81,17 @@ def rules_digest(root):
     return h.hexdigest()
 
 
-def run_command(operation, target, *, bandit_report=None, semgrep_report=None, semgrep_rules=None, semgrep_bin=None):
+def run_command(operation, target, *, bandit_report=None, semgrep_report=None, semgrep_rules=None):
     # No user-selected executable or shell fragments. Output paths are passed
     # as single arguments to a fixed local tool, never interpreted by a shell.
     if operation == 'tests':
         command = [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']
     elif operation == 'bandit' and bandit_report is not None:
         command = [sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_report), '-q']
-    elif operation == 'semgrep' and semgrep_report is not None and semgrep_rules is not None and semgrep_bin is not None:
-        binary = Path(semgrep_bin)
-        if not binary.is_absolute() or binary.name != 'semgrep' or not binary.is_file():
-            raise ValueError('absolute Semgrep binary path required')
+    elif operation == 'semgrep' and semgrep_report is not None and semgrep_rules is not None:
+        binary = SEMGREP_BIN
+        if any(p.is_symlink() for p in (ROOT / '.venv', ROOT / '.venv' / 'semgrep', binary.parent, binary)) or not binary.is_file():
+            raise ValueError('trusted Semgrep installation unavailable or linked')
         if rules_digest(semgrep_rules) != SEMGREP_RULES_SHA256:
             raise ValueError('Semgrep rules digest mismatch')
         command = [str(binary), 'scan', '--error', '--metrics=off', '--disable-version-check']
@@ -104,7 +107,7 @@ def run_command(operation, target, *, bandit_report=None, semgrep_report=None, s
     # explicit environment dependencies for browser integration tests.
     env = {k: v for k, v in os.environ.items()
            if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONINSPECT', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES')
-           and not (operation == 'semgrep' and k.startswith('SEMGREP_'))}
+           and not (operation == 'semgrep' and k.startswith(('SEMGREP_', 'GIT_', 'LD_', 'DYLD_')))}
     if operation == 'semgrep':
         env.update({'PATH': str(binary.parent) + ':/usr/bin:/bin', 'SEMGREP_SEND_METRICS':'off',
                     'SEMGREP_ENABLE_VERSION_CHECK':'0'})
@@ -272,10 +275,9 @@ def collect(output, attestation_args=None):
     semgrep_file = output / 'semgrep.json'
     semgrep_log = output / 'semgrep.log'
     rule_root = os.environ.get('DY_SEMGREP_RULES')
-    binary = os.environ.get('DY_SEMGREP_BIN')
     try:
         semgrep = run_command('semgrep', semgrep_log, semgrep_report=semgrep_file,
-                              semgrep_rules=rule_root, semgrep_bin=binary)
+                              semgrep_rules=rule_root)
         if rules_digest(rule_root) != SEMGREP_RULES_SHA256:
             raise ValueError('Semgrep rules changed during scan')
     except (OSError, ValueError) as exc:

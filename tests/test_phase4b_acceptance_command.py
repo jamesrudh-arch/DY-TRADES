@@ -63,6 +63,28 @@ class AcceptanceCommandTests(unittest.TestCase):
             path.write_text('not json')
             self.assertEqual(scan_status({'exit_code':1},path)[0],'NOT RUN')
 
+    def test_semgrep_ignores_untrusted_binary_and_loader_environment(self):
+        class Result:
+            stdout=b''
+            returncode=1
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory); binary=root/'.venv'/'semgrep'/'bin'/'semgrep'
+            binary.parent.mkdir(parents=True);binary.write_text('trusted fixture');binary.chmod(0o700)
+            fake=root/'semgrep';fake.write_text('attacker fixture');fake.chmod(0o700)
+            rules=root/'rules';rules.mkdir()
+            with patch('scripts.phase4b_acceptance.ROOT',root), \
+                 patch('scripts.phase4b_acceptance.SEMGREP_BIN',binary), \
+                 patch('scripts.phase4b_acceptance.rules_digest',return_value='54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3'), \
+                 patch('scripts.phase4b_acceptance.subprocess.run',return_value=Result()) as run, \
+                 patch.dict(os.environ,{'DY_SEMGREP_BIN':str(fake),'LD_LIBRARY_PATH':'unsafe','GIT_DIR':'unsafe'}):
+                run_command('semgrep',root/'log',semgrep_report=root/'result.json',semgrep_rules=rules)
+                self.assertEqual(run.call_args.args[0][0],str(binary))
+                for key in ('LD_LIBRARY_PATH','GIT_DIR'):
+                    self.assertNotIn(key,run.call_args.kwargs['env'])
+                binary.unlink();binary.symlink_to(fake)
+                with self.assertRaises(ValueError):
+                    run_command('semgrep',root/'log',semgrep_report=root/'result.json',semgrep_rules=rules)
+
     def test_semgrep_findings_missing_targets_or_errors_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'semgrep.json'
