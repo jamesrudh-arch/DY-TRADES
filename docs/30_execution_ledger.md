@@ -317,3 +317,23 @@ the prior six plus three low-risk subprocess-related warnings in the new
 verification command. The command does execute fixed local binaries with
 argument arrays and no shell; executable search uses the process PATH, which
 must be trusted. These are not independently reviewed or suppressed.
+
+GitHub-hosted execution was actually observed for commit
+`eed74f38dbae36c48f67bafc2222e56ead1dff3b`: push run
+`47645106296` and manually dispatched run `47645116534`. In each, the isolated
+fixture-recovery job completed successfully and the local acceptance job
+failed with exit 1 (external gates are intentionally nonpassing; the job
+summary alone does not establish which internal checks succeeded). GitHub API
+job details are accessible, but the complete log download redirected to
+`results-receiver.actions.githubusercontent.com`, outside the sandbox allowlist,
+and failed with EOF; no complete runner log was obtained locally. Annotations
+are now emitted through GitHub's check-run API to expose exact current-commit
+local result statuses and evidence hashes without that redirect. This does not
+make those unsigned results independently attested.
+
+A separate synthetic-only transfer uses GitHub job outputs to move a compressed
+fixture snapshot from one clean runner to a second job, where recovery checks
+state digest, journal sequence, restored stop and duplicate-order handling.
+This exercises two GitHub-controlled ephemeral runners and is not an
+independently controlled encrypted destination, real archive recovery or
+reviewer attestation. It must not be classified as Phase 4B off-host acceptance.

@@ -69,6 +69,15 @@ class PaperRecoveryToolTests(unittest.TestCase):
         stale[0].unlink()
         self.assertEqual(restore(snap,target,info['sha256'])['status'],'LOCAL_RESTORE_VERIFIED')
 
+    def test_synthetic_cross_runner_fixture_and_tamper(self):
+        from cross_runner_fixture import create, recover
+        bundle=create();self.assertLess(len(bundle['archive']),100000)
+        result=recover(bundle)
+        self.assertEqual(result['status'],'SYNTHETIC_RECOVERY_VERIFIED')
+        for update in ({'sha256':'0'*64},{'account_sha256':'0'*64},{'fixture':'REAL'}, {'sequence':0}, {'archive':'bad!'}):
+            with self.subTest(update=update), self.assertRaises((ValueError, KeyError)):
+                recover({**bundle,**update})
+
     def test_missing_journal_and_non_staging_fail(self):
         with patch.dict(os.environ,{'NEXUS_ENV':'development'}):
             with self.assertRaises(ValueError):snapshot(self.db,self.root/'s.db')
