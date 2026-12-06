@@ -339,11 +339,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"report": ENGINE.run_backtest(iid)})
             if path == "/api/kill-switch":
                 if body.get("active") is True:
-                    ENGINE.risk.emergency_stop()
-                    ENGINE.store.log("kill_switch_on", {})
+                    ENGINE.set_kill_switch(True)
                     return self._json({"kill_switch_active": True})
-                ENGINE.risk.reset_kill_switch(body.get("confirm", ""))
-                ENGINE.store.log("kill_switch_off", {})
+                ENGINE.set_kill_switch(False, body.get("confirm", ""))
                 return self._json({"kill_switch_active": False})
             if path == "/api/live/connect":
                 platform = str(body.get("platform", "MT5")).upper()

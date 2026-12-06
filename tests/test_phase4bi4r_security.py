@@ -94,6 +94,22 @@ class LocalServerAcceptance(unittest.TestCase):
             self.assertEqual(self.request('POST','/api/live/connect',self.operator,b'{}')[0],403)
         finally:self.stop(p)
 
+    def test_development_kill_switch_survives_actual_server_restart(self):
+        self.env['NEXUS_ENV']='development'
+        p=self.start()
+        try:
+            self.assertEqual(self.request('POST','/api/kill-switch',self.operator,b'{"active":true}')[0],200)
+            self.assertTrue(json.loads(self.request('GET','/api/state',self.reader)[1])['kill_switch_active'])
+        finally:self.stop(p)
+        p=self.start()
+        try:
+            self.assertTrue(json.loads(self.request('GET','/api/state',self.reader)[1])['kill_switch_active'])
+            self.assertEqual(self.request('POST','/api/kill-switch',self.operator,b'{"active":false,"confirm":"CONFIRM"}')[0],200)
+        finally:self.stop(p)
+        p=self.start()
+        try:self.assertFalse(json.loads(self.request('GET','/api/state',self.reader)[1])['kill_switch_active'])
+        finally:self.stop(p)
+
     def test_invalid_bind_and_missing_secret_fail_startup(self):
         env=dict(self.env); env['NEXUS_BIND_HOST']='0.0.0.0'
         result=subprocess.run([sys.executable,'-m','nexus_ai.server'],env=env,capture_output=True,timeout=10)

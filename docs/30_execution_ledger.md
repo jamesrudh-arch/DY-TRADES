@@ -15,7 +15,7 @@ No live execution or model promotion authorized.
 
 | Workstream / objective | Status | Implementation and evidence | Defects / dependency | Next action |
 |---|---|---|---|---|
-| Repository and PR identity | verified | `gh repo view` public repo, default main; no PRs in all-state listing; PR #1 unresolved. Initial unsupported `visibility` field corrected with `isPrivate`. | No PR to update; absence does not prove no historical PR. | Recheck Git synchronization after push. |
+| Repository and PR identity | verified | `gh repo view` public repo, default main. An all-state listing was empty at the start of this continuation; the user authorized and we opened PR #1 from this branch to main. | PR describes incomplete acceptance; it must not be merged on a false completion claim. | Verify PR and Git synchronization after push. |
 | Persistent execution | active | This ledger created before substantial implementation and updated at milestones. | Keep updated with actual outcomes, not planned claims. | Update after full regression and Git operation. |
 | Bandit and security | verified | Fresh Bandit scan: original five LOW remain; original explanations in `29`. No suppressions. Risk input review found NaN cash, invalid mode and mismatched instrument could bypass some gate checks; boundary now fails closed. | Findings need independent adjudication, no independent reviewer supplied. Local tests are not independent. | Review complete scan and secure independent adjudication. |
 | Genuine provider data | externally blocked | Previous TLS EOF and outbound allowlist documented in `29`; github, pypi, npm are reachable time-diagnostic hosts, not market feeds. | Exchange hosts excluded by environment. GitHub Actions permissions/self-hosted runners API returned 403; no existing workflows returned. No approved unrestricted provider host. Zero verified observations. | Do not repeat known restricted endpoint failures or use unauthorized routes; continue independent work. |
@@ -24,8 +24,8 @@ No live execution or model promotion authorized.
 | Browser and regression | verified | Actual sandboxed Chromium at 390x844 locally passed authentication, DOM injection, lock, delayed responses, mock 503/empty and loading checks. Added loading/error UI. Targeted dashboard suite: 5 passed. | Not iPhone hardware, hosted environment, all browsers or penetration test. | Retain evidence and repeat tests after any subsequent change. |
 | Phase 4B acceptance | externally blocked | Earlier acceptance report `29`; fixes and evidence here do not resolve prerequisites. | Independent review, genuine provider data, independent off-host recovery and trusted clock not established. | Continue independent work; do not close without evidence. |
 | Phase 5 discovery | verified | Original `docs/blueprint_source.html` rows 5–10: Phase 5 is a permanent paper engine using live feeds, simulated execution, cohort comparison and recovery; runs continuously through reconnect/restart, records every event, fees/spread/slippage and supports zero trades. `docs/13` says only consider a pilot after prerequisites, paper-only. | Existing `PaperEngine` has modelled execution and in-memory accounts/orders; `Store.save_order` persists an order snapshot, not atomic durable account state or every event. No genuine feed or verified continuous restart/reconnect. | Keep traceability and exact gaps in final evidence; no claim of complete Phase 5. |
-| Phase 5 implementation | externally blocked | Existing simulated fills/cohort identities and tests remain; independent safety hardening also benefits future integration. | Complete persistent engine with independently verified real feed/recovery depends on unresolved Phase 4B prerequisites. No observed continuous pilot or full atomic paper state recovery. | Do not declare completion or put unverified sources into a live-feed pilot. |
-| Git and final delivery | active | Work stays on current branch; no PR created or modified. | Do not commit secrets or temporary infrastructure. | Finish full regression, inspect complete diff, commit, push and verify. |
+| Phase 5 implementation | active | Local transactional paper event/snapshot journal, order state and kill-switch recovery are now integrated with `NexusEngine`; see continuation milestone below. | No genuine provider feed, independently controlled recovery, verified clock, complete event coverage or observed continuous pilot. | Verify limitations and complete remaining work without claiming acceptance. |
+| Git and final delivery | active | Work stays on current branch; PR #1 opened at user request. | Do not commit secrets or temporary infrastructure. | Finish full regression, inspect complete diff, commit, push and verify. |
 
 Resume: read this ledger and `docs/29_phase4b_closure_independent_verification.md`,
 verify actual Git state, then execute the first nonblocked next action. Do not
@@ -100,3 +100,76 @@ the starting commit above remains current. Further external verification
 requires an authorized unrestricted acquisition environment, independent
 security reviewer, separately controlled secure recovery destination and
 isolated restore host, and independently verified clock synchronization.
+
+
+## Continuation milestone: transactional local paper recovery
+
+The earlier Phase 5 traceability table is historical. The following is new
+local implementation evidence, not Phase 4B acceptance or a complete Phase 5.
+At start branch and fetched remote both pointed to `67dfbed2f2d2f5cccbeb182463421da3d8a22231`;
+tree was clean. At explicit user request, PR #1 was opened against `main`:
+`https://github.com/jamesrudh-arch/DY-TRADES/pull/1`.
+
+- `paper_journal.py` adds transactionally committed paper-state snapshots and
+  ordered hash-chained events to the application's SQLite ledger. Account and
+  position state, unrounded cash, orders, fills, pending latency, quote cursor
+  and kill-switch state are recovered at `NexusEngine` startup. Updates to the
+  order view and event snapshot share a transaction; mutations are applied to
+  a copy and published in memory only after commit. A stale concurrent process
+  fails closed. Risk IDs are repopulated from recovered orders.
+- The current server's kill-switch handler persists the stop; restart tests
+  exercise the real local server. The cycle lock serializes engine cycle
+  execution in one process. Quote advancement rejects invalid, stale,
+  conflicting and out-of-order quotes and ignores exact duplicates. Synthetic
+  replay is still labelled and is not genuine market evidence.
+- An actual subprocess constructed the real `NexusEngine`, risk-approved a
+  synthetic fixture fill, exited abruptly after commit, and a fresh process
+  recovered the identical state and rejected the duplicate ID. Other local
+  tests cover rollback on a forced order-view write failure, abrupt process
+  exit with an uncommitted journal write, local online SQLite snapshot restore,
+  pending orders, duplicate/conflicting quotes, concurrent stale writers,
+  journal tampering and persistent kill switch. This is local fixture-based
+  recovery, not off-host or independent recovery.
+- A database with legacy orders but no recoverable paper journal fails startup
+  rather than inventing balances or silently resetting accounts; deliberate
+  manual reconciliation is required. The in-memory default remains ephemeral;
+  a persistent `NEXUS_DB` is required for restart recovery. Existing historical
+  rows are not altered.
+- The journal hashes detect accidental edits, not a malicious database owner,
+  and each event currently stores a full state snapshot; storage growth and
+  startup verification cost have not been benchmarked at scale. The caller
+  must still perform deterministic risk approval before `paper.submit`; direct
+  use of the standalone simulator does not enforce that contract. The separate
+  existing analysis/acquisition ledgers are not transactionally combined with
+  paper events. No claim is made that every event in the product is journaled.
+  A stop prevents new submissions after acknowledgement; existing pending
+  orders are not automatically cancelled. Paper simulation is not exchange
+  execution.
+- Outstanding: independently verified genuine source and trusted time,
+  continuous live-feed-to-paper pilot, complete auditable event coverage,
+  performance/cohort validation, scalable journal, and independent off-host
+  recovery. Phase 4B and Phase 5 remain incomplete.
+
+A supervised `python3 -m nexus_ai.paper_monitor` process now composes the
+existing non-synthetic acquisition worker with archive research on separate
+persistent databases, with bounded scheduling and graceful stop. It records
+sanitized monitor outcomes and always returns NO_TRADE/no order because origin
+and time are unverified. It does not establish a live feed, provider identity,
+continuous verified paper execution or independent recovery. Integration tests
+use only a deliberately labelled mock provider and check failure, recovery,
+reopen, zero orders and absent exception text. Poll interval is at least 60
+seconds; no web acquisition endpoint was added. An operator must supervise the
+process and ensure private database permissions; it is not automatically run.
+
+Local synthetic performance observation: 100 quote-advance journal events took
+0.104269 seconds, and reopening/verifying 101 total events took 0.000863 seconds
+in this sandbox; SQLite file size 147456 bytes. This tiny single-run measurement
+is not a production throughput, scaling or latency guarantee.
+
+Verification for this continuation: `LD_LIBRARY_PATH=/tmp/dy-nss-src/dist/Linux6.1_x86_64_cc_glibc_PTH_64_OPT.OBJ/lib NODE_PATH=/tmp/dy-real-browser/node_modules:/tmp/dy-dashboard-js/node_modules DY_TEST_CHROMIUM=/tmp/chromium python3 -m unittest discover -s tests -v` exited 0: 230 passed, 0 failed, 0 skipped (including real local Chromium). Complete output and the complete Bandit JSON are in `docs/evidence/phase5-paper-local/`. Bandit 1.9.4 exited 1 with the same five LOW findings and zero scanner errors. `compileall`, JavaScript syntax checks, `pip check`, and `git diff --check` exited 0.
+
+Next executable work: preserve and verify this milestone on the existing PR;
+then improve the continuous controller's integration and event coverage using
+labelled fixtures only until a separately authorized genuine source, trusted
+clock and independently controlled recovery host are available. There is no
+automatic agent continuation or claim of activity after this session ends.

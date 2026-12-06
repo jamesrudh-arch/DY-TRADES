@@ -10,6 +10,8 @@ Phase 4 locks LiveSession authorisation and routing; only paper execution is ena
 from __future__ import annotations
 
 import uuid
+import threading
+from functools import wraps
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
@@ -19,10 +21,18 @@ from . import research as research_mod
 from .backtest import run_backtest
 from .execution import LiveSession
 from .market_data import ReplayFeed, validate_quote
-from .paper import PaperEngine
+from .paper_journal import DurablePaperEngine
 from .registry import ModelRegistry, ModelRecord
 from .risk import OrderIntent, RiskGate, RiskPolicy
 from .store import Store
+
+
+def _serialized_cycle(fn):
+    @wraps(fn)
+    def run(self, *args, **kwargs):
+        with self._cycle_lock:
+            return fn(self, *args, **kwargs)
+    return run
 
 
 class NexusEngine:
@@ -30,21 +40,27 @@ class NexusEngine:
         self.store = store or Store(":memory:")
         self.feed = ReplayFeed(seed=seed)
         self.seed = seed
-        self.paper = PaperEngine()
-        self.risk = RiskGate(RiskPolicy())
+        self._cycle_lock = threading.RLock()
+        self.paper = DurablePaperEngine(self.store)
+        self.risk = RiskGate(RiskPolicy(kill_switch_active=self.paper.kill_switch_active))
+        for order_id in self.paper.orders:
+            self.risk.register_seen(order_id)
         self.live = LiveSession(self.risk, paper_only=True)
         self.registry = ModelRegistry(promotion_enabled=False)
         self._seed_accounts_and_models()
 
     def _seed_accounts_and_models(self):
-        self.paper.create_account("paper-champion-momentum", "champion",
-                                  "momentum-20", "momentum-20@v1", 100_000.0)
-        self.paper.create_account("paper-challenger-meanrev", "challenger",
-                                  "mean-reversion-5", "meanrev-5@v1", 100_000.0)
-        self.paper.create_account("paper-candidate-momentum", "candidate",
-                                  "momentum-20", "momentum-20@v1", 100_000.0)
-        self.paper.create_account("paper-benchmark", "benchmark",
-                                  "buy-and-hold-benchmark", "benchmark@v1", 100_000.0)
+        for account_id, cohort, strategy, model in (
+            ("paper-champion-momentum", "champion", "momentum-20", "momentum-20@v1"),
+            ("paper-challenger-meanrev", "challenger", "mean-reversion-5", "meanrev-5@v1"),
+            ("paper-candidate-momentum", "candidate", "momentum-20", "momentum-20@v1"),
+            ("paper-benchmark", "benchmark", "buy-and-hold-benchmark", "benchmark@v1"),
+        ):
+            existing = self.paper.accounts.get(account_id)
+            if existing is None:
+                self.paper.create_account(account_id, cohort, strategy, model, 100_000.0)
+            elif (existing.cohort, existing.strategy_id, existing.model_version) != (cohort, strategy, model):
+                raise ValueError("persisted paper account identity mismatch")
         self.registry.register(ModelRecord(
             name="momentum-20", version="v1", cohort="champion",
             validation={"oos_n": 0, "leakage_checked": False},
@@ -59,7 +75,22 @@ class NexusEngine:
                                           "feed": "SYNTHETIC_REPLAY",
                                           "live_option": "DISABLED_PHASE4_PAPER_ONLY"})
 
+    def set_kill_switch(self, active: bool, confirm: str = ''):
+        if not active and confirm != 'CONFIRM':
+            raise ValueError("kill-switch reset requires confirm='CONFIRM'")
+        # Block new risk approvals immediately; serialize durable transition
+        # with cycles before acknowledging the stop to the caller.
+        if active:
+            self.risk.emergency_stop()
+        with self._cycle_lock:
+            self.paper.set_kill_switch(active)
+            if not active:
+                self.risk.reset_kill_switch(confirm)
+            self.store.log('kill_switch_on' if active else 'kill_switch_off', {})
+        return active
+
     # -- one full cycle for one instrument --------------------------------
+    @_serialized_cycle
     def run_cycle(self, instrument_id: str, n_bars: int = 120) -> dict:
         inst = inst_mod.get(instrument_id)
         bars = self.feed.bars(instrument_id, n=n_bars)
@@ -119,8 +150,10 @@ class NexusEngine:
             result["reason"] = "RISK_REJECTED: " + "; ".join(verdict.reasons)
             return result
 
+        if self.risk.policy.kill_switch_active:
+            result['state'], result['reason'] = dec.SUSPENDED, 'KILL_SWITCH_ACTIVE'
+            return result
         order = self.paper.submit(intent, quote, assumed_volume=bars[-1].volume)
-        self.store.save_order(order.to_dict())
         result["paper_order"] = order.to_dict()
         result["reason"] = "QUALIFIED_FOR_PAPER and risk-approved; simulated fill recorded."
         return result
@@ -197,6 +230,7 @@ class NexusEngine:
                 "note": "Provider DOWN = unreachable from this host (honest status, circuit-breaker on). "
                         "Replay fallback is always labelled SYNTHETIC_REPLAY."}
 
+    @_serialized_cycle
     def run_cycle_v2(self, instrument_id: str, n_bars: int = 120,
                      context: Optional[dict] = None) -> dict:
         """Phase-2 pipeline: failover feed → quality → candidate → 11-gate
@@ -332,8 +366,10 @@ class NexusEngine:
         expiries = self.paper.check_expiry(intent.account_id, quote)
         if expiries:
             result["expiry_actions"] = expiries
+        if self.risk.policy.kill_switch_active:
+            result['state'], result['reason'] = dec.SUSPENDED, 'KILL_SWITCH_ACTIVE'
+            return result
         order = self.paper.submit(intent, quote, assumed_volume=bars[-1].volume)
-        self.store.save_order(order.to_dict())
         result["paper_order"] = order.to_dict()
         result["reason"] = "QUALIFIED_FOR_PAPER (11 gates) + risk-approved; simulated fill recorded."
         return result
