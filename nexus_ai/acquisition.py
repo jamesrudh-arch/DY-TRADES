@@ -9,6 +9,7 @@ window, so gaps outside that window cannot be backfilled automatically.
 from __future__ import annotations
 
 import argparse
+import math
 import signal
 import threading
 import time
@@ -43,34 +44,59 @@ class AcquisitionWorker:
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.monotonic = monotonic or time.monotonic
         self.clock_fault = False
+        self._clock_last = None
+        self._clock_anchor = None
         self.resolve_after_acquisition = resolve_after_acquisition
         self.last_resolution = None
         self._resolution_cursor = 0
 
-    def _fetch_checked(self, provider, instrument_id, attempted_sources):
-        """Detect wall-clock steps during a fetch; this does not verify UTC accuracy.
+    def _clock_sample(self):
+        """Compare every sampled wall time to monotonic time, across cycles.
 
-        The monotonic clock and wall clock are compared across the same request,
-        including failed requests. A detected step latches the worker off until
-        an operator investigates and restarts it; the latch is not a time audit.
+        This only detects observed discontinuities; it cannot authenticate UTC,
+        survive process restart, or catch a jump that reverses between samples.
         """
-        def sample():
-            try:
-                wall, tick = self.clock(), self.monotonic()
-                if not isinstance(wall, datetime) or wall.tzinfo is None or wall.utcoffset() is None:
-                    raise ValueError("naive or invalid clock")
-                return wall.astimezone(timezone.utc), float(tick)
-            except Exception:
-                raise ClockDiscontinuity("clock sample unavailable") from None
-        start, t0 = sample()
+        try:
+            wall, tick = self.clock(), self.monotonic()
+            if not isinstance(wall, datetime) or wall.tzinfo is None or wall.utcoffset() is None:
+                raise ValueError('naive or invalid clock')
+            wall = wall.astimezone(timezone.utc)
+            tick = float(tick)
+            if not math.isfinite(tick):
+                raise ValueError('invalid monotonic clock')
+            if self._clock_last is not None:
+                previous_wall, previous_tick = self._clock_last
+                elapsed = tick - previous_tick
+                if elapsed < 0 or not math.isfinite(elapsed) or abs((wall-previous_wall).total_seconds()-elapsed) > 5.0:
+                    raise ValueError('wall and monotonic elapsed time differ')
+            if self._clock_anchor is None:
+                self._clock_anchor = wall, tick
+            anchor_wall, anchor_tick = self._clock_anchor
+            if abs((wall-anchor_wall).total_seconds()-(tick-anchor_tick)) > 5.0:
+                raise ValueError('accumulated wall and monotonic drift')
+            self._clock_last = wall, tick
+            return wall
+        except Exception:
+            raise ClockDiscontinuity('clock sample unavailable or discontinuous') from None
+
+    def checked_time(self):
+        """Sample the worker clock and latch on detected discontinuity."""
+        if self.clock_fault:
+            raise ClockDiscontinuity('clock fault latched')
+        try:
+            return self._clock_sample()
+        except ClockDiscontinuity:
+            self.clock_fault = True
+            raise
+
+    def _fetch_checked(self, provider, instrument_id, attempted_sources):
+        """Check before and after the provider call, including failed calls."""
+        self._clock_sample()
         attempted_sources.append(provider.source)
         try:
             bars = provider.bars(instrument_id, n=self.n_bars)
         finally:
-            end, t1 = sample()
-            elapsed = t1 - t0
-            if not 0 <= elapsed < float('inf') or abs((end - start).total_seconds() - elapsed) > 5.0:
-                raise ClockDiscontinuity("wall clock and monotonic elapsed time differ")
+            end = self._clock_sample()
         return bars, end
 
     def run_once(self) -> list:
@@ -119,8 +145,16 @@ class AcquisitionWorker:
             results.append(result)
         if self.resolve_after_acquisition and not self.clock_fault:
             from .accountability import PredictionLedger
-            self.last_resolution = PredictionLedger(self.store).resolve_pending(now=self.clock(), after_rowid=self._resolution_cursor)
-            self._resolution_cursor = self.last_resolution['next_rowid']
+            try:
+                resolution_time = self._clock_sample()
+            except ClockDiscontinuity:
+                self.clock_fault = True
+                for result in results:
+                    result['status'] = 'FAILED'
+                    result['reason'] = 'CLOCK_DISCONTINUITY_AFTER_ACQUISITION'
+            else:
+                self.last_resolution = PredictionLedger(self.store).resolve_pending(now=resolution_time, after_rowid=self._resolution_cursor)
+                self._resolution_cursor = self.last_resolution['next_rowid']
         return results
 
     def run_forever(self, stop: threading.Event, period_seconds: float):

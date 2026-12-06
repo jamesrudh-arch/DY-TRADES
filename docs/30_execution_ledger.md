@@ -244,3 +244,33 @@ and real acquisition-to-paper integration that stays NO_TRADE until evidence
 is valid. Continue independent work while real provider observations, trusted
 clock, independent security review and independently controlled recovery host
 remain blocked. Do not claim those external acceptances from local tests.
+
+## Phase 4B final-closure order: latest verification
+
+Current acceptance decision and evidence-to-requirement mapping are in
+`31_phase4b_closure_order_results.md`. Phase 4B remains **NOT COMPLETE**.
+This execution corrected a fundamental/macro assessment that was previously
+unconditionally marked assessed, made the risk-pending report accurate, and
+extended process-local clock-jump checks across acquisition cycles, before
+resolution and before monitor research. Regression tests cover those cases.
+
+Full local suite: 241 passed, zero skipped, including real sandboxed Chromium
+and restart tests. Bandit: six LOW, zero scanner errors, exit 1; one of seven
+starting warnings disappeared because the unconditional assessment was
+replaced by actual validation, not a suppression. A locally run independent
+static-analysis tool (Semgrep OSS, 106 selected rules) found zero matches;
+it is not an independent security review. Complete scan/test output and fresh
+chrony/DNS/TLS environment diagnostics are in
+`docs/evidence/phase4b-final-closure-order/`.
+
+The only listed repository collaborator and authenticated PR author are the
+same GitHub identity; no PR reviews were reported, and GitHub code scanning
+and Actions runner/permissions APIs returned 403. No independent reviewer,
+permitted source network, synchronized authenticated clock, independently
+controlled backup destination or separate restore host was available. These
+are external acceptance dependencies, not conditions a local fixture or this
+ledger can satisfy. Coinbase and Binance Vision alternatives were researched
+but their endpoints are also outside the allowed egress; no provider access
+or sample-derived observations are claimed. Do not advance Phase 5 as a
+substitute for Phase 4B closure under the latest user order. The remaining
+measurable gates and external exercise are in the report and existing runbook.

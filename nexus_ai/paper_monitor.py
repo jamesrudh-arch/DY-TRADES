@@ -13,7 +13,7 @@ import signal
 import threading
 from pathlib import Path
 
-from .acquisition import AcquisitionWorker
+from .acquisition import AcquisitionWorker, ClockDiscontinuity
 from .archive_workflow import archive_cycle
 from .history_store import HistoryStore
 from .real_data import BinanceRestFeed, KrakenFeed
@@ -21,9 +21,8 @@ from .store import Store
 
 
 class PaperMonitor:
-    def __init__(self, worker, ledger, *, clock=None):
+    def __init__(self, worker, ledger):
         self.worker, self.ledger = worker, ledger
-        self.clock = clock or worker.clock
 
     def run_once(self):
         results = []
@@ -37,9 +36,12 @@ class PaperMonitor:
             if acquired['status'] == 'OK' and not self.worker.clock_fault:
                 try:
                     research = archive_cycle(self.worker.store, acquired['instrument_id'],
-                                             acquired['source'], now=self.clock())
+                                             acquired['source'], now=self.worker.checked_time())
                     item.update(state=research['state'], reason=research.get('reason'),
                                 prediction_status=research.get('prediction_status'))
+                except ClockDiscontinuity:
+                    item.update(state='INSUFFICIENT_EVIDENCE', reason='CLOCK_DISCONTINUITY',
+                                acquisition_status='FAILED')
                 except Exception as exc:
                     # Exception messages can include provider information or secrets.
                     item.update(state='INSUFFICIENT_EVIDENCE', reason='ARCHIVE_RESEARCH_FAILED',

@@ -50,6 +50,49 @@ class ClockWorkerTests(unittest.TestCase):
                 try:self.assertEqual(worker.run_once()[0]['status'],expected)
                 finally:store.close()
 
+    def test_discontinuity_between_cycles_blocks_next_fetch(self):
+        for jump in (-30,30):
+            with self.subTest(jump=jump):
+                store=HistoryStore(':memory:'); p=Provider()
+                walls=iter([T,T+timedelta(seconds=1),T+timedelta(seconds=jump+61)])
+                ticks=iter([10,11,71])
+                worker=AcquisitionWorker(store,[p],[IID],clock=lambda:next(walls),monotonic=lambda:next(ticks))
+                try:
+                    self.assertEqual(worker.run_once()[0]['status'],'OK')
+                    result=worker.run_once()[0]
+                    self.assertEqual(result['reason'],'CLOCK_DISCONTINUITY')
+                    self.assertEqual(p.calls,1)
+                    self.assertTrue(worker.clock_fault)
+                finally:store.close()
+
+    def test_accumulated_drift_across_cycles_latches(self):
+        store=HistoryStore(':memory:');p=Provider()
+        walls=iter(T+timedelta(seconds=s) for s in (0,1,64,65,128))
+        ticks=iter([0,1,61,62,122])
+        worker=AcquisitionWorker(store,[p],[IID],clock=lambda:next(walls),monotonic=lambda:next(ticks))
+        try:
+            self.assertEqual(worker.run_once()[0]['status'],'OK')
+            self.assertEqual(worker.run_once()[0]['status'],'OK')
+            self.assertEqual(worker.run_once()[0]['reason'],'CLOCK_DISCONTINUITY')
+            self.assertTrue(worker.clock_fault)
+            self.assertEqual(p.calls,2)
+        finally:store.close()
+
+    def test_discontinuity_before_resolution_does_not_resolve(self):
+        store=HistoryStore(':memory:');p=Provider()
+        walls=iter([T,T+timedelta(seconds=1),T+timedelta(seconds=50)])
+        ticks=iter([10,11,12])
+        worker=AcquisitionWorker(store,[p],[IID],clock=lambda:next(walls),monotonic=lambda:next(ticks),resolve_after_acquisition=True)
+        try:
+            result=worker.run_once()[0]
+            self.assertEqual(result['status'],'FAILED')
+            self.assertEqual(result['reason'],'CLOCK_DISCONTINUITY_AFTER_ACQUISITION')
+            self.assertTrue(worker.clock_fault)
+            self.assertIsNone(worker.last_resolution)
+            # The prior valid acquisition is not rewritten or deleted.
+            self.assertEqual(store._conn.execute('SELECT COUNT(*) FROM historical_bars').fetchone()[0],1)
+        finally:store.close()
+
     def test_naive_clock_rejected_and_loop_stops(self):
         import threading
         store=HistoryStore(':memory:'); p=Provider()

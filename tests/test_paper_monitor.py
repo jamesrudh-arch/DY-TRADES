@@ -43,6 +43,22 @@ class MonitorTests(unittest.TestCase):
                 self.assertEqual(ledger._conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0],0)
             finally:archive.close();ledger.close()
 
+    def test_clock_jump_before_research_blocks_prediction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive=HistoryStore(Path(directory)/'archive.db');ledger=Store(Path(directory)/'ledger.db');provider=Provider()
+            provider.fail=False
+            wall=iter([NOW,NOW+timedelta(seconds=1),NOW+timedelta(seconds=100)])
+            tick=iter([0,1,2])
+            worker=AcquisitionWorker(archive,[provider],[IID],clock=lambda:next(wall),monotonic=lambda:next(tick))
+            try:
+                item=PaperMonitor(worker,ledger).run_once()[0]
+                self.assertEqual(item['reason'],'CLOCK_DISCONTINUITY')
+                self.assertEqual(item['acquisition_status'],'FAILED')
+                self.assertTrue(item['is_no_trade'])
+                self.assertTrue(worker.clock_fault)
+                self.assertEqual(archive._conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='archived_predictions'").fetchone()[0],0)
+            finally:archive.close();ledger.close()
+
     def test_stop_and_fast_poll_rejection(self):
         class Worker:
             clock=staticmethod(lambda:NOW)

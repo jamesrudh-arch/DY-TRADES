@@ -82,11 +82,17 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
     gates["4_discipline_evidence"] = {
         "pass": any(r["status"] == "OK" for r in reports),
         "reports": reports}
-    # 5 fundamental/macro context assessed (insufficient is recorded, not fatal alone)
+    # 5 checks that both assessments actually ran. An explicit insufficient
+    # status is disclosed and handled by adversarial review, not misrepresented
+    # as sufficient evidence; missing, duplicate or malformed reports fail.
     fm = [r for r in reports if r["discipline"] in ("FUNDAMENTAL", "MACROECONOMIC")]
+    fm_assessed = (len(fm) == 2 and {r['discipline'] for r in fm} == {'FUNDAMENTAL', 'MACROECONOMIC'}
+                   and all(r.get('status') in ('OK', 'INSUFFICIENT_EVIDENCE') for r in fm))
     gates["5_fundamental_macro_context"] = {
-        "pass": True,  # assessed; thin context blocks only via gate 9 thin-evidence rule
-        "detail": [{"discipline": r["discipline"], "status": r["status"]} for r in fm]}
+        "pass": fm_assessed,
+        "detail": [{"discipline": r["discipline"], "status": r.get("status")} for r in fm]}
+    if not fm_assessed:
+        reasons.append("FUNDAMENTAL_MACRO_NOT_ASSESSED")
     # 6 quantitative validity
     quant = next(r for r in reports if r["discipline"] == "QUANTITATIVE")
     gates["6_quantitative_validity"] = {"pass": quant["status"] == "OK", "detail": quant["evidence"]}
@@ -114,8 +120,8 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
     if adv_material:
         reasons.append("ADVERSARIAL_MATERIAL_CONTRADICTION")
     # A missing or malformed portfolio assessment cannot qualify for paper.
-    if portfolio_check is None:
-        gates["10_portfolio_fit"] = {"pass": False, "detail": "not assessed (no portfolio context supplied)"}
+    if not isinstance(portfolio_check, dict):
+        gates["10_portfolio_fit"] = {"pass": False, "detail": "not assessed (missing or malformed portfolio context)"}
         reasons.append("PORTFOLIO_FIT_UNASSESSED")
     else:
         portfolio_pass = portfolio_check.get("pass") is True
@@ -136,7 +142,7 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
     else:
         state = dec.QUALIFIED_FOR_PAPER
     if state == dec.QUALIFIED_FOR_PAPER:
-        reasons = ["ALL_VERIFICATION_GATES_PASSED"]
+        reasons = ["RESEARCH_GATES_PASSED_RISK_PENDING"]
     return {
         "candidate_id": packet["candidate_id"],
         "instrument_id": packet["instrument_id"],

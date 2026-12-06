@@ -23,7 +23,8 @@ class LifecycleRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.db=Path(self.tmp.name)/'archive.db'
         self.h=HistoryStore(self.db); self.clock=T+timedelta(hours=120); self.provider=MockProvider()
-        self.worker=AcquisitionWorker(self.h,[self.provider],[IID],clock=lambda:self.clock,resolve_after_acquisition=True)
+        self.worker=AcquisitionWorker(self.h,[self.provider],[IID],clock=lambda:self.clock,
+                                      monotonic=lambda:(self.clock-T).total_seconds(),resolve_after_acquisition=True)
         self.worker.run_once()
         self.pred=archive_cycle(self.h,IID,SRC,now=self.clock)['prediction']
     def tearDown(self): self.h.close(); self.tmp.cleanup()

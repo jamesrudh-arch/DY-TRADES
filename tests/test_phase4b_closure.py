@@ -1,5 +1,6 @@
 """Safety and UTC ordering regressions; generated fixtures are not market data."""
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from nexus_ai.history_store import HistoryError, HistoryStore, _iso
 from nexus_ai.market_data import Bar, ReplayFeed
@@ -16,6 +17,10 @@ class ClosureTests(unittest.TestCase):
         self.assertFalse(missing['gates']['10_portfolio_fit']['pass'])
         self.assertIn('PORTFOLIO_FIT_UNASSESSED',missing['reasons'])
         self.assertTrue(missing['is_no_trade'])
+        for malformed in ('not-a-check', 1, []):
+            bad=verify(packet,bars,quote,data_issues=[],portfolio_check=malformed)
+            self.assertTrue(bad['is_no_trade'])
+            self.assertIn('PORTFOLIO_FIT_UNASSESSED',bad['reasons'])
         for invalid in ('true',1,None):
             with self.subTest(value=invalid):
                 bad=verify(packet,bars,quote,data_issues=[],portfolio_check={'pass':invalid,'reasons':[]})
@@ -23,6 +28,27 @@ class ClosureTests(unittest.TestCase):
                 self.assertTrue(bad['is_no_trade'])
         assessed=verify(packet,bars,quote,data_issues=[],portfolio_check={'pass':True,'reasons':[]})
         self.assertTrue(assessed['gates']['10_portfolio_fit']['pass'])
+
+    def test_missing_duplicate_or_invalid_context_assessments_fail_closed(self):
+        from nexus_ai.intelligence import run_all_disciplines
+        from nexus_ai.instruments import get
+        feed=ReplayFeed(seed=7); bars=feed.bars('BTCUSDT.SPOT',n=120,start=datetime(2025,1,1,tzinfo=timezone.utc))
+        quote=feed.latest_quote('BTCUSDT.SPOT',bars=bars); packet=build_candidate(bars,quote)
+        reports=run_all_disciplines(bars,quote,get('BTCUSDT.SPOT'),{})
+        fundamental=next(r for r in reports if r['discipline']=='FUNDAMENTAL')
+        variants = [[r for r in reports if r['discipline'] != 'FUNDAMENTAL'],
+                    reports+[fundamental],
+                    [dict(r, status='ERROR') if r['discipline']=='FUNDAMENTAL' else r for r in reports]]
+        for variant in variants:
+            with self.subTest(count=len(variant)), patch('nexus_ai.verification.run_all_disciplines',return_value=variant):
+                result=verify(packet,bars,quote,data_issues=[],portfolio_check={'pass':True,'reasons':[]})
+                self.assertFalse(result['gates']['5_fundamental_macro_context']['pass'])
+                self.assertTrue(result['is_no_trade'])
+                self.assertIn('FUNDAMENTAL_MACRO_NOT_ASSESSED',result['reasons'])
+        result=verify(packet,bars,quote,data_issues=[],portfolio_check={'pass':True,'reasons':[]})
+        self.assertTrue(result['gates']['5_fundamental_macro_context']['pass'])
+        self.assertEqual(result['gates']['11_deterministic_risk_gate']['pass'],None)
+        self.assertNotIn('ALL_VERIFICATION_GATES_PASSED',result['reasons'])
 
     def test_timezone_normalization_and_receipt_ordering(self):
         utc=datetime(2025,1,1,tzinfo=timezone.utc)
