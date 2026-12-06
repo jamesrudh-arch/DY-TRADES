@@ -72,5 +72,24 @@ async function click(id){ doc.getElementById(id).click(); await tick(); }
   assert(calls.some(c=>c.options.method==='POST'));
   assert(!doc.getElementById('output').textContent.includes('secret error'));
   assert.strictEqual(w.pwned,undefined);
+  // A response whose JSON finishes after lock must not redisplay data or tokens.
+  let release;
+  w.fetch=async () => ({ok:true,status:200,json:()=>new Promise(resolve=>{release=resolve;})});
+  doc.getElementById('btnPredictions').click(); await tick();
+  assert(release); await click('lock');
+  release({items:['late '+token]}); await tick();
+  assert.strictEqual(doc.getElementById('predictions').textContent,'');
+  assert.strictEqual(doc.getElementById('output').textContent,'');
+  assert(!doc.body.textContent.includes(token));
+  // An unlock interrupted while markets is pending must not request state or repopulate controls.
+  let releaseMarket; let lateCalls=0;
+  w.fetch=async () => { lateCalls++; return {ok:true,json:()=>new Promise(resolve=>{releaseMarket=resolve;})}; };
+  doc.getElementById('accessToken').value=token;
+  doc.getElementById('unlock').click(); await tick(); await click('lock');
+  releaseMarket({instruments:[{instrument_id:'BTCUSDT.SPOT',asset_class:'SPOT'}],eligibility:[]}); await tick();
+  assert.strictEqual(lateCalls,1);
+  assert.strictEqual(doc.getElementById('v2Instrument').options.length,0);
+  assert.strictEqual(doc.getElementById('markets').textContent,'');
+  assert.strictEqual(doc.getElementById('output').textContent,'');
   console.log('dashboard DOM security checks passed'); dom.window.close();
 })().catch(e=>{console.error(e); dom.window.close(); process.exitCode=1;});

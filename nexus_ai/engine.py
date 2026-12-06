@@ -209,12 +209,18 @@ class NexusEngine:
         feed = self.data_feed
         try:
             bars = feed.bars(instrument_id, n=n_bars)
+            if not bars:
+                raise ValueError("empty data")
         except Exception as e:
+            # Do not override a disabled fallback or treat unexpected failures
+            # as synthetic acquisition. FailoverFeed may itself return an
+            # explicitly configured, labeled replay when it is allowed.
             self.store.save_incident("data_all_providers_failed",
-                                     {"instrument_id": instrument_id, "error": str(e)})
-            bars = self.feed.bars(instrument_id, n=n_bars)
-            feed.last_provider = feed.last_label = "SYNTHETIC_REPLAY"
-            feed.last_latency_ms = None
+                                     {"instrument_id": instrument_id, "error": type(e).__name__})
+            return {"instrument_id": instrument_id, "state": dec.INSUFFICIENT_EVIDENCE,
+                    "reason": "DATA_UNAVAILABLE", "is_no_trade": True,
+                    "data_label": "UNAVAILABLE", "provider_label": "UNAVAILABLE",
+                    "candidate": None, "paper_order": None, "verification": None}
         provider_label = feed.last_label or (bars[0].source if bars else None)
         quote = self.feed.latest_quote(instrument_id, bars=bars,
                                        now=bars[-1].ts + (bars[-1].ts - bars[-2].ts)) \
@@ -256,7 +262,9 @@ class NexusEngine:
                 "observation_ts": obs.observation_ts,
                 "latency_ms": obs.received_latency_ms,
                 "lineage_hash": lineage, "timestamp_check": ts_check,
-                "quote": quote.to_dict(), "source": bars[0].source if bars else None}
+                "quote": quote.to_dict(), "source": bars[0].source if bars else None,
+                "fallback_notice": ("PROVIDERS_UNAVAILABLE_SYNTHETIC_REPLAY_ONLY"
+                                    if "SYNTHETIC_REPLAY(fallback)" in bars[0].source else None)}
         if packet is None:
             self.store.save_regime(instrument_id, {"state": dec.OBSERVING})
             return {**base, "state": dec.OBSERVING, "candidate": None,

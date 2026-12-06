@@ -1,5 +1,10 @@
 # Dashboard security and external acceptance preparation
 
+> Historical milestone report: current re-audit and scanner results are in
+> `28_phase4b_final_acceptance.md`. Lab/discovery GETs no longer run for any
+> role; in-flight responses are discarded when a dashboard session is locked
+> or changed. These subsequent changes supersede conflicting wording below.
+
 2026-12-05. Starting commit `5883bc02b0acee6d4bdf1c960ddbb0371238deeb`,
 branch `arena/74bfeb06-dy-trades`. This document supersedes older statements
 that the development dashboard lacks token entry or still uses `innerHTML`.

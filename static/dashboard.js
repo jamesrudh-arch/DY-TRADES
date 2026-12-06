@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   let token = '';
   let uiRole = '';
+  let session = 0; // invalidate in-flight responses when locking or changing token
   const operatorButtons = ['btnCycle','btnBacktest','btnKill','btnKillOff','btnCycleV2',
     'btnResolve','btnDataReset','btnDiscovery','btnLab','archiveCycle','archiveResolve'];
   const readerButtons = ['btnRefresh','btnMarkets','btnPredictions','btnPortfolio','btnDataHealth',
@@ -55,21 +56,29 @@
   }
   async function request(path, method = 'GET', body) {
     if (!token) throw new Error('Dashboard locked.');
+    const requestSession = session;
+    const requestToken = token;
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin || !allowedPaths.has(url.pathname) || url.hash || url.username || url.password)
       throw new Error('Unsupported endpoint.');
     if (method !== 'GET' && uiRole !== 'operator') throw new Error('Operator interface required.');
-    const headers = {'X-Api-Token': token};
+    const headers = {'X-Api-Token': requestToken};
     if (method !== 'GET') headers['Content-Type'] = 'application/json';
     const r = await fetch(url.pathname + url.search, {method, headers, cache:'no-store',
       credentials:'omit', redirect:'error', ...(method === 'GET' ? {} : {body: JSON.stringify(body || {})})});
+    if (requestSession !== session) throw new Error('Session changed.');
     if (!r.ok) throw new Error('Request rejected (HTTP ' + r.status + ').');
-    return r.json();
+    const data = await r.json();
+    if (requestSession !== session) throw new Error('Session changed.');
+    return data;
   }
   function act(id, fn) {
     $(id).onclick = async () => {
+      const actionSession = session;
       try { await fn(); }
-      catch (_) { display('output', 'Request failed or was rejected. Check your role and local configuration.'); }
+      catch (_) {
+        if (actionSession === session && token) display('output', 'Request failed or was rejected. Check your role and local configuration.');
+      }
     };
   }
   async function show(id, path) { display(id, await request(path)); }
@@ -115,18 +124,27 @@
       note: 'Counts may contain fixtures, rejected data or duplicate links. No counts prove genuine provider origin.'
     };
   }
+  function clearViews() {
+    $('v2Instrument').replaceChildren();
+    for (const id of protectedOutputs) $(id).textContent = '';
+    $('sysline').textContent = 'Locked';
+  }
   $('unlock').onclick = async () => {
+    const unlockSession = ++session;
+    clearViews();
     token = $('accessToken').value.trim();
     $('accessToken').value = '';
     uiRole = $('accessRole').value === 'operator' ? 'operator' : 'reader';
     controls();
     $('accessState').textContent = token ? 'Token in memory; server verifies role on every request.' : 'Locked. No protected requests are sent.';
-    if (token) { try { await markets(); await refresh(); } catch (_) { display('output','Access denied or service unavailable.'); } }
+    if (token) { try { await markets(); await refresh(); } catch (_) {
+      if (unlockSession === session && token) display('output','Access denied or service unavailable.');
+    } }
   };
   $('lock').onclick = () => {
-    token = ''; uiRole = ''; $('accessToken').value = ''; $('v2Instrument').replaceChildren();
-    for (const id of protectedOutputs) $(id).textContent = '';
-    $('sysline').textContent = 'Locked'; $('accessState').textContent = 'Locked. No protected requests are sent.';
+    ++session; token = ''; uiRole = ''; $('accessToken').value = '';
+    clearViews();
+    $('accessState').textContent = 'Locked. No protected requests are sent.';
     controls();
   };
   act('btnRefresh', refresh); act('btnMarkets', markets);

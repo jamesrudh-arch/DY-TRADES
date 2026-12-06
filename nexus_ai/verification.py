@@ -55,8 +55,18 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
     reasons: List[str] = []
 
     # 1 instrument eligibility
-    elig = inst_mod.eligibility(inst, {quote.source.split("(")[0].strip(), bars[0].source if bars else ""})
-    gates["1_instrument_eligibility"] = {"pass": True, "detail": elig}
+    # A quote label must not make unrelated or mixed-source bars eligible.
+    bar_sources = {b.source.split("(")[0].strip() for b in bars}
+    quote_source = quote.source.split("(")[0].strip()
+    matched = bool(bars) and len(bar_sources) == 1 and all(
+        b.instrument_id == inst.instrument_id for b in bars) and quote.instrument_id == inst.instrument_id
+    if matched:
+        bar_source = next(iter(bar_sources))
+        matched = quote_source in (bar_source, "DERIVED_FROM_" + bar_source)
+    elig = inst_mod.eligibility(inst, bar_sources if matched else set())
+    gates["1_instrument_eligibility"] = {"pass": matched and elig["research_eligible"], "detail": elig}
+    if not gates["1_instrument_eligibility"]["pass"]:
+        reasons.append("NO_ELIGIBLE_DATA_SOURCE")
     # 2 data integrity
     gates["2_data_integrity"] = {"pass": not issues, "issues": issues}
     if issues:

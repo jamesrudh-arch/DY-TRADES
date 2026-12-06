@@ -1,5 +1,11 @@
 # Phase 4B Increment 4 — remediation and acceptance gate
 
+> Historical snapshot: superseded by `28_phase4b_final_acceptance.md`. A later
+> audit fixed an eligibility gate that unconditionally passed, blocked mutating
+> GET routes, addressed in-flight dashboard lock races and removed an engine
+> path that could override disabled synthetic fallback. Refer to the later
+> report for current findings and unresolved acceptance blockers.
+
 2026-12-05. Branch `arena/74bfeb06-dy-trades`; starting commit
 `6252e781985b405a9558897efc2b8252567357c7`. This report supersedes older
 incompatible development/public-bind, live trading, dashboard and backup

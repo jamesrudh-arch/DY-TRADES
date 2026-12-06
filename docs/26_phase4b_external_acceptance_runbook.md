@@ -1,5 +1,13 @@
 # External provider and independent recovery acceptance runbook
 
+> Current status: external acquisition and independent off-host recovery are
+> BLOCKED; see `28_phase4b_final_acceptance.md`. The sandbox clock must be
+> independently verified before live acquisition. BTCUSDT/XBTUSDT is quoted in
+> USDT, not USD, and is not evidence that USD and USDT are equivalent. The
+> instrument registry presently does not list Kraken as a research-eligible
+> source; the corrected eligibility gate therefore fails closed for Kraken
+> until its mapping is independently verified and deliberately reconciled.
+
 This runbook is preparation, **not evidence of a completed acceptance**. The
 2026-12-05 sandbox BTCUSDT attempts to Binance and Kraken failed with URLError /
 SSLZeroReturnError errno 6 TLS EOF before HTTP; 0 responses, 0 receipts and

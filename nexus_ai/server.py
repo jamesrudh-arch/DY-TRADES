@@ -255,8 +255,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/data/health":
             return self._json({"data_centre": ENGINE.data_health()})
         if path == "/api/lab":
-            iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
-            return self._json({"lab": ENGINE.lab_run(iid)})
+            return self._json({"error": "use POST for experiment"}, 405)
         if path == "/api/data/observations":
             return self._json(ENGINE.data_observations(int((qs.get("limit") or ["50"])[0])))
         if path == "/api/models/performance":
@@ -264,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/portfolio/advanced":
             return self._json({"portfolio": ENGINE.advanced_portfolio(persist=False)})
         if path == "/api/discovery":
-            return self._json({"discovery": ENGINE.discovery_run()})
+            return self._json({"error": "use POST for experiment"}, 405)
         if path == "/api/research":
             iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
             return self._json({"research": ENGINE.research_run(iid)})
