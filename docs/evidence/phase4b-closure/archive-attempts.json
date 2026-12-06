@@ -1,0 +1,30 @@
+{
+  "scope": "local archive; no independent provider-origin attestation",
+  "database_path_at_run": "/tmp/dy-final-acceptance-attempt.db",
+  "attempts": [
+    {
+      "id": 1,
+      "attempted_ts": "2026-12-06T03:51:38.651638+00:00",
+      "instrument_id": "BTCUSDT.SPOT",
+      "source": "BINANCE_PUBLIC",
+      "interval_seconds": 3600,
+      "status": "FAILED",
+      "detail": "URLError"
+    },
+    {
+      "id": 2,
+      "attempted_ts": "2026-12-06T03:51:38.683066+00:00",
+      "instrument_id": "BTCUSDT.SPOT",
+      "source": "KRAKEN_PUBLIC",
+      "interval_seconds": 3600,
+      "status": "FAILED",
+      "detail": "URLError"
+    }
+  ],
+  "integrity_check": [
+    "ok"
+  ],
+  "bars": 0,
+  "binance_receipts": 0,
+  "kraken_receipts": 0
+}

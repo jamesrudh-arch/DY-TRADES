@@ -1,0 +1,19 @@
+__pycache__/
+node_modules/
+*.pyc
+*.db
+.env
+.venv/
+.env.*
+!.env.example
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+backups/
+*.pem
+*.key
+# Local acceptance output may contain environment details; never commit it by default.
+verification-runs/
