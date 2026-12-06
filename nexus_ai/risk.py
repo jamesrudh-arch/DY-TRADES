@@ -76,7 +76,7 @@ class RiskGate:
     # -- pre-trade checks ------------------------------------------------
     def evaluate(self, intent: OrderIntent, *, account_cash: float,
                  position_notional: float, gross_exposure: float,
-                 quote: Quote, now=None) -> RiskVerdict:
+                 quote: Quote, now=None, reserve_id=True) -> RiskVerdict:
         # `now` = evaluation clock: wall-clock UTC for live feeds; the
         # replay quote's own ts for labelled replay (determinism).
         p = self.policy
@@ -174,7 +174,7 @@ class RiskGate:
             reasons.append(f"INSUFFICIENT_CASH_OR_MARGIN: needs {margin_required:.2f} > cash {account_cash:.2f}")
 
         verdict = RiskVerdict(approved=not reasons, reasons=reasons, checks=checks)
-        if verdict.approved:
+        if verdict.approved and reserve_id:
             self._seen_client_ids.add(intent.client_order_id)
         return verdict
 

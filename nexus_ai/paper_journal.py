@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from . import instruments as inst_mod
 from .market_data import validate_quote
 from .paper import Fill, Order, PaperEngine, Position, VirtualAccount
-from .risk import OrderIntent, RiskGate
+from .risk import OrderIntent, RiskGate, RiskVerdict
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS paper_events(
@@ -167,11 +167,14 @@ class DurablePaperEngine:
             raise ValueError('kill-switch reset requires confirmation')
         def change(engine):
             engine._kill_switch_active = active
-        if active:
-            self.risk.emergency_stop()
-        self._apply('risk_kill_switch', {'active': active}, change)
-        if not active:
-            self.risk.policy.kill_switch_active = False
+        # Serialize policy and durable state, so a concurrent reset cannot clear
+        # a stop that commits afterward. If persistence fails while stopping,
+        # keep the in-memory policy stopped as a fail-closed measure.
+        with self._lock:
+            if active:
+                self.risk.emergency_stop()
+            self._apply('risk_kill_switch', {'active': active}, change)
+            self.risk.policy.kill_switch_active = active
 
     def get_account(self, account_id):
         with self._lock: return copy.deepcopy(self._engine.get_account(account_id))
@@ -238,6 +241,37 @@ class DurablePaperEngine:
             return float('inf'), float('inf')
         return position_notional, gross
 
+    def _validate_filled_state(self, engine, order_id, quote, marks):
+        """Check simulated fills on the uncommitted copy before publication.
+
+        The simulator records fill prices rounded to eight decimal places. Add
+        half a rounding unit when checking execution notional, conservatively.
+        Current position exposure is marked at the supplied quote/marks, which
+        do not themselves attest source identity or freshness.
+        """
+        order = engine.orders[order_id]
+        previous = self._engine.orders.get(order_id)
+        if len(order.fills) <= (len(previous.fills) if previous else 0):
+            return
+        account = engine.get_account(order.account_id)
+        position, gross = self._exposures(account, order.instrument_id, quote, marks)
+        try:
+            multiplier = inst_mod.get(order.instrument_id).contract_multiplier
+            executed = sum(fill.qty * (fill.price + 0.000000005) * multiplier for fill in order.fills)
+            reasons = []
+            if not math.isfinite(account.cash) or account.cash < 0:
+                reasons.append('POST_FILL_INSUFFICIENT_CASH')
+            if not math.isfinite(executed) or executed > self.risk.policy.max_order_notional:
+                reasons.append('POST_FILL_ORDER_NOTIONAL_LIMIT')
+            if not math.isfinite(position) or position > self.risk.policy.max_position_notional:
+                reasons.append('POST_FILL_POSITION_LIMIT')
+            if not math.isfinite(gross) or gross > self.risk.policy.max_gross_exposure:
+                reasons.append('POST_FILL_GROSS_EXPOSURE_LIMIT')
+        except (TypeError, ValueError, OverflowError, KeyError):
+            reasons = ['POST_FILL_INVALID_STATE']
+        if reasons:
+            raise PaperRiskRejected(RiskVerdict(False, reasons, {'post_fill_validation': False}))
+
     def submit(self, intent, quote, assumed_volume=10_000.0, *, marks=None):
         result, _ = self.submit_checked(intent, quote, assumed_volume, marks=marks)
         return result
@@ -254,7 +288,7 @@ class DurablePaperEngine:
         if intent.instrument_id != quote.instrument_id:
             raise PaperJournalError('paper quote instrument mismatch')
         with self._lock:
-            if self.kill_switch_active:
+            if self.kill_switch_active or self.risk.policy.kill_switch_active:
                 raise PaperJournalError('paper kill switch active')
             submitted = asdict(intent)
             if intent.client_order_id in self._engine.orders:
@@ -275,15 +309,24 @@ class DurablePaperEngine:
             now = quote.ts if quote.source in ('SYNTHETIC_REPLAY', 'SYNTHETIC_REPLAY(fallback)') else None
             verdict = self.risk.evaluate(intent, account_cash=account.cash,
                                          position_notional=position_notional, gross_exposure=gross,
-                                         quote=quote, now=now)
+                                         quote=quote, now=now, reserve_id=False)
             if not verdict.approved:
                 self._apply('paper_risk_rejected', {'client_order_id': str(intent.client_order_id)[:100],
                             'reasons': verdict.reasons}, lambda engine: None)
                 raise PaperRiskRejected(verdict)
-            result = self._apply('paper_order', {'intent': submitted, 'quote': quote.to_dict(),
-                                                 'assumed_volume': assumed_volume, 'risk_verdict': verdict.to_dict()},
-                                 lambda engine: engine.submit(intent, quote, assumed_volume))
+            def simulate(engine):
+                result = engine.submit(intent, quote, assumed_volume)
+                self._validate_filled_state(engine, intent.client_order_id, quote, marks)
+                return result
+            try:
+                result = self._apply('paper_order', {'intent': submitted, 'quote': quote.to_dict(),
+                                                     'assumed_volume': assumed_volume, 'risk_verdict': verdict.to_dict()}, simulate)
+            except PaperRiskRejected as rejected:
+                self._apply('paper_risk_rejected', {'client_order_id': intent.client_order_id,
+                            'reasons': rejected.verdict.reasons, 'stage': 'post_fill'}, lambda engine: None)
+                raise
             self._intents[intent.client_order_id] = submitted
+            self.risk.register_seen(intent.client_order_id)
             return result, verdict
 
     def check_expiry(self, account_id, quote):
@@ -300,7 +343,7 @@ class DurablePaperEngine:
                  'bid': quote.bid, 'ask': quote.ask}
         with self._lock:
             # Pending orders must not fill while the persisted stop is active.
-            if self.kill_switch_active:
+            if self.kill_switch_active or self.risk.policy.kill_switch_active:
                 raise PaperJournalError('paper kill switch active')
             last = getattr(self._engine, '_quote_cursors', {}).get(key)
             if last:
@@ -341,12 +384,19 @@ class DurablePaperEngine:
                 advance_verdicts[order.client_order_id] = verdict.to_dict()
             def advance(engine):
                 touched = engine.on_quote(quote, assumed_volume)
+                for order in touched:
+                    self._validate_filled_state(engine, order.client_order_id, quote, marks)
                 if not hasattr(engine, '_quote_cursors'):
                     engine._quote_cursors = {}
                 engine._quote_cursors[key] = event
                 return touched
-            return self._apply('paper_quote', {'quote': quote.to_dict(), 'assumed_volume': assumed_volume,
-                                                'risk_verdicts': advance_verdicts}, advance)
+            try:
+                return self._apply('paper_quote', {'quote': quote.to_dict(), 'assumed_volume': assumed_volume,
+                                                   'risk_verdicts': advance_verdicts}, advance)
+            except PaperRiskRejected as rejected:
+                self._apply('paper_risk_rejected', {'instrument_id': quote.instrument_id,
+                            'reasons': rejected.verdict.reasons, 'stage': 'quote_post_fill'}, lambda engine: None)
+                raise
 
     def cancel(self, client_order_id):
         return self._apply('paper_cancel', {'client_order_id': client_order_id},
