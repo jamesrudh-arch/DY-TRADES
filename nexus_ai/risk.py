@@ -6,6 +6,7 @@ intent based only on versioned policy + account/quote state.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import List, Set
 
 from . import instruments as inst_mod
@@ -81,6 +82,45 @@ class RiskGate:
         p = self.policy
         checks, reasons = {}, []
 
+        # Boundary validation must precede arithmetic: NaN can make ordinary
+        # comparisons false in both directions, allowing an invalid cash or
+        # order field to evade a rejection. Never reserve an ID on rejection.
+        def finite_number(value):
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                return False
+            try:
+                return math.isfinite(value)
+            except OverflowError:
+                return False
+        if not isinstance(intent.client_order_id, str) or not intent.client_order_id.strip():
+            reasons.append("INVALID_CLIENT_ORDER_ID")
+        if not isinstance(intent.account_id, str) or not intent.account_id.strip():
+            reasons.append("INVALID_ACCOUNT_ID")
+        if not isinstance(intent.instrument_id, str) or intent.instrument_id not in inst_mod.INSTRUMENTS:
+            reasons.append("INVALID_INSTRUMENT")
+        if quote.instrument_id != intent.instrument_id:
+            reasons.append("QUOTE_INSTRUMENT_MISMATCH")
+        if intent.side not in ("BUY", "SELL") or intent.mode not in ("PAPER", "LIVE"):
+            reasons.append("INVALID_SIDE_OR_MODE")
+        if intent.order_type not in ("MARKET", "LIMIT", "STOP", "STOP_LIMIT"):
+            reasons.append("INVALID_ORDER_TYPE")
+        if not finite_number(intent.qty) or intent.qty <= 0:
+            reasons.append("INVALID_QTY")
+        for name, value in (("account_cash", account_cash), ("position_notional", position_notional),
+                            ("gross_exposure", gross_exposure)):
+            if not finite_number(value) or (name != "account_cash" and value < 0):
+                reasons.append("INVALID_" + name.upper())
+        for name, value, required in (("limit_price", intent.limit_price, intent.order_type in ("LIMIT", "STOP_LIMIT")),
+                                      ("stop_price", intent.stop_price, intent.order_type in ("STOP", "STOP_LIMIT"))):
+            if (value is None and required) or (value is not None and (not finite_number(value) or value <= 0)):
+                reasons.append("INVALID_" + name.upper())
+        issues = validate_quote(quote, now=now)
+        if issues:
+            reasons.append("QUOTE_INVALID: " + ",".join(issues))
+        if reasons:
+            return RiskVerdict(False, reasons, {"input_validation": False})
+        checks["input_validation"] = True
+
         checks["kill_switch_off"] = not p.kill_switch_active
         if p.kill_switch_active:
             reasons.append("KILL_SWITCH_ACTIVE")
@@ -94,10 +134,7 @@ class RiskGate:
         if not checks["not_duplicate"]:
             reasons.append("DUPLICATE_CLIENT_ORDER_ID")
 
-        issues = validate_quote(quote, now=now)
-        checks["quote_valid"] = not issues
-        if issues:
-            reasons.append(f"QUOTE_INVALID: {','.join(issues)}")
+        checks["quote_valid"] = True  # boundary validation above already succeeded
 
         inst = inst_mod.get(intent.instrument_id)
         price = quote.mid

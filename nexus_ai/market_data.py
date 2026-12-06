@@ -79,17 +79,37 @@ def validate_quote(q: Quote, *, now: Optional[datetime] = None,
     """
     issues = []
     now = now or utcnow()
-    if q.bid <= 0 or q.ask <= 0:
-        issues.append("NON_POSITIVE_PRICE")
-    if q.ask < q.bid:
-        issues.append("CROSSED_QUOTE")
-    if q.ask == q.bid:
-        issues.append("ZERO_SPREAD_SUSPECT")
-    age = (now - q.ts).total_seconds()
-    if age > max_staleness_sec:
-        issues.append("STALE_QUOTE")
-    if age < -5.0:
-        issues.append("FUTURE_TIMESTAMP")
+    def finite_price(value):
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+    valid_prices = all(finite_price(v) for v in (q.bid, q.ask))
+    if valid_prices:
+        try:
+            valid_prices = math.isfinite(q.mid) and math.isfinite(q.ask - q.bid)
+        except OverflowError:
+            valid_prices = False
+    if not valid_prices:
+        issues.append("INVALID_PRICE")
+    else:
+        if q.bid <= 0 or q.ask <= 0:
+            issues.append("NON_POSITIVE_PRICE")
+        if q.ask < q.bid:
+            issues.append("CROSSED_QUOTE")
+        if q.ask == q.bid:
+            issues.append("ZERO_SPREAD_SUSPECT")
+    if (not isinstance(q.ts, datetime) or q.ts.tzinfo is None or q.ts.utcoffset() is None or
+        not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None):
+        issues.append("INVALID_TIMESTAMP")
+    else:
+        age = (now - q.ts).total_seconds()
+        if age > max_staleness_sec:
+            issues.append("STALE_QUOTE")
+        if age < -5.0:
+            issues.append("FUTURE_TIMESTAMP")
     if prev_seq is not None:
         if q.seq == prev_seq:
             issues.append("DUPLICATE_SEQ")
@@ -97,8 +117,8 @@ def validate_quote(q: Quote, *, now: Optional[datetime] = None,
             issues.append("OUT_OF_ORDER_SEQ")
         elif q.seq > prev_seq + 1:
             issues.append("SEQUENCE_GAP")
-    inst = inst_mod.INSTRUMENTS.get(q.instrument_id)
-    if inst and q.mid > 0 and q.spread_bps > inst.max_spread_bps:
+    inst = inst_mod.INSTRUMENTS.get(q.instrument_id) if isinstance(q.instrument_id, str) else None
+    if valid_prices and inst and q.mid > 0 and q.spread_bps > inst.max_spread_bps:
         issues.append("SPREAD_TOO_WIDE")
     return issues
 

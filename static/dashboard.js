@@ -81,7 +81,16 @@
       }
     };
   }
-  async function show(id, path) { display(id, await request(path)); }
+  async function show(id, path) {
+    const actionSession = session;
+    display(id, 'Loading…');
+    try {
+      display(id, await request(path));
+    } catch (error) {
+      if (actionSession === session && token) display(id, 'Unable to load.');
+      throw error;
+    }
+  }
   async function post(path, body) { display('output', await request(path, 'POST', body)); }
   async function refresh() {
     const s = await request('/api/state');

@@ -21,7 +21,10 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     const command=await cdp.send('Browser.getBrowserCommandLine');
     for (const flag of ['--no-sandbox','--disable-web-security','--ignore-certificate-errors'])
       assert(!command.arguments.some(v => v===flag || v.startsWith(flag+'=')), 'unsafe browser flag '+flag);
+    await page.setViewportSize({width:390,height:844});
     await page.goto(origin+'/',{waitUntil:'load'});
+    assert(await page.locator('h1').isVisible());
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert(await page.locator('#btnCycle').isDisabled());
     assert(await page.locator('#btnPredictions').isDisabled());
     const unauth = await page.evaluate(async () => (await fetch('/api/state')).status);
@@ -41,6 +44,17 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     assert.deepStrictEqual(await page.evaluate(() => [localStorage.length,sessionStorage.length]),[0,0]);
     assert.deepStrictEqual(await context.cookies(),[]);
     assert(requestUrls.every(url=>!url.includes(reader) && !url.includes(operator)));
+
+    // Exercise empty and server-error UI states using explicitly mocked responses.
+    await page.route('**/api/predictions',route=>route.fulfill({status:200,contentType:'application/json',body:'{"predictions":[]}'}));
+    await page.locator('#btnPredictions').click();
+    await page.waitForFunction(() => document.getElementById('predictions').textContent.includes('"predictions": []'));
+    await page.unroute('**/api/predictions');
+    await page.route('**/api/predictions',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
+    await page.locator('#btnPredictions').click();
+    await page.waitForFunction(() => document.getElementById('predictions').textContent==='Unable to load.');
+    assert((await page.locator('#output').textContent()).includes('Request failed'));
+    await page.unroute('**/api/predictions');
 
     // The selector is client-side only. A reader token remains unable to POST.
     await page.locator('#accessRole').selectOption('operator');
@@ -72,6 +86,7 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     await page.route('**/api/predictions',async route=>{arrived(); await gate; await route.continue();});
     await page.locator('#btnPredictions').click();
     await seen;
+    assert.strictEqual(await page.locator('#predictions').textContent(),'Loading…');
     await page.locator('#lock').click();
     assert(await page.locator('#btnPredictions').isDisabled());
     const complete=page.waitForResponse(r => r.url().endsWith('/api/predictions'));
@@ -108,7 +123,7 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     assert.strictEqual(await page.locator('#accessToken').inputValue(),'');
     assert.deepStrictEqual(await page.evaluate(() => [localStorage.length,sessionStorage.length]),[0,0]);
     assert.deepStrictEqual(pageErrors,[]);
-    const unexpected=consoleErrors.filter(text=>!(/Failed to load resource:.*(401|403)/.test(text)));
+    const unexpected=consoleErrors.filter(text=>!(/Failed to load resource:.*(401|403|503)/.test(text)));
     assert.deepStrictEqual(unexpected,[]);
     console.log(JSON.stringify({browser:browser.version(),sandbox_enabled:true,web_security_disabled:false,
       tests:'PASS',expected_console_denials:consoleErrors.length,unexpected_console_errors:unexpected.length,
