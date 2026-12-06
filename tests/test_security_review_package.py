@@ -19,7 +19,7 @@ class ReviewPackageTests(unittest.TestCase):
         self.evidence=self.root/'evidence';self.evidence.mkdir(mode=0o700)
         self.files={'unittest.log':b'test log', 'bandit.json':b'{"results":[],"errors":[]}',
                     'semgrep.json':b'{"results":[],"errors":[]}'}
-        report={'commit_sha':COMMIT,'artifacts_sha256':{name:sha(self.files[name]) for name in ('unittest.log','bandit.json')}}
+        report={'commit_sha':COMMIT,'artifacts_sha256':{name:sha(self.files[name]) for name in ('unittest.log','bandit.json','semgrep.json')}}
         self.files['acceptance.json']=json.dumps(report).encode()
         for name,data in self.files.items():
             path=self.evidence/name;path.write_bytes(data);path.chmod(0o600)
@@ -49,6 +49,9 @@ class ReviewPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'hash mismatch'):build(self.evidence,self.destination)
         self.assertFalse(self.destination.exists())
         (self.evidence/'unittest.log').write_bytes(self.files['unittest.log'])
+        (self.evidence/'semgrep.json').write_bytes(b'{"results":[],"errors":[]}\n')
+        with self.assertRaisesRegex(ValueError,'hash mismatch'):build(self.evidence,self.destination)
+        (self.evidence/'semgrep.json').write_bytes(self.files['semgrep.json'])
         report=json.loads(self.files['acceptance.json']);report['commit_sha']='b'*40
         (self.evidence/'acceptance.json').write_text(json.dumps(report))
         with self.assertRaisesRegex(ValueError,'commit'):build(self.evidence,self.destination)

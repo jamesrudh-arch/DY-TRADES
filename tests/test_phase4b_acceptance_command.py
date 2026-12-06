@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.phase4b_acceptance import CONTRACT, git, make_report, run_command, scan_status, test_status
+from scripts.phase4b_acceptance import (CONTRACT, SEMGREP_CONFIGS, combined_scan_status, git, make_report,
+                                        rules_digest, run_command, scan_status, semgrep_status, test_status)
 
 BROWSER='Real Chromium local result: {"tests":"PASS","sandbox_enabled":true,"web_security_disabled":false,"page_errors":0,"unexpected_console_errors":0}'
 RESTART='test_real_engine_process_abrupt_restart_and_idempotency (test_paper_journal.JournalTests.test_real_engine_process_abrupt_restart_and_idempotency) ... ok'
@@ -61,6 +62,37 @@ class AcceptanceCommandTests(unittest.TestCase):
             self.assertEqual(scan_status({'exit_code':1},path)[0],'FAIL')
             path.write_text('not json')
             self.assertEqual(scan_status({'exit_code':1},path)[0],'NOT RUN')
+
+    def test_semgrep_findings_missing_targets_or_errors_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'semgrep.json'
+            clean={'version':'1.141.0','results':[],'errors':[], 'paths':{'scanned':['nexus_ai/a.py']},'skipped_rules':[]}
+            def check(report,code=0,targets=('nexus_ai/a.py',)):
+                path.write_text(json.dumps(report))
+                return semgrep_status({'exit_code':code},path,targets)[0]
+            self.assertEqual(check(clean),'PASS')
+            finding={'extra':{'severity':'ERROR'}}
+            self.assertEqual(check({**clean,'results':[finding]},1),'FAIL')
+            self.assertEqual(check({**clean,'results':[finding]},0),'FAIL')
+            self.assertEqual(check({**clean,'errors':[{}]}),'FAIL')
+            self.assertEqual(check({**clean,'skipped_rules':['missing']}),'FAIL')
+            self.assertEqual(check({**clean,'version':'other'}),'FAIL')
+            self.assertEqual(check({**clean,'paths':{'scanned':[]}}),'FAIL')
+            self.assertEqual(check(clean,2),'FAIL')
+            self.assertEqual(semgrep_status({'exit_code':None},path,('nexus_ai/a.py',))[0],'NOT RUN')
+            self.assertEqual(combined_scan_status(('INDEPENDENT VERIFICATION REQUIRED','low'),('FAIL','finding'))[0],'FAIL')
+
+    def test_rules_are_pinned_and_tampering_or_symlinks_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for name in SEMGREP_CONFIGS:
+                d=root/name;d.mkdir(parents=True);(d/'rule.yml').write_text('fixture')
+            before=rules_digest(root)
+            (root/SEMGREP_CONFIGS[0]/'rule.yml').write_text('modified')
+            self.assertNotEqual(rules_digest(root),before)
+            (root/SEMGREP_CONFIGS[0]/'link').symlink_to(root/SEMGREP_CONFIGS[1]/'rule.yml')
+            with self.assertRaises(ValueError):rules_digest(root)
+            with self.assertRaises(ValueError):run_command('semgrep',root/'log')
 
     def test_contract_cannot_drop_or_duplicate_requirements(self):
         contract=json.loads(CONTRACT.read_text())

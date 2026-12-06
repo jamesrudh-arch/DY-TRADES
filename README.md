@@ -55,6 +55,13 @@ python3 scripts/backup.py                   # ledger backup + audit export
 There is no root npm project or frontend bundler: the static browser assets are
 served directly. `make check` validates Python syntax, JavaScript syntax and the
 web manifest; it is not a production build or a substitute for browser tests.
+The Phase 4B evaluator also requires Semgrep 1.141.0 in a separate environment
+installed from `tests/ci/semgrep-requirements.txt`, with `DY_SEMGREP_BIN` set to
+its absolute `semgrep` executable and `DY_SEMGREP_RULES` to an absolute checkout
+of `semgrep/semgrep-rules` at `8eb1ac1eaf0926a8b0434a68552f74edcda40db4`.
+The evaluator verifies the selected rule contents, expected source coverage,
+scanner version, errors and exit status. Missing or altered rules, incomplete
+coverage or findings fail the security gate; they are never silently skipped.
 
 ### External evidence intake and encrypted local snapshots
 
@@ -96,8 +103,8 @@ After an exact-commit acceptance run and Semgrep scan, use
 --output <private-directory>/review.zip` to prepare the tracked source, scan
 reports, regression log, review scope and hash manifest. The evidence directory
 must contain `acceptance.json`, `unittest.log`, `bandit.json` and `semgrep.json`.
-The command rejects dirty checkouts, wrong commits and mismatched acceptance-log
-hashes; it requires private directories and will not overwrite a package. The
+The command rejects dirty checkouts, wrong commits and mismatched regression,
+Bandit or Semgrep hashes; it requires private directories and will not overwrite a package. The
 package is unsigned operator-created review material, not an independent review
 or trusted evidence. The recipient must independently verify the Git tree,
 scanner results, identities and substantive claims.

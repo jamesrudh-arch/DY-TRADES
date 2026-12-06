@@ -21,6 +21,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Fetch pinned Semgrep rules
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: semgrep/semgrep-rules
+          ref: 8eb1ac1eaf0926a8b0434a68552f74edcda40db4
+          path: verification-runs/semgrep-rules
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11.13'
@@ -31,6 +38,8 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/requirements.txt
+          python -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --only-binary=:all: --require-hashes -r tests/ci/semgrep-requirements.txt
           npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
       - name: Check Python and static browser assets
         run: make check PYTHON=.venv/bin/python
@@ -56,6 +65,8 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/tests/ci/node_modules
           DY_TEST_CHROMIUM: /usr/bin/google-chrome
+          DY_SEMGREP_BIN: ${{ runner.temp }}/semgrep-venv/bin/semgrep
+          DY_SEMGREP_RULES: ${{ github.workspace }}/verification-runs/semgrep-rules
         run: |
           set +e
           echo "RUN_ID=$GITHUB_RUN_ID ATTEMPT=$GITHUB_RUN_ATTEMPT COMMIT=$GITHUB_SHA RUNNER_OS=$RUNNER_OS ARCH=$RUNNER_ARCH"
@@ -69,7 +80,7 @@ jobs:
           run = report.get('run', {})
           print('::notice title=Phase 4B evaluated commit::' + str(report.get('commit_sha', 'UNAVAILABLE')))
           print('::notice title=Phase 4B regression::' + str(rows.get('regression_browser_restart', 'NOT RUN')) + ' tests_exit=' + str(run.get('tests', {}).get('exit_code')))
-          print('::notice title=Phase 4B scan::' + str(rows.get('security_scan', 'NOT RUN')) + ' bandit_exit=' + str(run.get('bandit', {}).get('exit_code')))
+          print('::notice title=Phase 4B scan::' + str(rows.get('security_scan', 'NOT RUN')) + ' bandit_exit=' + str(run.get('bandit', {}).get('exit_code')) + ' semgrep_exit=' + str(run.get('semgrep', {}).get('exit_code')))
           print('::notice title=Phase 4B external gates::' + ', '.join(k + '=' + rows.get(k, 'NOT RUN') for k in ('independent_security_review', 'provider_observations', 'trusted_time', 'off_host_recovery', 'cross_system', 'evidence_integrity')))
           print('::notice title=Phase 4B evidence hashes::' + json.dumps(report.get('artifacts_sha256', {}), sort_keys=True))
           PY
@@ -79,6 +90,10 @@ jobs:
           cat verification-runs/ci/unittest.log
           echo '=== Bandit report ==='
           cat verification-runs/ci/bandit.json
+          echo '=== Semgrep log ==='
+          cat verification-runs/ci/semgrep.log
+          echo '=== Semgrep report ==='
+          if test -f verification-runs/ci/semgrep.json; then cat verification-runs/ci/semgrep.json; fi
           echo "ACCEPTANCE_EXIT=$result"
           exit "$result"
   isolated-recovery-fixtures:

@@ -20,6 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CONTRACT = ROOT / 'phase4b_acceptance.json'
 TIMEOUT = 600
+SEMGREP_VERSION = '1.141.0'
+SEMGREP_RULES_SHA256 = '54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3'
+SEMGREP_CONFIGS = ('python/lang/security', 'python/requests/security', 'javascript/browser/security')
 
 
 def git(*args):
@@ -45,13 +48,53 @@ def sha(path):
     return h.hexdigest()
 
 
-def run_command(operation, target, *, bandit_report=None):
+def rules_digest(root):
+    """Bind selected scanner rules to reviewed, pinned file contents."""
+    root = Path(root)
+    if not root.is_absolute() or not root.is_dir():
+        raise ValueError('absolute Semgrep rules directory required')
+    h = hashlib.sha256()
+    count = 0
+    for folder in SEMGREP_CONFIGS:
+        directory = root / folder
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError('Semgrep rule directory missing or linked')
+        for p in sorted(directory.rglob('*')):
+            if p.is_symlink():
+                raise ValueError('linked Semgrep rules are not allowed')
+            if p.is_file():
+                name = p.relative_to(root).as_posix().encode()
+                count += 1
+                if count > 1000 or p.stat().st_size > 2 * 1024 * 1024:
+                    raise ValueError('Semgrep rules exceed bounds')
+                with p.open('rb') as stream:
+                    data = stream.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024:
+                    raise ValueError('Semgrep rules exceed bounds')
+                h.update(len(name).to_bytes(4, 'big')); h.update(name)
+                h.update(len(data).to_bytes(8, 'big')); h.update(data)
+    if not count:
+        raise ValueError('no Semgrep rules')
+    return h.hexdigest()
+
+
+def run_command(operation, target, *, bandit_report=None, semgrep_report=None, semgrep_rules=None, semgrep_bin=None):
     # No user-selected executable or shell fragments. Output paths are passed
     # as single arguments to a fixed local tool, never interpreted by a shell.
     if operation == 'tests':
         command = [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']
     elif operation == 'bandit' and bandit_report is not None:
         command = [sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_report), '-q']
+    elif operation == 'semgrep' and semgrep_report is not None and semgrep_rules is not None and semgrep_bin is not None:
+        binary = Path(semgrep_bin)
+        if not binary.is_absolute() or binary.name != 'semgrep' or not binary.is_file():
+            raise ValueError('absolute Semgrep binary path required')
+        if rules_digest(semgrep_rules) != SEMGREP_RULES_SHA256:
+            raise ValueError('Semgrep rules digest mismatch')
+        command = [str(binary), 'scan', '--error', '--metrics=off', '--disable-version-check']
+        for config in SEMGREP_CONFIGS:
+            command.extend(['--config', str(Path(semgrep_rules) / config)])
+        command += ['--json', '--output', str(semgrep_report), 'nexus_ai', 'scripts', 'static']
     else:
         raise ValueError('unsupported verification operation')
     start = datetime.now(timezone.utc).isoformat()
@@ -60,7 +103,11 @@ def run_command(operation, target, *, bandit_report=None):
     # changing the checked tools. NODE_PATH and the browser path remain
     # explicit environment dependencies for browser integration tests.
     env = {k: v for k, v in os.environ.items()
-           if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONINSPECT', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES')}
+           if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONINSPECT', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES')
+           and not (operation == 'semgrep' and k.startswith('SEMGREP_'))}
+    if operation == 'semgrep':
+        env.update({'PATH': str(binary.parent) + ':/usr/bin:/bin', 'SEMGREP_SEND_METRICS':'off',
+                    'SEMGREP_ENABLE_VERSION_CHECK':'0'})
     try:
         proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               timeout=TIMEOUT, check=False)
@@ -115,6 +162,38 @@ def scan_status(command_result, path):
         return 'INDEPENDENT VERIFICATION REQUIRED', f'{len(findings)} LOW findings; independent security assessment required'
     except (ValueError, KeyError, TypeError, OSError):
         return 'NOT RUN', 'Bandit JSON missing or invalid'
+
+
+def semgrep_status(command_result, path, expected_targets):
+    if command_result['exit_code'] is None:
+        return 'NOT RUN', 'Semgrep did not complete'
+    try:
+        report = json.loads(path.read_text())
+        findings, errors = report['results'], report['errors']
+        scanned = report['paths']['scanned']
+        if (report['version'] != SEMGREP_VERSION or not isinstance(findings, list)
+                or not isinstance(errors, list) or not isinstance(scanned, list)
+                or report.get('skipped_rules') != [] or errors):
+            return 'FAIL', 'Semgrep version, schema, errors or skipped rules invalid'
+        if (not expected_targets or not set(expected_targets).issubset(set(scanned))
+                or command_result['exit_code'] not in (0, 1)):
+            return 'FAIL', 'Semgrep target coverage or exit code invalid'
+        if any(not isinstance(item, dict) or not isinstance(item.get('extra'), dict)
+               or item['extra'].get('severity') not in ('INFO','WARNING','ERROR') for item in findings):
+            return 'FAIL', 'Semgrep finding severity invalid'
+        if bool(findings) != (command_result['exit_code'] == 1):
+            return 'FAIL', 'Semgrep exit code and findings disagree'
+        if findings:
+            return 'FAIL', f'{len(findings)} Semgrep findings require resolution or independent disposition'
+        return 'PASS', 'pinned Semgrep rules, version and target coverage verified locally'
+    except (ValueError, KeyError, TypeError, OSError):
+        return 'NOT RUN', 'Semgrep JSON missing or invalid'
+
+
+def combined_scan_status(bandit, semgrep):
+    if bandit[0] in ('FAIL', 'NOT RUN') or semgrep[0] in ('FAIL', 'NOT RUN'):
+        return 'FAIL', f'Bandit: {bandit[1]}; Semgrep: {semgrep[1]}'
+    return 'INDEPENDENT VERIFICATION REQUIRED', f'Bandit: {bandit[1]}; Semgrep: {semgrep[1]}'
 
 
 def make_report(contract, test_result, scan_result, commit, artifact_hashes):
@@ -190,19 +269,37 @@ def collect(output, attestation_args=None):
     test = run_command('tests', unittest_file)
     bandit_file = output / 'bandit.json'
     bandit = run_command('bandit', output / 'bandit.log', bandit_report=bandit_file)
+    semgrep_file = output / 'semgrep.json'
+    semgrep_log = output / 'semgrep.log'
+    rule_root = os.environ.get('DY_SEMGREP_RULES')
+    binary = os.environ.get('DY_SEMGREP_BIN')
+    try:
+        semgrep = run_command('semgrep', semgrep_log, semgrep_report=semgrep_file,
+                              semgrep_rules=rule_root, semgrep_bin=binary)
+        if rules_digest(rule_root) != SEMGREP_RULES_SHA256:
+            raise ValueError('Semgrep rules changed during scan')
+    except (OSError, ValueError) as exc:
+        semgrep_log.write_text('Semgrep unavailable or rules invalid: ' + type(exc).__name__ + '\n')
+        semgrep = {'command': [], 'exit_code': None, 'error': type(exc).__name__}
     if git('rev-parse', 'HEAD') != commit or git('status', '--porcelain', '--untracked-files=normal'):
         raise ValueError('checkout changed during collection; evidence rejected')
-    artifacts = {p.name: sha(p) for p in (unittest_file, output / 'bandit.log')}
-    if bandit_file.is_file(): artifacts[bandit_file.name] = sha(bandit_file)
+    artifacts = {p.name: sha(p) for p in (unittest_file, output / 'bandit.log', semgrep_log)}
+    for path in (bandit_file, semgrep_file):
+        if path.is_file(): artifacts[path.name] = sha(path)
     contract = json.loads(CONTRACT.read_text())
     artifacts['phase4b_acceptance.json'] = sha(CONTRACT)
+    targets = [name for name in git('ls-files', '-z').split('\x00')
+               if (name.startswith(('nexus_ai/', 'scripts/')) and name.endswith('.py'))
+               or (name.startswith('static/') and name.endswith('.js'))]
+    security = combined_scan_status(scan_status(bandit, bandit_file),
+                                    semgrep_status(semgrep, semgrep_file, targets))
     report = make_report(contract, test_status(test, unittest_file.read_text(errors='replace')),
-                         scan_status(bandit, bandit_file), commit, artifacts)
+                         security, commit, artifacts)
     if attestation_args is not None:
         report['attestation_intake'] = inspect_attestation(attestation_args, commit)
     report['run'] = {'id': run_id, 'generated_local_utc': datetime.now(timezone.utc).isoformat(),
                      'platform': platform.platform(), 'python': platform.python_version(),
-                     'tests': test, 'bandit': bandit}
+                     'tests': test, 'bandit': bandit, 'semgrep': semgrep}
     (output / 'acceptance.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     return report
 

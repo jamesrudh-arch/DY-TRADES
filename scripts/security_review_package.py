@@ -53,7 +53,7 @@ def build(evidence_dir, destination):
     if report.get('commit_sha') != commit:
         raise ValueError('evidence commit does not match checkout')
     hashes = report.get('artifacts_sha256')
-    if not isinstance(hashes, dict) or any(hashes.get(name) != digest(artifacts[name]) for name in ('unittest.log', 'bandit.json')):
+    if not isinstance(hashes, dict) or any(hashes.get(name) != digest(artifacts[name]) for name in ('unittest.log', 'bandit.json', 'semgrep.json')):
         raise ValueError('acceptance artifact hash mismatch')
     bandit, semgrep = json.loads(artifacts['bandit.json']), json.loads(artifacts['semgrep.json'])
     if not all(isinstance(scan.get('results'), list) and isinstance(scan.get('errors'), list) for scan in (bandit, semgrep)):
