@@ -10,20 +10,29 @@ import json
 import os
 import platform
 import re
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / 'scripts'
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
 CONTRACT = ROOT / 'phase4b_acceptance.json'
+from external_evidence import evaluate_files, ExternalEvidenceError  # noqa: E402
 TIMEOUT = 600
 SEMGREP_VERSION = '1.141.0'
 # Provisioned by the hash-locked CI installation, not selected by an input or
 # environment variable. The checkout and this virtualenv must be trusted.
-SEMGREP_BIN = ROOT / '.venv' / 'semgrep' / 'bin' / 'semgrep'
+SEMGREP_PYTHON = ROOT / '.venv' / 'semgrep' / 'bin' / 'python'
+CHECK_PYTHON = ROOT / '.venv' / 'bin' / 'python'
+BROWSER_BIN = ROOT / '.venv' / 'browser' / 'chromium'
+NODE_MODULES = ROOT / 'tests' / 'ci' / 'node_modules'
 SEMGREP_RULES_SHA256 = '54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3'
 SEMGREP_CONFIGS = ('python/lang/security', 'python/requests/security', 'javascript/browser/security')
 
@@ -34,11 +43,21 @@ def git(*args):
     # Never resolve git through a caller-controlled PATH. Remove Git environment
     # overrides and external fsmonitor helpers when binding the report to HEAD.
     executable = '/usr/bin/git'
-    if not os.path.isfile(executable):
+    # Bind to the trusted system Git by identity, not by PATH or caller
+    # overrides: a regular, executable, root-owned file that is not itself a
+    # symlink. Do not resolve through the caller's PATH or GIT_* overrides.
+    try:
+        info = os.lstat(executable)
+    except OSError:
         raise ValueError('trusted git executable unavailable')
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'LD_', 'DYLD_'))}
-    env.update({'PATH': '/usr/bin:/bin', 'GIT_CONFIG_NOSYSTEM': '1',
-                'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0'})
+    if os.path.islink(executable) or not stat.S_ISREG(info.st_mode) \
+            or not os.access(executable, os.X_OK) or info.st_uid != 0:
+        raise ValueError('trusted git executable must be a root-owned regular file, not a link')
+    # Construct an allowlist rather than trying to enumerate loader, Git,
+    # shell and platform-specific injection variables.
+    env = {'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent', 'LANG': 'C.UTF-8',
+           'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+           'GIT_TERMINAL_PROMPT': '0'}
     command = [executable, '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', *args]
     return subprocess.check_output(command, cwd=ROOT, env=env, text=True, stderr=subprocess.DEVNULL).strip()
 
@@ -85,42 +104,71 @@ def run_command(operation, target, *, bandit_report=None, semgrep_report=None, s
     # No user-selected executable or shell fragments. Output paths are passed
     # as single arguments to a fixed local tool, never interpreted by a shell.
     if operation == 'tests':
-        command = [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']
+        # Bound the browser to the fixed real executable: the .venv/browser
+        # directory and wrapper must not be links, and the resolved target must
+        # be a regular executable file the caller cannot substitute through
+        # environment or path manipulation.
+        if any(p.is_symlink() for p in (ROOT / '.venv' / 'browser', BROWSER_BIN.parent)):
+            raise ValueError('trusted browser installation linked')
+        try:
+            browser_target = os.path.realpath(BROWSER_BIN)
+            browser_info = os.lstat(browser_target)
+        except OSError:
+            raise ValueError('trusted browser executable unavailable')
+        if os.path.islink(browser_target) or not stat.S_ISREG(browser_info.st_mode) \
+                or not os.access(browser_target, os.X_OK):
+            raise ValueError('trusted browser executable must be a regular executable file, not a link')
+        command = [str(CHECK_PYTHON), '-m', 'unittest', 'discover', '-s', 'tests', '-v']
     elif operation == 'bandit' and bandit_report is not None:
-        command = [sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_report), '-q']
+        # Isolated mode removes the working directory and user site packages
+        # from the scanner's Python import path, not merely PYTHONPATH.
+        command = [str(CHECK_PYTHON), '-I', '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_report), '-q']
     elif operation == 'semgrep' and semgrep_report is not None and semgrep_rules is not None:
-        binary = SEMGREP_BIN
-        if any(p.is_symlink() for p in (ROOT / '.venv', ROOT / '.venv' / 'semgrep', binary.parent, binary)) or not binary.is_file():
-            raise ValueError('trusted Semgrep installation unavailable or linked')
+        binary = SEMGREP_PYTHON
+        if any(p.is_symlink() for p in (ROOT / '.venv', ROOT / '.venv' / 'semgrep', binary.parent)):
+            raise ValueError('trusted Semgrep installation linked')
         if rules_digest(semgrep_rules) != SEMGREP_RULES_SHA256:
             raise ValueError('Semgrep rules digest mismatch')
-        command = [str(binary), 'scan', '--error', '--metrics=off', '--disable-version-check']
+        # Execute the package in isolated Python mode, not an environment-selected
+        # executable or a mutable shell wrapper in PATH.
+        command = [str(binary), '-I', '-c', 'from semgrep.console_scripts.entrypoint import main; main()',
+                   'scan', '--error', '--metrics=off', '--disable-version-check']
         for config in SEMGREP_CONFIGS:
             command.extend(['--config', str(Path(semgrep_rules) / config)])
         command += ['--json', '--output', str(semgrep_report), 'nexus_ai', 'scripts', 'static']
     else:
         raise ValueError('unsupported verification operation')
+    interpreter = SEMGREP_PYTHON if operation == 'semgrep' else CHECK_PYTHON
+    if ((ROOT / '.venv' / 'bin').is_symlink() or not interpreter.is_file()
+            or not os.access(interpreter, os.X_OK) or not os.path.samefile(interpreter, sys.executable)):
+        raise ValueError('fixed verification Python must match the trusted running interpreter')
     start = datetime.now(timezone.utc).isoformat()
     tick = time.monotonic()
-    # Prevent inherited Python import-path and loader injection from silently
-    # changing the checked tools. NODE_PATH and the browser path remain
-    # explicit environment dependencies for browser integration tests.
-    env = {k: v for k, v in os.environ.items()
-           if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONINSPECT', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES')
-           and not (operation == 'semgrep' and k.startswith(('SEMGREP_', 'GIT_', 'LD_', 'DYLD_')))}
-    if operation == 'semgrep':
-        env.update({'PATH': str(binary.parent) + ':/usr/bin:/bin', 'SEMGREP_SEND_METRICS':'off',
-                    'SEMGREP_ENABLE_VERSION_CHECK':'0'})
-    try:
-        proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              timeout=TIMEOUT, check=False)
-        target.write_bytes(proc.stdout)
-        return {'command': command, 'exit_code': proc.returncode, 'started_local_utc': start,
-                'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': None}
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        target.write_text('command did not complete: ' + type(exc).__name__ + '\n')
-        return {'command': command, 'exit_code': None, 'started_local_utc': start,
-                'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': type(exc).__name__}
+    # No inherited shell, loader, Python, Git, Node, scanner, proxy or locale
+    # configuration. This protects children, not an already-compromised parent
+    # interpreter, mutable installation, checkout, or operating system.
+    if (ROOT / '.venv').is_symlink() or not (ROOT / '.venv').is_dir():
+        raise ValueError('trusted verification environment unavailable or linked')
+    with tempfile.TemporaryDirectory(prefix='dy-phase4b-home-', dir=ROOT / '.venv') as home:
+        env = {'PATH': str(ROOT / '.venv' / 'bin') + ':/usr/bin:/bin',
+               'HOME': home, 'XDG_CONFIG_HOME': home, 'XDG_CACHE_HOME': home,
+               'LANG': 'C.UTF-8', 'GIT_CONFIG_NOSYSTEM': '1',
+               'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0'}
+        if operation == 'tests':
+            env.update({'NODE_PATH': str(NODE_MODULES), 'DY_TEST_CHROMIUM': str(BROWSER_BIN)})
+        if operation == 'semgrep':
+            env.update({'PATH': str(binary.parent) + ':/usr/bin:/bin', 'SEMGREP_SEND_METRICS':'off',
+                        'SEMGREP_ENABLE_VERSION_CHECK':'0'})
+        try:
+            proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  timeout=TIMEOUT, check=False)
+            target.write_bytes(proc.stdout)
+            return {'command': command, 'exit_code': proc.returncode, 'started_local_utc': start,
+                    'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': None}
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            target.write_text('command did not complete: ' + type(exc).__name__ + '\n')
+            return {'command': command, 'exit_code': None, 'started_local_utc': start,
+                    'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': type(exc).__name__}
 
 
 def test_status(command_result, content):
@@ -199,17 +247,46 @@ def combined_scan_status(bandit, semgrep):
     return 'INDEPENDENT VERIFICATION REQUIRED', f'Bandit: {bandit[1]}; Semgrep: {semgrep[1]}'
 
 
-def make_report(contract, test_result, scan_result, commit, artifact_hashes):
+# External-evidence categories required for each acceptance gate. A gate passes
+# only when every category it depends on passes cryptographic and semantic
+# verification; any rejection or missing category fails the gate.
+GATE_CATEGORIES = {
+    'independent_security_review': ('reviewer',),
+    'provider_observations': ('provider', 'rights'),
+    'trusted_time': ('time',),
+    'off_host_recovery': ('recovery',),
+    'evidence_integrity': ('storage', 'anchor'),
+}
+
+
+def gate_verdict_from_checks(checks):
+    by_category = {check['category']: check for check in checks if check.get('category')}
+    results = {}
+    for gate, categories in GATE_CATEGORIES.items():
+        statuses = [by_category.get(cat, {'verdict': 'REQUIRED'})['verdict'] for cat in categories]
+        if all(status == 'PASS' for status in statuses):
+            results[gate] = ('PASS', 'externally attested evidence verified for all required categories')
+        else:
+            reasons = []
+            for cat, status in zip(categories, statuses):
+                check = by_category.get(cat)
+                reasons.append(f'{cat}: {status}' + (f' - {check["reason"]}' if check and check.get('reason') else ''))
+            results[gate] = ('FAIL', 'external evidence rejected or missing: ' + '; '.join(reasons))
+    return results
+
+
+def make_report(contract, test_result, scan_result, commit, artifact_hashes, external_results=None):
+    external = gate_verdict_from_checks(external_results.get('checks', [])) if external_results else {}
     outcomes = {
         'regression_browser_restart': test_result,
         'security_scan': scan_result,
-        'independent_security_review': ('INDEPENDENT VERIFICATION REQUIRED', 'no reviewer evidence is automatically accepted'),
-        'provider_observations': ('INDEPENDENT VERIFICATION REQUIRED', 'no local fixture or self-declared source establishes genuine provider origin'),
-        'trusted_time': ('INDEPENDENT VERIFICATION REQUIRED', 'no local wall clock or Date header establishes trusted time'),
-        'off_host_recovery': ('INDEPENDENT VERIFICATION REQUIRED', 'local process and filesystem cannot establish independent off-host recovery'),
-        'risk_kill_switch': ('INDEPENDENT VERIFICATION REQUIRED', 'local tests require independent control review'),
-        'cross_system': ('INDEPENDENT VERIFICATION REQUIRED', 'external acquisition, time and recovery integration not independently accepted'),
-        'evidence_integrity': ('INDEPENDENT VERIFICATION REQUIRED', 'unsigned local hashes do not attest independent origin'),
+        'independent_security_review': external.get('independent_security_review', ('INDEPENDENT VERIFICATION REQUIRED', 'no externally attested reviewer evidence supplied')),
+        'provider_observations': external.get('provider_observations', ('INDEPENDENT VERIFICATION REQUIRED', 'no externally attested provider evidence supplied')),
+        'trusted_time': external.get('trusted_time', ('INDEPENDENT VERIFICATION REQUIRED', 'no authenticated time evidence supplied')),
+        'off_host_recovery': external.get('off_host_recovery', ('INDEPENDENT VERIFICATION REQUIRED', 'no externally attested recovery evidence supplied')),
+        'risk_kill_switch': ('INDEPENDENT VERIFICATION REQUIRED', 'local tests require independent control review; external evidence does not cover the local risk gate'),
+        'cross_system': ('INDEPENDENT VERIFICATION REQUIRED', 'external evidence covers categories above; cross-system acceptance requires the full independent chain'),
+        'evidence_integrity': external.get('evidence_integrity', ('INDEPENDENT VERIFICATION REQUIRED', 'no externally attested storage and anchor evidence supplied')),
     }
     requirements = contract.get('requirements')
     if contract.get('schema') != 'dy-phase4b-contract@1' or not isinstance(requirements, list):
@@ -261,7 +338,16 @@ def inspect_attestation(args, commit):
     return result
 
 
-def collect(output, attestation_args=None):
+def _utc_observed(value):
+    if not isinstance(value, str) or not value.endswith('Z'):
+        raise ValueError('observed time must be UTC ISO-8601 ending in Z')
+    try:
+        return datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValueError('invalid observed time') from exc
+
+
+def collect(output, attestation_args=None, external_args=None):
     output = Path(output).absolute()
     commit = git('rev-parse', 'HEAD')
     if git('status', '--porcelain', '--untracked-files=normal'):
@@ -285,6 +371,22 @@ def collect(output, attestation_args=None):
         semgrep = {'command': [], 'exit_code': None, 'error': type(exc).__name__}
     if git('rev-parse', 'HEAD') != commit or git('status', '--porcelain', '--untracked-files=normal'):
         raise ValueError('checkout changed during collection; evidence rejected')
+    external_results = None
+    if external_args is not None and (external_args.external_policy or external_args.external_evidence
+                                      or external_args.external_time):
+        if not (external_args.external_policy and external_args.external_evidence
+                and external_args.external_time):
+            raise ValueError('--external-policy, --external-evidence and --external-time are required together')
+        replay_db = output / 'external-replay.sqlite'
+        try:
+            verdict, checks, policy = evaluate_files(external_args.external_policy,
+                                                     external_args.external_evidence, commit,
+                                                     _utc_observed(external_args.external_time), replay_db)
+            external_results = {'verdict': verdict, 'checks': checks, 'policy_schema': policy.get('schema')}
+        except (OSError, ValueError, ExternalEvidenceError) as exc:
+            external_results = {'verdict': 'REJECT', 'checks': [{'category': None,
+                         'verdict': 'REJECT', 'reason': 'external evidence evaluation failed: ' + str(exc)}],
+                                'policy_schema': None}
     artifacts = {p.name: sha(p) for p in (unittest_file, output / 'bandit.log', semgrep_log)}
     for path in (bandit_file, semgrep_file):
         if path.is_file(): artifacts[path.name] = sha(path)
@@ -296,7 +398,9 @@ def collect(output, attestation_args=None):
     security = combined_scan_status(scan_status(bandit, bandit_file),
                                     semgrep_status(semgrep, semgrep_file, targets))
     report = make_report(contract, test_status(test, unittest_file.read_text(errors='replace')),
-                         security, commit, artifacts)
+                         security, commit, artifacts, external_results=external_results)
+    if external_results is not None:
+        report['external_evidence'] = external_results
     if attestation_args is not None:
         report['attestation_intake'] = inspect_attestation(attestation_args, commit)
     report['run'] = {'id': run_id, 'generated_local_utc': datetime.now(timezone.utc).isoformat(),
@@ -309,6 +413,9 @@ def collect(output, attestation_args=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, help='new output directory; use ignored verification-runs/ locally')
+    parser.add_argument('--external-policy', help='trust policy file; requires --external-evidence and --external-time')
+    parser.add_argument('--external-evidence', help='externally supplied evidence bundle directory')
+    parser.add_argument('--external-time', help='authenticated observation time as YYYY-MM-DDTHH:MM:SSZ; requires --external-policy and --external-evidence')
     parser.add_argument('--attestation', help='private signed envelope (diagnostic intake only)')
     parser.add_argument('--attestation-policy', help='separately pinned private signer policy')
     parser.add_argument('--attestation-evidence', help='private underlying evidence file')
@@ -320,7 +427,7 @@ def main():
     if any(values) and not all(values):
         parser.error('all attestation arguments are required together')
     try:
-        report = collect(args.output, args if all(values) else None)
+        report = collect(args.output, args if all(values) else None, args)
     except (OSError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         print(json.dumps({'phase4b_complete': False, 'status': 'FAIL', 'error': str(exc)}))
         return 2

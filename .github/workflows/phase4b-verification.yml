@@ -40,6 +40,9 @@ jobs:
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/requirements.txt
           python -m venv .venv/semgrep
           .venv/semgrep/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/semgrep-requirements.txt
+          ln -s "$(command -v node)" .venv/bin/node
+          mkdir -p .venv/browser
+          ln -s /usr/bin/google-chrome .venv/browser/chromium
           npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
       - name: Check Python and static browser assets
         run: make check PYTHON=.venv/bin/python
@@ -63,8 +66,6 @@ jobs:
       - name: Run checks and preserve unsigned evidence in workflow log
         shell: bash
         env:
-          NODE_PATH: ${{ github.workspace }}/tests/ci/node_modules
-          DY_TEST_CHROMIUM: /usr/bin/google-chrome
           DY_SEMGREP_RULES: ${{ github.workspace }}/verification-runs/semgrep-rules
         run: |
           set +e

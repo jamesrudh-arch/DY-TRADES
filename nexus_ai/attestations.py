@@ -22,7 +22,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 _HEX40 = re.compile(r'[0-9a-f]{40}\Z')
 _HEX64 = re.compile(r'[0-9a-f]{64}\Z')
 _ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}\Z')
-_CATEGORIES = frozenset({'security_review', 'provider', 'time', 'recovery', 'cross_system'})
+_CATEGORIES = frozenset({'security_review', 'reviewer', 'provider', 'time', 'recovery',
+                         'storage', 'rights', 'anchor', 'cross_system'})
 _PAYLOAD_FIELDS = frozenset({'schema', 'commit', 'category', 'signer', 'nonce', 'issued_at',
                              'expires_at', 'evidence_sha256', 'summary', 'methodology'})
 
@@ -75,7 +76,7 @@ def canonical(payload):
     return json.dumps(payload, ensure_ascii=True, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii')
 
 
-def verify_envelope(raw, *, policy, expected_commit, expected_nonce, evidence_sha256, observed_time, replay_db):
+def verify_envelope(raw, *, policy, expected_commit, expected_nonce, evidence_sha256, observed_time, replay_db, expected_schema='dy-attestation@1'):
     """Verify signature, pinned signer role, bounds and one-time challenge.
 
     `observed_time` must be obtained from a separately authenticated and
@@ -88,7 +89,8 @@ def verify_envelope(raw, *, policy, expected_commit, expected_nonce, evidence_sh
     """
     if not isinstance(expected_commit, str) or not _HEX40.fullmatch(expected_commit):
         raise AttestationError('invalid expected commit')
-    if not isinstance(expected_nonce, str) or not _HEX64.fullmatch(expected_nonce):
+    if expected_nonce is not None and (
+            not isinstance(expected_nonce, str) or not _HEX64.fullmatch(expected_nonce)):
         raise AttestationError('invalid expected nonce')
     if not isinstance(observed_time, datetime) or observed_time.tzinfo is None or observed_time.utcoffset() != timedelta(0):
         raise AttestationError('UTC observation required')
@@ -96,10 +98,12 @@ def verify_envelope(raw, *, policy, expected_commit, expected_nonce, evidence_sh
     if not isinstance(envelope, dict) or set(envelope) != {'payload', 'signature'}:
         raise AttestationError('invalid envelope')
     p = envelope['payload']
-    if not isinstance(p, dict) or set(p) != _PAYLOAD_FIELDS or p['schema'] != 'dy-attestation@1':
+    if not isinstance(p, dict) or set(p) != _PAYLOAD_FIELDS or p['schema'] != expected_schema:
         raise AttestationError('invalid payload schema')
-    if p['commit'] != expected_commit or p['nonce'] != expected_nonce:
+    if p['commit'] != expected_commit or (expected_nonce is not None and p['nonce'] != expected_nonce):
         raise AttestationError('commit or nonce mismatch')
+    if not isinstance(p['nonce'], str) or not _HEX64.fullmatch(p['nonce']):
+        raise AttestationError('invalid envelope nonce')
     if not isinstance(p['signer'], str) or not _ID.fullmatch(p['signer']):
         raise AttestationError('invalid signer')
     if not isinstance(p['category'], str) or p['category'] not in _CATEGORIES:
