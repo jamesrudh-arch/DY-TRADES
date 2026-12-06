@@ -81,14 +81,9 @@ def encrypt(source, destination, key_path):
             'note':'Local encryption only; no independent transfer or recovery established.'}
 
 
-def decrypt(source, destination, key_path, expected_sha256):
-    if environment() != 'staging': raise ValueError('staging environment required')
-    source, destination = Path(source), Path(destination)
-    _private_file(destination, must_exist=False)
-    if destination.exists() or source == destination: raise FileExistsError('destination must be new')
+def _decrypt_bytes(source, key, expected_sha256):
     if not isinstance(expected_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
         raise ValueError('independently protected SHA-256 required')
-    key = _key(key_path)
     data = _read_private(source, MAX_BYTES + len(MAGIC) + 32 + 12 + 16)
     header_len = len(MAGIC) + 32
     if len(data) < header_len + 12 + 16 or not data.startswith(MAGIC):
@@ -102,6 +97,15 @@ def decrypt(source, destination, key_path, expected_sha256):
         raise ValueError('encrypted snapshot authentication failed') from exc
     if not hmac.compare_digest(hashlib.sha256(plaintext).hexdigest(), expected_sha256):
         raise ValueError('decrypted snapshot digest mismatch')
+    return plaintext
+
+
+def decrypt(source, destination, key_path, expected_sha256):
+    if environment() != 'staging': raise ValueError('staging environment required')
+    source, destination = Path(source), Path(destination)
+    _private_file(destination, must_exist=False)
+    if destination.exists() or source == destination: raise FileExistsError('destination must be new')
+    plaintext = _decrypt_bytes(source, _key(key_path), expected_sha256)
     temp = _output(destination, plaintext, '.paper-decrypted-')
     try:
         info = verify(temp)
@@ -114,6 +118,42 @@ def decrypt(source, destination, key_path, expected_sha256):
             'note':'Local consistency only; independent recovery requires external verification.'}
 
 
+def rotate(source, destination, old_key_path, new_key_path, expected_sha256):
+    """Re-encrypt one recovery point without overwriting its old version.
+
+    Both keys must come from independently managed private files. This does not
+    erase the old ciphertext or key; retain or revoke them according to policy.
+    A hard kill during journal verification can leave an owner-only plaintext
+    temporary file which must be cleaned by the operator.
+    """
+    if environment() != 'staging': raise ValueError('staging environment required')
+    source, destination = Path(source), Path(destination)
+    _private_file(destination, must_exist=False)
+    if destination.exists() or source == destination: raise FileExistsError('destination must be new')
+    old_key, new_key = _key(old_key_path), _key(new_key_path)
+    if hmac.compare_digest(old_key, new_key):
+        raise ValueError('rotation requires a different key')
+    plaintext = _decrypt_bytes(source, old_key, expected_sha256)
+    temp = _output(destination, plaintext, '.paper-rotation-check-')
+    try:
+        info = verify(temp)
+        if not hmac.compare_digest(info['sha256'], expected_sha256):
+            raise ValueError('verified snapshot digest mismatch')
+    finally:
+        temp.unlink(missing_ok=True)
+    header = MAGIC + bytes.fromhex(expected_sha256)
+    nonce = os.urandom(12)
+    encrypted = header + nonce + AESGCM(new_key).encrypt(nonce, plaintext, header)
+    temp = _output(destination, encrypted, '.paper-rotated-')
+    try:
+        _publish(temp, destination)
+    finally:
+        temp.unlink(missing_ok=True)
+    return {'status':'LOCAL_KEY_ROTATION_VERIFIED', **info,
+            'ciphertext_sha256':hashlib.sha256(encrypted).hexdigest(),
+            'note':'Local rotation only; prior ciphertext and key must be managed separately.'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
@@ -121,10 +161,18 @@ def main():
         p = sub.add_parser(action)
         p.add_argument('source'); p.add_argument('destination'); p.add_argument('--key-file', required=True)
         if action == 'decrypt': p.add_argument('--sha256', required=True)
+    p = sub.add_parser('rotate')
+    p.add_argument('source'); p.add_argument('destination')
+    p.add_argument('--old-key-file', required=True); p.add_argument('--new-key-file', required=True)
+    p.add_argument('--sha256', required=True)
     args = parser.parse_args()
     try:
-        result = (encrypt(args.source, args.destination, args.key_file) if args.action == 'encrypt'
-                  else decrypt(args.source, args.destination, args.key_file, args.sha256))
+        if args.action == 'encrypt':
+            result = encrypt(args.source, args.destination, args.key_file)
+        elif args.action == 'decrypt':
+            result = decrypt(args.source, args.destination, args.key_file, args.sha256)
+        else:
+            result = rotate(args.source, args.destination, args.old_key_file, args.new_key_file, args.sha256)
         print(json.dumps(result, sort_keys=True)); return 0
     except (OSError, ValueError, sqlite3.Error, PaperJournalError):
         print('encrypted paper recovery failed; check private paths, key and integrity', file=sys.stderr); return 1

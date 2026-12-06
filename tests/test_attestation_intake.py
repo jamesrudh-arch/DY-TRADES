@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -94,6 +95,43 @@ class AttestationTests(unittest.TestCase):
             with self.assertRaisesRegex(AttestationError,'replayed'): inspect_attestation(args,COMMIT)
             (root/'policy').chmod(0o644)
             with self.assertRaises(ValueError): inspect_attestation(args,COMMIT)
+
+    def test_malformed_replay_store_or_trigger_fails_closed(self):
+        self.db.close()
+        cases = ("CREATE TABLE attestation_nonces (nonce TEXT)",
+                 "CREATE TABLE attestation_nonces (nonce TEXT PRIMARY KEY NOT NULL ON CONFLICT IGNORE)")
+        for statement in cases:
+            with self.subTest(statement=statement):
+                self.db=sqlite3.connect(':memory:')
+                try:
+                    self.db.execute(statement)
+                    with self.assertRaisesRegex(AttestationError,'invalid replay store schema'): self.verify()
+                finally:self.db.close()
+        self.db=sqlite3.connect(':memory:')
+        self.db.execute('CREATE TABLE attestation_nonces (nonce TEXT PRIMARY KEY NOT NULL)')
+        self.db.execute('CREATE TRIGGER erase_nonce AFTER INSERT ON attestation_nonces BEGIN DELETE FROM attestation_nonces; END')
+        with self.assertRaisesRegex(AttestationError,'invalid replay store schema'): self.verify()
+
+    def test_concurrent_duplicate_consumption_allows_only_one(self):
+        raw=self.envelope()
+        barrier=threading.Barrier(2); outcomes=[]; errors=[]
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'replay.db'
+            def worker():
+                try:
+                    with sqlite3.connect(path,timeout=10) as db:
+                        barrier.wait(timeout=5)
+                        try:
+                            self.verify(raw,replay_db=db)
+                            outcomes.append('verified')
+                        except AttestationError as exc:
+                            outcomes.append(str(exc))
+                except Exception as exc:errors.append(exc)
+            threads=[threading.Thread(target=worker) for _ in range(2)]
+            for thread in threads:thread.start()
+            for thread in threads:thread.join(timeout=10)
+            self.assertFalse(errors);self.assertTrue(all(not t.is_alive() for t in threads))
+            self.assertCountEqual(outcomes,['verified','replayed nonce'])
 
     def test_replay_store_failure_is_closed(self):
         self.db.close()

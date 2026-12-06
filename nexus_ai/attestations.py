@@ -130,9 +130,24 @@ def verify_envelope(raw, *, policy, expected_commit, expected_nonce, evidence_sh
     except sqlite3.Error as exc:
         raise AttestationError('replay store unavailable') from exc
     try:
-        replay_db.execute('CREATE TABLE IF NOT EXISTS attestation_nonces (nonce TEXT PRIMARY KEY NOT NULL)')
-        replay_db.execute('INSERT INTO attestation_nonces (nonce) VALUES (?)', (p['nonce'],))
+        # Schema validation and nonce consumption must be in the same write
+        # transaction. A table without a primary key or a trigger deleting
+        # inserted nonces would otherwise silently defeat replay protection.
+        replay_db.execute('BEGIN IMMEDIATE')
+        replay_db.execute('CREATE TABLE IF NOT EXISTS main.attestation_nonces (nonce TEXT PRIMARY KEY NOT NULL)')
+        schema = replay_db.execute("SELECT type, sql FROM main.sqlite_master WHERE name = 'attestation_nonces'").fetchone()
+        columns = replay_db.execute('PRAGMA main.table_info(attestation_nonces)').fetchall()
+        triggers = replay_db.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'trigger' AND tbl_name = 'attestation_nonces' LIMIT 1").fetchone()
+        if (schema != ('table', 'CREATE TABLE attestation_nonces (nonce TEXT PRIMARY KEY NOT NULL)')
+                or columns != [(0, 'nonce', 'TEXT', 1, None, 1)] or triggers):
+            raise AttestationError('invalid replay store schema')
+        inserted = replay_db.execute('INSERT INTO main.attestation_nonces (nonce) VALUES (?)', (p['nonce'],))
+        if inserted.rowcount != 1:
+            raise AttestationError('nonce was not recorded')
         replay_db.commit()
+    except AttestationError:
+        replay_db.rollback()
+        raise
     except sqlite3.IntegrityError as exc:
         replay_db.rollback()
         raise AttestationError('replayed nonce') from exc

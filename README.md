@@ -84,8 +84,23 @@ exactly 32 random bytes and be private; manage its generation, custody and
 transfer separately. Restore verifies the authentication tag, expected digest,
 SQLite integrity and paper journal before no-overwrite publication. A hard kill
 can leave an owner-only plaintext temporary file; cleanup requires an operator.
+The `rotate` subcommand takes `--old-key-file`, `--new-key-file` and `--sha256`;
+it validates the old ciphertext and paper journal, then writes a new encrypted
+version without replacing the old one. It rejects identical key material. Key
+revocation and retention of older versions are operator responsibilities.
 Local encryption or a synthetic restore does not prove separately controlled
 storage, independent key custody, isolated restore, or Phase 4B acceptance.
+
+After an exact-commit acceptance run and Semgrep scan, use
+`python scripts/security_review_package.py --evidence-dir <private-directory>
+--output <private-directory>/review.zip` to prepare the tracked source, scan
+reports, regression log, review scope and hash manifest. The evidence directory
+must contain `acceptance.json`, `unittest.log`, `bandit.json` and `semgrep.json`.
+The command rejects dirty checkouts, wrong commits and mismatched acceptance-log
+hashes; it requires private directories and will not overwrite a package. The
+package is unsigned operator-created review material, not an independent review
+or trusted evidence. The recipient must independently verify the Git tree,
+scanner results, identities and substantive claims.
 
 Protected API routes require distinct reader/operator token files; with no
 credentials configured they fail closed. The local development dashboard accepts

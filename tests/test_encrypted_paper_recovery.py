@@ -10,7 +10,7 @@ from nexus_ai.market_data import Quote
 from nexus_ai.risk import OrderIntent
 from nexus_ai.store import Store
 from scripts.paper_recovery import snapshot
-from scripts.encrypted_paper_recovery import encrypt, decrypt
+from scripts.encrypted_paper_recovery import encrypt, decrypt, rotate
 
 class EncryptedRecoveryTests(unittest.TestCase):
     def setUp(self):
@@ -53,6 +53,35 @@ class EncryptedRecoveryTests(unittest.TestCase):
             with self.assertRaises(OSError):decrypt(self.cipher,self.target,self.key,self.info['sha256'])
         self.assertFalse(self.target.exists());self.assertEqual(list(self.root.glob('.paper-decrypted-*')),[])
         self.assertEqual(decrypt(self.cipher,self.target,self.key,self.info['sha256'])['sha256'],self.info['sha256'])
+
+    def test_rotate_preserves_original_and_requires_new_key(self):
+        encrypt(self.snap,self.cipher,self.key)
+        original=self.cipher.read_bytes()
+        new_key=self.root/'new-key';new_key.write_bytes(os.urandom(32));new_key.chmod(0o600)
+        rotated=self.root/'rotated'
+        with self.assertRaises(ValueError): rotate(self.cipher,rotated,self.key,self.key,self.info['sha256'])
+        with self.assertRaises(ValueError): rotate(self.cipher,rotated,new_key,self.key,self.info['sha256'])
+        self.assertFalse(rotated.exists())
+        info=rotate(self.cipher,rotated,self.key,new_key,self.info['sha256'])
+        self.assertEqual(info['last_event_hash'],self.info['last_event_hash'])
+        self.assertEqual(self.cipher.read_bytes(),original)
+        self.assertNotEqual(rotated.read_bytes(),original)
+        with self.assertRaises(ValueError): decrypt(rotated,self.target,self.key,self.info['sha256'])
+        self.assertFalse(self.target.exists())
+        self.assertEqual(decrypt(rotated,self.target,new_key,self.info['sha256'])['sha256'],self.info['sha256'])
+        with self.assertRaises(FileExistsError): rotate(self.cipher,rotated,self.key,new_key,self.info['sha256'])
+
+    def test_rotation_fault_never_publishes_new_ciphertext(self):
+        encrypt(self.snap,self.cipher,self.key)
+        new_key=self.root/'new-key';new_key.write_bytes(os.urandom(32));new_key.chmod(0o600)
+        rotated=self.root/'rotated'
+        with patch('scripts.encrypted_paper_recovery.verify',side_effect=ValueError('injected')):
+            with self.assertRaises(ValueError): rotate(self.cipher,rotated,self.key,new_key,self.info['sha256'])
+        self.assertFalse(rotated.exists());self.assertEqual(list(self.root.glob('.paper-rotation-check-*')),[])
+        with patch('scripts.encrypted_paper_recovery._publish',side_effect=OSError('injected')):
+            with self.assertRaises(OSError): rotate(self.cipher,rotated,self.key,new_key,self.info['sha256'])
+        self.assertFalse(rotated.exists());self.assertEqual(list(self.root.glob('.paper-rotated-*')),[])
+        self.assertTrue(self.cipher.exists())
 
     def test_key_permissions_and_nonstaging(self):
         self.key.chmod(0o644)

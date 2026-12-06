@@ -23,7 +23,7 @@ TIMEOUT = 600
 
 
 def git(*args):
-    if args not in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--untracked-files=normal')):
+    if args not in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--untracked-files=normal'), ('ls-files', '-z')):
         raise ValueError('unsupported git operation')
     # Never resolve git through a caller-controlled PATH. Remove Git environment
     # overrides and external fsmonitor helpers when binding the report to HEAD.
