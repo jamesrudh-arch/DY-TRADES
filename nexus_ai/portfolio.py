@@ -309,6 +309,62 @@ def portfolio_fit_check(candidate_instrument: str, side: str, proposed_notional:
                         max_hhi: float = 0.35) -> dict:
     """Gate-10 check: would this trade breach concentration/gross limits?"""
     reasons = []
+    # Never use an instrument's static start price as a risk mark. Missing,
+    # non-finite, or non-positive marks make portfolio fit indeterminate.
+    def finite_number(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+    if not finite_number(proposed_notional) or proposed_notional < 0:
+        reasons.append("INVALID_PROPOSED_NOTIONAL")
+    if side not in ("BUY", "SELL"):
+        reasons.append("INVALID_SIDE")
+    if not isinstance(candidate_instrument, str) or candidate_instrument not in inst_mod.INSTRUMENTS:
+        reasons.append("INVALID_CANDIDATE_INSTRUMENT")
+    if (not finite_number(max_position_notional) or max_position_notional <= 0 or
+        not finite_number(max_gross_exposure) or max_gross_exposure <= 0 or
+        not finite_number(max_hhi) or not 0 <= max_hhi <= 1):
+        reasons.append("INVALID_PORTFOLIO_LIMITS")
+    active_positions = []
+    for p in positions:
+        if not isinstance(p, dict):
+            reasons.append("INVALID_POSITION")
+            continue
+        qty = p.get("qty")
+        if not finite_number(qty):
+            reasons.append("INVALID_POSITION_QUANTITY")
+            continue
+        if qty == 0:
+            continue
+        iid = p.get("instrument_id")
+        if not isinstance(iid, str) or iid not in inst_mod.INSTRUMENTS:
+            reasons.append("INVALID_POSITION_INSTRUMENT")
+            continue
+        mark = marks.get(iid)
+        if not finite_number(mark) or mark <= 0:
+            reasons.append("PORTFOLIO_MARK_UNAVAILABLE:" + iid)
+        else:
+            try:
+                if not math.isfinite(_notional(p, mark)):
+                    reasons.append("INVALID_POSITION_NOTIONAL")
+                else:
+                    active_positions.append(p)
+            except OverflowError:
+                reasons.append("INVALID_POSITION_NOTIONAL")
+    if reasons:
+        return {"pass": False, "reasons": reasons,
+                "pro_forma_hhi": None, "gross_exposure_now": None}
+    positions = active_positions
+    try:
+        total = sum(_notional(p, marks[p['instrument_id']]) for p in positions)
+        if not math.isfinite(total + proposed_notional):
+            raise OverflowError
+    except OverflowError:
+        return {"pass": False, "reasons": ["INVALID_PORTFOLIO_NOTIONAL"],
+                "pro_forma_hhi": None, "gross_exposure_now": None}
     exp = exposures(positions, marks)
     inst = inst_mod.get(candidate_instrument)
     same = sum(_notional(p, marks.get(p["instrument_id"], inst_mod.get(p["instrument_id"]).start_price))

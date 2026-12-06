@@ -11,7 +11,7 @@ from pathlib import Path
 
 from nexus_ai.engine import NexusEngine
 from nexus_ai.market_data import Quote
-from nexus_ai.paper_journal import DurablePaperEngine, PaperJournalError
+from nexus_ai.paper_journal import DurablePaperEngine, PaperJournalError, PaperRiskRejected
 from nexus_ai.risk import OrderIntent
 from nexus_ai.store import Store
 
@@ -50,6 +50,8 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(engine.paper.sequence,seq);self.assertEqual(engine.paper.get_account('paper-champion-momentum').to_dict(),before)
             self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_order'").fetchone()[0],0)
             store._conn.execute('DROP TRIGGER fail_order');store._conn.commit()
+            # The uncertain client ID is not reused until journal state is reopened.
+            engine=NexusEngine(store)
             engine.paper.submit(order(),q())
         finally:store.close()
         store=Store(self.path)
@@ -132,6 +134,51 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(paper.sequence,seq)
             next_quote=Quote('EURUSD.SPOT',1.08,1.0801,NOW+timedelta(seconds=1),2,'SYNTHETIC_REPLAY')
             self.assertEqual(paper.on_quote(next_quote)[0].state,'FILLED')
+        finally:store.close()
+
+    def test_submission_enforces_risk_and_records_rejection(self):
+        store=Store(self.path);engine=NexusEngine(store)
+        try:
+            before=engine.paper.get_account('paper-champion-momentum').to_dict()
+            with self.assertRaises(PaperRiskRejected) as failure:
+                engine.paper.submit(order(qty=10_000_000),q())
+            self.assertTrue(any('ORDER_NOTIONAL' in reason for reason in failure.exception.verdict.reasons))
+            self.assertEqual(engine.paper.get_account('paper-champion-momentum').to_dict(),before)
+            self.assertEqual(engine.paper.orders,{})
+            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_risk_rejected'").fetchone()[0],1)
+            engine.paper.submit(order(),q())
+            data=store._conn.execute("SELECT detail FROM paper_events WHERE kind='paper_order'").fetchone()[0]
+            self.assertTrue(json.loads(data)['risk_verdict']['approved'])
+        finally:store.close()
+
+    def test_kill_blocks_pending_fills_until_reset(self):
+        store=Store(self.path);paper=DurablePaperEngine(store)
+        try:
+            paper._engine.latency_ticks=1
+            paper.create_account('paper-champion-momentum','champion','s','v')
+            self.assertEqual(paper.submit(order(),q()).state,'SUBMITTED')
+            paper.set_kill_switch(True)
+            with self.assertRaises(PaperJournalError):paper.on_quote(q())
+            self.assertEqual(paper.orders['id-1'].state,'SUBMITTED')
+            with self.assertRaises(ValueError):paper.set_kill_switch(False)
+            paper.set_kill_switch(False,'CONFIRM')
+            self.assertEqual(paper.on_quote(q())[0].state,'FILLED')
+        finally:store.close()
+
+    def test_pending_order_blocks_additional_exposure_and_rechecks_price(self):
+        store=Store(self.path);paper=DurablePaperEngine(store)
+        try:
+            paper._engine.latency_ticks=1
+            paper.create_account('paper-champion-momentum','champion','s','v')
+            paper.submit(order(qty=1000),q())
+            with self.assertRaises(PaperJournalError):
+                paper.submit(order(client_order_id='id-2'),q())
+            moved=Quote('EURUSD.SPOT', 9999, 10000, NOW, 2, 'SYNTHETIC_REPLAY')
+            with self.assertRaises(PaperRiskRejected):paper.on_quote(moved)
+            self.assertEqual(paper.orders['id-1'].state,'SUBMITTED')
+            self.assertEqual(len(paper.get_account('paper-champion-momentum').positions),0)
+            paper.cancel('id-1')
+            paper.submit(order(client_order_id='id-2'),q())
         finally:store.close()
 
     def test_pending_orders_and_cancellation_recover(self):

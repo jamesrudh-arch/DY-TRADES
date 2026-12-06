@@ -173,3 +173,74 @@ then improve the continuous controller's integration and event coverage using
 labelled fixtures only until a separately authorized genuine source, trusted
 clock and independently controlled recovery host are available. There is no
 automatic agent continuation or claim of activity after this session ends.
+
+## Continuation milestone: paper risk boundary and execution capabilities
+
+The preceding statement that the durable facade relies on caller risk approval
+is superseded for **new** submissions. The standalone `PaperEngine` remains a
+low-level simulator and does not enforce its own approval. `DurablePaperEngine`
+now evaluates the configured deterministic risk gate from the journal's
+current account state before submission, writes the approval with the paper
+order, journals rejected checks, and restores duplicate IDs after restart.
+Both engine cycles use the boundary. Missing, invalid, or non-finite marks for
+an open position fail closed rather than using a static start price or silently
+omitting exposure. Portfolio-fit validates candidate, positions, marks, limits
+and finite aggregate exposure; zero-quantity positions do not require marks.
+
+A persisted kill switch blocks quote-driven fills as well as new submissions;
+reset requires explicit confirmation. As a conservative temporary substitute
+for pending-order exposure reservations, the journal refuses new orders for an
+account with outstanding orders. Before quote-driven advancement it rechecks
+remaining order risk using the latest supplied marks, and refuses to advance
+legacy multiple-outstanding-order accounts until reconciled. This does not
+cancel pending orders on stop, and mark values are caller-supplied rather than
+independently authenticated or freshness-verified. Existing standalone
+portfolio analytics still use start-price defaults; the validated portfolio-fit
+path does not. The gate estimates notional at the quote midpoint and does not
+reserve for final slippage and fees; conservative post-fill limit/cash
+verification and robust mark provenance remain unfinished. Working/partial
+order lifecycle coverage is incomplete. The new behavior is not authorization
+to enable live orders or a verified live-feed paper pilot.
+
+Local tests cover direct durable-facade risk rejection and journaled verdicts,
+missing cross-asset marks, invalid numeric inputs, pending-order reservations
+conservatively blocked, adverse quote recheck, stop/reset, rollback, duplicate
+IDs, and real local process restart. A bounded background verification command
+ran a targeted safety cycle followed by a full regression cycle and exited 0;
+this demonstrates only a finite local task, **not** autonomous engineering or
+cross-session continuation. Final verification after subsequent edits: full
+suite 236 passed, zero skipped, including local real Chromium (sandbox and web
+security enabled; 3 expected denials, no unexpected console or page errors).
+Full output and Bandit JSON: `docs/evidence/phase5-risk-boundary/`.
+Bandit exits 1 with **seven LOW findings and zero scanner errors**: the original
+five remain, plus two new B105 warnings on the boolean `pass` field in the
+new fail-closed returns. These fields are verdict booleans, not credentials;
+no independent review or suppression is claimed. Compileall, dashboard JS
+syntax, pip check and git diff --check succeeded. The risk and time safeguards
+are locally verified only; Phase 4B and Phase 5 acceptance remain incomplete.
+
+### Automatic-continuation capability investigation
+
+The current branch and existing PR #1 were verified before this milestone. A
+real delayed subprocess survived a tool return, produced its delayed message,
+and was stopped. A second bounded process ran two verification cycles and
+exited. Neither can initiate agent engineering work or demonstrate continuation
+across a session boundary. The available tool interface exposes no agent-loop,
+scheduler, or session-resume control, and execution limits are not published
+in this environment. The workspace snapshot excludes running processes.
+System and user systemd buses were unavailable; `crontab`, `at`, `tmux`,
+`screen`, and `supervisorctl` were absent. The repository had no GitHub Actions
+workflows and the Actions permissions endpoint returned 403, so availability
+of hosted Actions cannot be inferred. No autonomous continuation was set up or
+claimed. A supported Arena resume/scheduling feature, if supplied by the
+platform, or an explicitly authorized external agent runner in infrastructure
+controlled by the user would be needed to establish such continuation; a
+ledger, PR, finite subprocess, or test workflow alone is not one.
+
+**Next operation:** Verify the current commit and remote before continuing.
+Prioritize conservative post-fill checks including fees and modeled slippage,
+pending reservations/order lifecycle, market mark provenance and freshness,
+and real acquisition-to-paper integration that stays NO_TRADE until evidence
+is valid. Continue independent work while real provider observations, trusted
+clock, independent security review and independently controlled recovery host
+remain blocked. Do not claim those external acceptances from local tests.

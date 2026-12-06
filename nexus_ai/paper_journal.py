@@ -10,12 +10,15 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 import threading
 from dataclasses import asdict
 from datetime import datetime, timezone
 
+from . import instruments as inst_mod
 from .market_data import validate_quote
 from .paper import Fill, Order, PaperEngine, Position, VirtualAccount
+from .risk import OrderIntent, RiskGate
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS paper_events(
@@ -33,6 +36,12 @@ BEGIN SELECT RAISE(ABORT, 'paper events are append only'); END;
 
 class PaperJournalError(RuntimeError):
     pass
+
+
+class PaperRiskRejected(PaperJournalError):
+    def __init__(self, verdict):
+        self.verdict = verdict
+        super().__init__('paper order rejected by deterministic risk gate')
 
 
 def _json(value):
@@ -98,10 +107,12 @@ class DurablePaperEngine:
     """PaperEngine facade backed by the application's SQLite Store.
 
     Returned account/order objects are copies: changes must go through this
-    facade. The caller still must run the deterministic risk gate before submit.
+    facade. New submissions run the configured deterministic risk gate against
+    current journal state before any simulated fill.
     """
-    def __init__(self, store):
+    def __init__(self, store, risk_gate=None):
         self.store = store
+        self.risk = risk_gate or RiskGate()
         self._lock = threading.RLock()
         with store._lock:
             store._conn.executescript(SCHEMA)
@@ -133,6 +144,9 @@ class DurablePaperEngine:
                 raise PaperJournalError('paper journal cannot be restored') from exc
         elif order_rows:
             raise PaperJournalError('legacy orders exist without recoverable paper state; manual reconciliation required')
+        self.risk.policy.kill_switch_active = self.kill_switch_active
+        for order_id in self._engine.orders:
+            self.risk.register_seen(order_id)
 
     @property
     def accounts(self):
@@ -146,12 +160,18 @@ class DurablePaperEngine:
     def kill_switch_active(self):
         with self._lock: return getattr(self._engine, '_kill_switch_active', False)
 
-    def set_kill_switch(self, active):
+    def set_kill_switch(self, active, confirm=''):
         if not isinstance(active, bool):
             raise ValueError('kill switch must be boolean')
+        if not active and confirm != 'CONFIRM':
+            raise ValueError('kill-switch reset requires confirmation')
         def change(engine):
             engine._kill_switch_active = active
+        if active:
+            self.risk.emergency_stop()
         self._apply('risk_kill_switch', {'active': active}, change)
+        if not active:
+            self.risk.policy.kill_switch_active = False
 
     def get_account(self, account_id):
         with self._lock: return copy.deepcopy(self._engine.get_account(account_id))
@@ -195,7 +215,39 @@ class DurablePaperEngine:
             return self._apply('account_created', {'account_id': account_id},
                 lambda engine: engine.create_account(account_id, cohort, strategy_id, model_version, cash, quote_currency))
 
-    def submit(self, intent, quote, assumed_volume=10_000.0):
+    def _exposures(self, account, instrument_id, quote, marks):
+        available = dict(marks or {})
+        available[instrument_id] = quote.mid
+        gross = 0.0
+        for iid, pos in account.positions.items():
+            try:
+                if isinstance(pos.qty, bool) or not math.isfinite(pos.qty):
+                    raise ValueError('invalid quantity')
+                if not pos.qty:
+                    continue
+                mark = available.get(iid)
+                if isinstance(mark, bool) or not isinstance(mark, (int, float)) or not math.isfinite(mark) or mark <= 0:
+                    raise ValueError('missing mark')
+                gross += abs(pos.qty) * mark * inst_mod.get(iid).contract_multiplier
+            except (ValueError, OverflowError, KeyError, TypeError):
+                return float('inf'), float('inf')
+        position = account.positions.get(instrument_id)
+        try:
+            position_notional = abs(position.qty if position else 0.0) * quote.mid * inst_mod.get(instrument_id).contract_multiplier
+        except (ValueError, OverflowError, KeyError, TypeError):
+            return float('inf'), float('inf')
+        return position_notional, gross
+
+    def submit(self, intent, quote, assumed_volume=10_000.0, *, marks=None):
+        result, _ = self.submit_checked(intent, quote, assumed_volume, marks=marks)
+        return result
+
+    def submit_checked(self, intent, quote, assumed_volume=10_000.0, *, marks=None):
+        """Risk-check new orders against current state before changing it.
+
+        Marks for every open position must be supplied; the submitted quote is
+        the only implicit mark. Marks still need independently verified origin.
+        """
         if intent.mode != 'PAPER':
             raise PaperJournalError('paper journal rejects non-paper intent')
         _check_quote(quote)
@@ -212,19 +264,34 @@ class DurablePaperEngine:
                     latest = self.store._conn.execute('SELECT seq,event_hash FROM paper_events ORDER BY seq DESC LIMIT 1').fetchone()
                 if (latest or (0, '')) != (self.sequence, self.last_hash):
                     raise PaperJournalError('paper state changed by another writer; restart and reconcile')
-                return copy.deepcopy(self._engine.orders[intent.client_order_id])
+                return copy.deepcopy(self._engine.orders[intent.client_order_id]), None
+            # Until pending exposure reservations are implemented, do not
+            # accept another order for an account with unresolved orders.
+            if any(o.account_id == intent.account_id and o.state in ('SUBMITTED', 'WORKING', 'PARTIALLY_FILLED')
+                   for o in self._engine.orders.values()):
+                raise PaperJournalError('outstanding paper order requires reconciliation')
+            account = self._engine.get_account(intent.account_id)
+            position_notional, gross = self._exposures(account, intent.instrument_id, quote, marks)
+            now = quote.ts if quote.source in ('SYNTHETIC_REPLAY', 'SYNTHETIC_REPLAY(fallback)') else None
+            verdict = self.risk.evaluate(intent, account_cash=account.cash,
+                                         position_notional=position_notional, gross_exposure=gross,
+                                         quote=quote, now=now)
+            if not verdict.approved:
+                self._apply('paper_risk_rejected', {'client_order_id': str(intent.client_order_id)[:100],
+                            'reasons': verdict.reasons}, lambda engine: None)
+                raise PaperRiskRejected(verdict)
             result = self._apply('paper_order', {'intent': submitted, 'quote': quote.to_dict(),
-                                                 'assumed_volume': assumed_volume},
+                                                 'assumed_volume': assumed_volume, 'risk_verdict': verdict.to_dict()},
                                  lambda engine: engine.submit(intent, quote, assumed_volume))
             self._intents[intent.client_order_id] = submitted
-            return result
+            return result, verdict
 
     def check_expiry(self, account_id, quote):
         _check_quote(quote)
         return self._apply('expiry_check', {'account_id': account_id, 'quote': quote.to_dict()},
                            lambda engine: engine.check_expiry(account_id, quote))
 
-    def on_quote(self, quote, assumed_volume=10_000.0):
+    def on_quote(self, quote, assumed_volume=10_000.0, *, marks=None):
         _check_quote(quote)
         if not isinstance(quote.source, str) or not quote.source or not isinstance(quote.seq, int) or isinstance(quote.seq, bool) or quote.seq < 0:
             raise PaperJournalError('invalid quote identity')
@@ -232,6 +299,9 @@ class DurablePaperEngine:
         event = {'ts': quote.ts.astimezone(timezone.utc).isoformat(), 'seq': quote.seq,
                  'bid': quote.bid, 'ask': quote.ask}
         with self._lock:
+            # Pending orders must not fill while the persisted stop is active.
+            if self.kill_switch_active:
+                raise PaperJournalError('paper kill switch active')
             last = getattr(self._engine, '_quote_cursors', {}).get(key)
             if last:
                 if event == last:
@@ -243,13 +313,40 @@ class DurablePaperEngine:
                 if (datetime.fromisoformat(event['ts']) <= datetime.fromisoformat(last['ts']) or
                     (event['seq'] > 0 and last['seq'] > 0 and event['seq'] <= last['seq'])):
                     raise PaperJournalError('duplicate, conflicting or out-of-order quote')
+            advance_verdicts = {}
+            outstanding = [o for o in self._engine.orders.values()
+                           if o.state in ('SUBMITTED', 'WORKING', 'PARTIALLY_FILLED')]
+            # Old journals may contain multiple pending orders per account.
+            # They must be reconciled rather than filled without reservations.
+            for order in outstanding:
+                if order.instrument_id != quote.instrument_id:
+                    continue
+                if sum(other.account_id == order.account_id for other in outstanding) != 1:
+                    raise PaperJournalError('multiple outstanding orders require reconciliation')
+                original = self._intents.get(order.client_order_id)
+                if original is None:
+                    raise PaperJournalError('missing pending order intent')
+                intent = OrderIntent(**{**original, 'qty': order.remaining})
+                account = self._engine.get_account(order.account_id)
+                position_notional, gross = self._exposures(account, order.instrument_id, quote, marks)
+                now = quote.ts if quote.source in ('SYNTHETIC_REPLAY', 'SYNTHETIC_REPLAY(fallback)') else None
+                # A fresh gate checks the remaining order without treating the
+                # already accepted client ID as a duplicate.
+                verdict = RiskGate(self.risk.policy).evaluate(intent, account_cash=account.cash,
+                    position_notional=position_notional, gross_exposure=gross, quote=quote, now=now)
+                if not verdict.approved:
+                    self._apply('paper_risk_rejected', {'client_order_id': order.client_order_id,
+                                'reasons': verdict.reasons, 'stage': 'quote_advance'}, lambda engine: None)
+                    raise PaperRiskRejected(verdict)
+                advance_verdicts[order.client_order_id] = verdict.to_dict()
             def advance(engine):
                 touched = engine.on_quote(quote, assumed_volume)
                 if not hasattr(engine, '_quote_cursors'):
                     engine._quote_cursors = {}
                 engine._quote_cursors[key] = event
                 return touched
-            return self._apply('paper_quote', {'quote': quote.to_dict(), 'assumed_volume': assumed_volume}, advance)
+            return self._apply('paper_quote', {'quote': quote.to_dict(), 'assumed_volume': assumed_volume,
+                                                'risk_verdicts': advance_verdicts}, advance)
 
     def cancel(self, client_order_id):
         return self._apply('paper_cancel', {'client_order_id': client_order_id},

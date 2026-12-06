@@ -10,6 +10,7 @@ Phase 4 locks LiveSession authorisation and routing; only paper execution is ena
 from __future__ import annotations
 
 import uuid
+import math
 import threading
 from functools import wraps
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ from . import research as research_mod
 from .backtest import run_backtest
 from .execution import LiveSession
 from .market_data import ReplayFeed, validate_quote
-from .paper_journal import DurablePaperEngine
+from .paper_journal import DurablePaperEngine, PaperRiskRejected
 from .registry import ModelRegistry, ModelRecord
 from .risk import OrderIntent, RiskGate, RiskPolicy
 from .store import Store
@@ -41,10 +42,8 @@ class NexusEngine:
         self.feed = ReplayFeed(seed=seed)
         self.seed = seed
         self._cycle_lock = threading.RLock()
-        self.paper = DurablePaperEngine(self.store)
-        self.risk = RiskGate(RiskPolicy(kill_switch_active=self.paper.kill_switch_active))
-        for order_id in self.paper.orders:
-            self.risk.register_seen(order_id)
+        self.risk = RiskGate(RiskPolicy())
+        self.paper = DurablePaperEngine(self.store, risk_gate=self.risk)
         self.live = LiveSession(self.risk, paper_only=True)
         self.registry = ModelRegistry(promotion_enabled=False)
         self._seed_accounts_and_models()
@@ -83,7 +82,7 @@ class NexusEngine:
         if active:
             self.risk.emergency_stop()
         with self._cycle_lock:
-            self.paper.set_kill_switch(active)
+            self.paper.set_kill_switch(active, confirm)
             if not active:
                 self.risk.reset_kill_switch(confirm)
             self.store.log('kill_switch_on' if active else 'kill_switch_off', {})
@@ -135,25 +134,17 @@ class NexusEngine:
             account_id="paper-champion-momentum",
             instrument_id=instrument_id, side=packet["side"],
             qty=self._suggest_qty(inst, quote.mid), order_type="MARKET", mode="PAPER")
-        acct = self.paper.get_account(intent.account_id)
-        pos = acct.position(instrument_id)
-        verdict = self.risk.evaluate(
-            intent, account_cash=acct.cash,
-            position_notional=abs(pos.qty) * quote.mid * inst.contract_multiplier,
-            gross_exposure=self._gross_exposure(acct, marks), quote=quote, now=quote.ts)
-        result["risk_verdict"] = verdict.to_dict()
-        result["order_intent"] = vars(intent)
-        self.store.log("risk_verdict", {"candidate_id": packet["candidate_id"],
-                                        "approved": verdict.approved, "reasons": verdict.reasons})
-        if not verdict.approved:
+        try:
+            order, verdict = self.paper.submit_checked(intent, quote, assumed_volume=bars[-1].volume, marks=marks)
+        except PaperRiskRejected as rejected:
+            verdict = rejected.verdict
+            result["risk_verdict"] = verdict.to_dict()
+            result["order_intent"] = vars(intent)
             result["state"] = dec.SUSPENDED
             result["reason"] = "RISK_REJECTED: " + "; ".join(verdict.reasons)
             return result
-
-        if self.risk.policy.kill_switch_active:
-            result['state'], result['reason'] = dec.SUSPENDED, 'KILL_SWITCH_ACTIVE'
-            return result
-        order = self.paper.submit(intent, quote, assumed_volume=bars[-1].volume)
+        result["risk_verdict"] = verdict.to_dict()
+        result["order_intent"] = vars(intent)
         result["paper_order"] = order.to_dict()
         result["reason"] = "QUALIFIED_FOR_PAPER and risk-approved; simulated fill recorded."
         return result
@@ -351,25 +342,22 @@ class NexusEngine:
         intent = OrderIntent(f"paper-{uuid.uuid4().hex[:12]}",
                              "paper-champion-momentum", instrument_id, packet["side"],
                              self._suggest_qty(inst, quote.mid), "MARKET", mode="PAPER")
-        acct = self.paper.get_account(intent.account_id)
-        pos = acct.position(instrument_id)
-        verdict = self.risk.evaluate(
-            intent, account_cash=acct.cash,
-            position_notional=abs(pos.qty) * quote.mid * inst.contract_multiplier,
-            gross_exposure=self._gross_exposure(acct, marks), quote=quote, now=quote.ts)
-        result["risk_verdict"] = verdict.to_dict()
-        if not verdict.approved:
-            result["state"] = dec.SUSPENDED
-            result["reason"] = "RISK_REJECTED: " + "; ".join(verdict.reasons)
-            return result
-        # contract lifecycle + carry before filling (expiry first)
-        expiries = self.paper.check_expiry(intent.account_id, quote)
-        if expiries:
-            result["expiry_actions"] = expiries
+        # Expiry is an existing risk-reducing lifecycle action. Recheck the
+        # actual account and all exposure at the paper submission boundary.
         if self.risk.policy.kill_switch_active:
             result['state'], result['reason'] = dec.SUSPENDED, 'KILL_SWITCH_ACTIVE'
             return result
-        order = self.paper.submit(intent, quote, assumed_volume=bars[-1].volume)
+        expiries = self.paper.check_expiry(intent.account_id, quote)
+        if expiries:
+            result["expiry_actions"] = expiries
+        try:
+            order, verdict = self.paper.submit_checked(intent, quote, assumed_volume=bars[-1].volume, marks=marks)
+        except PaperRiskRejected as rejected:
+            result["risk_verdict"] = rejected.verdict.to_dict()
+            result["state"] = dec.SUSPENDED
+            result["reason"] = "RISK_REJECTED: " + "; ".join(rejected.verdict.reasons)
+            return result
+        result["risk_verdict"] = verdict.to_dict()
         result["paper_order"] = order.to_dict()
         result["reason"] = "QUALIFIED_FOR_PAPER (11 gates) + risk-approved; simulated fill recorded."
         return result
@@ -599,9 +587,24 @@ class NexusEngine:
     def _gross_exposure(self, acct, marks: Dict[str, float]) -> float:
         total = 0.0
         for iid, pos in acct.positions.items():
-            if pos.qty and iid in marks:
-                total += abs(pos.qty) * marks[iid] * inst_mod.get(iid).contract_multiplier
-        return total
+            if isinstance(pos.qty, bool) or not isinstance(pos.qty, (int, float)):
+                return float('inf')
+            try:
+                if not math.isfinite(pos.qty):
+                    return float('inf')
+            except OverflowError:
+                return float('inf')
+            if pos.qty:
+                mark = marks.get(iid)
+                if isinstance(mark, bool) or not isinstance(mark, (int, float)):
+                    return float('inf')
+                try:
+                    if not math.isfinite(mark) or mark <= 0:
+                        return float('inf')
+                    total += abs(pos.qty) * mark * inst_mod.get(iid).contract_multiplier
+                except (OverflowError, KeyError):
+                    return float('inf')
+        return total if math.isfinite(total) else float('inf')
 
     def latest_marks(self) -> Dict[str, float]:
         marks = {}
