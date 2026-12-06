@@ -337,3 +337,38 @@ state digest, journal sequence, restored stop and duplicate-order handling.
 This exercises two GitHub-controlled ephemeral runners and is not an
 independently controlled encrypted destination, real archive recovery or
 reviewer attestation. It must not be classified as Phase 4B off-host acceptance.
+
+Actual GitHub-hosted run `47645369350` evaluated commit
+`8bcbf026e609c5d0949671020b7ae519ef6301fa`: the GitHub check annotations
+report local full regression PASS and test exit 0, with Bandit exit 1 and
+independent verification required. Overall acceptance job failed as designed.
+A synthetic-only snapshot was created in one GitHub-hosted job and restored
+in another: both annotations reported SHA-256
+`b1501568ad38a51eb5b91004453f2c35bdef382ba4a12afcdff27c122b63a28c`,
+sequence 6, restored kill switch and unchanged duplicate. The separate
+fixture fault-injection job also passed. GitHub-hosted execution is a different
+runtime from this sandbox, but GitHub job outputs are not the independently
+controlled encrypted destination and isolated reviewed recovery procedure
+required by the runbook. This is synthetic fixture evidence only.
+
+At the same commit, the local acceptance run reported 249 tests passed, zero
+skips; acceptance returned 1 because independent gates remain unresolved.
+A further local Semgrep run of the selected 106 rules reported two ERROR-level
+pattern matches in `scripts/phase4b_acceptance.py:30,45` (both subprocess audit
+rules, low confidence). The functions use argument vectors and no shell; their
+current call sites use fixed commands, while executable lookup depends on the
+trusted process PATH. These require independent review; neither match is
+suppressed or conclusively adjudicated. Bandit reports nine LOW, including
+three subprocess warnings on this tool. Copies of the exact-commit local
+report, scans, test log and GitHub API run/annotation metadata are in
+`docs/evidence/phase4b-advanced-8bcbf02/`. Complete hosted-run logs could not
+be fetched because their download redirects to a host outside allowed egress;
+GitHub-side logs may still be available to an authorized browser. Results from
+this commit cannot certify any later commit.
+
+After the subprocess audit, the acceptance runner was narrowed further: only
+two explicit operations can select fixed argument vectors, and only the two
+required Git queries are allowed. A targeted regression rejects unsupported
+operations. No shell is used. The subprocess scanner matches may persist and
+still need independent adjudication; this defensive change is not claimed to
+be an independent assessment.

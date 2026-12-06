@@ -24,6 +24,8 @@ TIMEOUT = 600
 
 
 def git(*args):
+    if args not in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--untracked-files=normal')):
+        raise ValueError('unsupported git operation')
     executable = shutil.which('git')
     if executable is None:
         raise ValueError('git executable unavailable')
@@ -38,7 +40,15 @@ def sha(path):
     return h.hexdigest()
 
 
-def run_command(command, target):
+def run_command(operation, target, *, bandit_report=None):
+    # No user-selected executable or shell fragments. Output paths are passed
+    # as single arguments to a fixed local tool, never interpreted by a shell.
+    if operation == 'tests':
+        command = [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']
+    elif operation == 'bandit' and bandit_report is not None:
+        command = [sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_report), '-q']
+    else:
+        raise ValueError('unsupported verification operation')
     start = datetime.now(timezone.utc).isoformat()
     tick = time.monotonic()
     try:
@@ -138,9 +148,9 @@ def collect(output):
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     run_id = uuid.uuid4().hex
     unittest_file = output / 'unittest.log'
-    test = run_command([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'], unittest_file)
+    test = run_command('tests', unittest_file)
     bandit_file = output / 'bandit.json'
-    bandit = run_command([sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_file), '-q'], output / 'bandit.log')
+    bandit = run_command('bandit', output / 'bandit.log', bandit_report=bandit_file)
     if git('rev-parse', 'HEAD') != commit or git('status', '--porcelain', '--untracked-files=normal'):
         raise ValueError('checkout changed during collection; evidence rejected')
     artifacts = {p.name: sha(p) for p in (unittest_file, output / 'bandit.log')}

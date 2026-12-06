@@ -3,13 +3,21 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from scripts.phase4b_acceptance import CONTRACT, make_report, scan_status, test_status
+from scripts.phase4b_acceptance import CONTRACT, git, make_report, run_command, scan_status, test_status
 
 BROWSER='Real Chromium local result: {"tests":"PASS","sandbox_enabled":true,"web_security_disabled":false,"page_errors":0,"unexpected_console_errors":0}'
 RESTART='test_real_engine_process_abrupt_restart_and_idempotency (test_paper_journal.JournalTests.test_real_engine_process_abrupt_restart_and_idempotency) ... ok'
 LOG='Ran 241 tests in 1.0s\n\nOK\n'+BROWSER+'\n'+RESTART+'\n'
 
 class AcceptanceCommandTests(unittest.TestCase):
+    def test_external_operation_selection_cannot_execute_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/'result'
+            with self.assertRaises(ValueError):run_command('sh -c echo unsafe',target)
+            with self.assertRaises(ValueError):run_command('bandit',target)
+            with self.assertRaises(ValueError):git('config','--list')
+            self.assertFalse(target.exists())
+
     def test_suite_needs_real_browser_restart_and_no_skips(self):
         self.assertEqual(test_status({'exit_code':0},LOG)[0],'PASS')
         for text in (LOG.replace(BROWSER,''), LOG.replace(RESTART,''), LOG+'skipped=1\n', LOG.replace('"sandbox_enabled":true','"sandbox_enabled":false'), 'OK'):
