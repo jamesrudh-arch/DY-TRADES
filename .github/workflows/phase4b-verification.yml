@@ -32,6 +32,10 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/requirements.txt
           npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
+      - name: Check Python and static browser assets
+        run: make check PYTHON=.venv/bin/python
+      - name: Audit browser test dependencies
+        run: npm audit --prefix tests/ci --omit=dev --audit-level=low
       - name: Record untrusted clock diagnostics
         shell: bash
         run: |

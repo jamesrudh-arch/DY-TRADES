@@ -1,8 +1,10 @@
 """Acceptance evaluator tests; generated samples are fixtures, not independent evidence."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from scripts.phase4b_acceptance import CONTRACT, git, make_report, run_command, scan_status, test_status
 
 BROWSER='Real Chromium local result: {"tests":"PASS","sandbox_enabled":true,"web_security_disabled":false,"page_errors":0,"unexpected_console_errors":0}'
@@ -17,6 +19,26 @@ class AcceptanceCommandTests(unittest.TestCase):
             with self.assertRaises(ValueError):run_command('bandit',target)
             with self.assertRaises(ValueError):git('config','--list')
             self.assertFalse(target.exists())
+
+    def test_git_ignores_untrusted_path_and_git_overrides(self):
+        expected=git('rev-parse','HEAD')
+        with tempfile.TemporaryDirectory() as directory:
+            fake=Path(directory)/'git'
+            fake.write_text('#!/bin/sh\necho not-the-real-commit\n');fake.chmod(0o700)
+            with patch.dict(os.environ, {'PATH':directory, 'GIT_DIR':directory, 'GIT_CONFIG_GLOBAL':str(fake)}):
+                self.assertEqual(git('rev-parse','HEAD'),expected)
+
+    def test_child_command_strips_python_and_loader_injection(self):
+        class Result:
+            stdout=b'passed'
+            returncode=0
+        with tempfile.TemporaryDirectory() as directory, patch('scripts.phase4b_acceptance.subprocess.run',return_value=Result()) as run:
+            with patch.dict(os.environ, {'PYTHONPATH':'unsafe', 'PYTHONHOME':'unsafe', 'LD_PRELOAD':'unsafe'}):
+                result=run_command('tests',Path(directory)/'out')
+            self.assertEqual(result['exit_code'],0)
+            for key in ('PYTHONPATH','PYTHONHOME','LD_PRELOAD'):
+                self.assertNotIn(key,run.call_args.kwargs['env'])
+            self.assertNotIn('shell',run.call_args.kwargs)
 
     def test_suite_needs_real_browser_restart_and_no_skips(self):
         self.assertEqual(test_status({'exit_code':0},LOG)[0],'PASS')

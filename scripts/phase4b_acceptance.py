@@ -10,7 +10,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -26,10 +25,16 @@ TIMEOUT = 600
 def git(*args):
     if args not in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--untracked-files=normal')):
         raise ValueError('unsupported git operation')
-    executable = shutil.which('git')
-    if executable is None:
-        raise ValueError('git executable unavailable')
-    return subprocess.check_output([os.path.abspath(executable), *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+    # Never resolve git through a caller-controlled PATH. Remove Git environment
+    # overrides and external fsmonitor helpers when binding the report to HEAD.
+    executable = '/usr/bin/git'
+    if not os.path.isfile(executable):
+        raise ValueError('trusted git executable unavailable')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'LD_', 'DYLD_'))}
+    env.update({'PATH': '/usr/bin:/bin', 'GIT_CONFIG_NOSYSTEM': '1',
+                'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0'})
+    command = [executable, '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', *args]
+    return subprocess.check_output(command, cwd=ROOT, env=env, text=True, stderr=subprocess.DEVNULL).strip()
 
 
 def sha(path):
@@ -51,8 +56,13 @@ def run_command(operation, target, *, bandit_report=None):
         raise ValueError('unsupported verification operation')
     start = datetime.now(timezone.utc).isoformat()
     tick = time.monotonic()
+    # Prevent inherited Python import-path and loader injection from silently
+    # changing the checked tools. NODE_PATH and the browser path remain
+    # explicit environment dependencies for browser integration tests.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONINSPECT', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES')}
     try:
-        proc = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               timeout=TIMEOUT, check=False)
         target.write_bytes(proc.stdout)
         return {'command': command, 'exit_code': proc.returncode, 'started_local_utc': start,
@@ -140,7 +150,36 @@ def make_report(contract, test_result, scan_result, commit, artifact_hashes):
             'note': 'External claims are deliberately not certified from self-reported files or local hashes.'}
 
 
-def collect(output):
+def inspect_attestation(args, commit):
+    """Signature intake only. The local clock and policy are not independently attested."""
+    import sqlite3
+    sys.path.insert(0, str(ROOT))
+    from nexus_ai.attestations import parse_json, verify_envelope
+    from nexus_ai.staging_security import _private_file
+
+    envelope, policy, evidence, replay = map(Path, (args.attestation, args.attestation_policy,
+                                                     args.attestation_evidence, args.attestation_replay_db))
+    for path in (envelope, policy, evidence):
+        _private_file(path, must_exist=True)
+    _private_file(replay, must_exist=False)
+    # The containing directory is private; refuse a symlink even if it appears
+    # between validation and opening. This does not defend against its owner.
+    fd = os.open(replay, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    os.close(fd)
+    _private_file(replay, must_exist=True)
+    with envelope.open('rb') as stream:
+        raw = stream.read(65537)
+    with policy.open('rb') as stream:
+        trusted_policy = parse_json(stream.read(65537))
+    with sqlite3.connect(replay, timeout=10) as db:
+        result = verify_envelope(raw, policy=trusted_policy, expected_commit=commit,
+                                 expected_nonce=args.attestation_nonce, evidence_sha256=sha(evidence),
+                                 observed_time=datetime.now(timezone.utc), replay_db=db)
+    result['clock'] = 'LOCAL_UNTRUSTED; expiration is provisional'
+    return result
+
+
+def collect(output, attestation_args=None):
     output = Path(output).absolute()
     commit = git('rev-parse', 'HEAD')
     if git('status', '--porcelain', '--untracked-files=normal'):
@@ -159,6 +198,8 @@ def collect(output):
     artifacts['phase4b_acceptance.json'] = sha(CONTRACT)
     report = make_report(contract, test_status(test, unittest_file.read_text(errors='replace')),
                          scan_status(bandit, bandit_file), commit, artifacts)
+    if attestation_args is not None:
+        report['attestation_intake'] = inspect_attestation(attestation_args, commit)
     report['run'] = {'id': run_id, 'generated_local_utc': datetime.now(timezone.utc).isoformat(),
                      'platform': platform.platform(), 'python': platform.python_version(),
                      'tests': test, 'bandit': bandit}
@@ -169,9 +210,18 @@ def collect(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, help='new output directory; use ignored verification-runs/ locally')
+    parser.add_argument('--attestation', help='private signed envelope (diagnostic intake only)')
+    parser.add_argument('--attestation-policy', help='separately pinned private signer policy')
+    parser.add_argument('--attestation-evidence', help='private underlying evidence file')
+    parser.add_argument('--attestation-nonce', help='fresh externally issued 32-byte nonce as lowercase hex')
+    parser.add_argument('--attestation-replay-db', help='persistent private replay database')
     args = parser.parse_args()
+    values = (args.attestation, args.attestation_policy, args.attestation_evidence,
+              args.attestation_nonce, args.attestation_replay_db)
+    if any(values) and not all(values):
+        parser.error('all attestation arguments are required together')
     try:
-        report = collect(args.output)
+        report = collect(args.output, args if all(values) else None)
     except (OSError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         print(json.dumps({'phase4b_complete': False, 'status': 'FAIL', 'error': str(exc)}))
         return 2

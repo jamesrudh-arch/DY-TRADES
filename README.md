@@ -34,14 +34,58 @@ Model promotion remains locked.
 > in the dashboard are synthetic replay values, never live quotes. No
 > accuracy/profit claim is made — see `docs/03_verification_report.md`.
 
-## Quick start (Python 3.11+, no dependencies)
+## Quick start
+
+The core service uses Python 3.11+ standard-library modules. Attestation and
+AES-GCM recovery tooling additionally require `cryptography`; the complete
+test suite also uses the pinned test-only dependencies and a sandboxed browser.
+The test lock below targets Linux x86-64/Python 3.11.
 
 ```bash
-python3 -m unittest discover -s tests -v     # full Python regression
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r tests/ci/requirements.txt
+npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
+# Set NODE_PATH to tests/ci/node_modules and DY_TEST_CHROMIUM to sandboxed Chrome.
+make validate PYTHON=.venv/bin/python        # static checks and regression
 python3 scripts/run_demo.py                  # Phase-1 vertical-slice demo
-python3 -m nexus_ai.server                   # loopback only, default port 8000
-python3 scripts/backup.py                    # ledger backup + audit export
+python3 -m nexus_ai.server                  # loopback only, default port 8000
+python3 scripts/backup.py                   # ledger backup + audit export
 ```
+
+There is no root npm project or frontend bundler: the static browser assets are
+served directly. `make check` validates Python syntax, JavaScript syntax and the
+web manifest; it is not a production build or a substitute for browser tests.
+
+### External evidence intake and encrypted local snapshots
+
+`nexus_ai.attestations` verifies an Ed25519 signature against a separately
+pinned signer/category policy, a caller-issued 32-byte nonce, exact commit and
+artifact SHA-256, a bounded validity interval and a persistent replay database.
+The signed payload schema is `dy-attestation@1`; its exact fields and canonical
+JSON encoding are defined in that module. The policy maps signer IDs to raw
+base64-encoded Ed25519 public keys and category lists; it must be provisioned
+independently, not supplied by the person submitting the evidence. Keep the
+policy, evidence, envelope and replay DB in private owner-only files in private
+absolute directories. Invoke `scripts/phase4b_acceptance.py` with all of
+`--attestation`, `--attestation-policy`, `--attestation-evidence`,
+`--attestation-nonce` and `--attestation-replay-db` for diagnostic intake.
+It reports `SIGNATURE_VERIFIED_ONLY` and never marks a gate passed: the current
+command uses the untrusted local wall clock and cannot independently establish
+the signer's authority, source independence or truth of the evidence. The
+nonce must be generated afresh with a cryptographic RNG and tracked through an
+independent channel; a writable or rolled-back replay database is not trusted.
+
+`scripts/encrypted_paper_recovery.py` encrypts a verified, quiescent paper
+snapshot with AES-256-GCM (maximum 32 MiB). For example, in staging, run its
+`encrypt` subcommand with source, new destination and `--key-file`, then its
+`decrypt` subcommand with ciphertext, new destination, that key file and
+`--sha256` from an independently protected source. The key file must contain
+exactly 32 random bytes and be private; manage its generation, custody and
+transfer separately. Restore verifies the authentication tag, expected digest,
+SQLite integrity and paper journal before no-overwrite publication. A hard kill
+can leave an owner-only plaintext temporary file; cleanup requires an operator.
+Local encryption or a synthetic restore does not prove separately controlled
+storage, independent key custody, isolated restore, or Phase 4B acceptance.
 
 Protected API routes require distinct reader/operator token files; with no
 credentials configured they fail closed. The local development dashboard accepts
