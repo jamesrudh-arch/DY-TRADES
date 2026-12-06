@@ -7,7 +7,9 @@
 > verified. Model promotion and live order submission remain disabled.
 > Final acceptance remains **BLOCKED** pending independent security review,
 > genuine provider acquisition and off-host recovery; see
-> `docs/28_phase4b_final_acceptance.md` and the external runbook in `docs/26`.
+> `docs/29_phase4b_closure_independent_verification.md` for current evidence,
+> `docs/28_phase4b_final_acceptance.md` for the earlier decision, and the
+> external runbook in `docs/26`.
 
 > **Phase 4 in progress — paper-only.** Live authorisation and order submission
 > are disabled, and automatic model promotion is disabled. Real-provider

@@ -113,13 +113,14 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
                                      "checklist": checklist}
     if adv_material:
         reasons.append("ADVERSARIAL_MATERIAL_CONTRADICTION")
-    # 10 portfolio fit (supplied by portfolio.py; absent = neutral pass, recorded)
+    # A missing or malformed portfolio assessment cannot qualify for paper.
     if portfolio_check is None:
-        gates["10_portfolio_fit"] = {"pass": True, "detail": "not assessed (no portfolio context supplied)"}
+        gates["10_portfolio_fit"] = {"pass": False, "detail": "not assessed (no portfolio context supplied)"}
+        reasons.append("PORTFOLIO_FIT_UNASSESSED")
     else:
-        gates["10_portfolio_fit"] = {"pass": bool(portfolio_check.get("pass")),
-                                     "detail": portfolio_check}
-        if not portfolio_check.get("pass"):
+        portfolio_pass = portfolio_check.get("pass") is True
+        gates["10_portfolio_fit"] = {"pass": portfolio_pass, "detail": portfolio_check}
+        if not portfolio_pass:
             reasons.append("PORTFOLIO_FIT_FAIL: " + "; ".join(portfolio_check.get("reasons", [])))
     # 11 deterministic risk approval happens in engine after verification;
     # verification itself never approves execution.
