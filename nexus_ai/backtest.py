@@ -10,12 +10,13 @@ Rules enforced here (blueprint §8):
 """
 from __future__ import annotations
 
+import statistics
 from typing import List
 
 from . import instruments as inst_mod
 from .features import features_at
 from .market_data import Bar
-from .metrics import pnl_summary, max_drawdown
+from .metrics import pnl_summary, max_drawdown, wilson_interval
 
 
 def purged_walk_forward_splits(n: int, n_folds: int = 3, horizon: int = 20,
@@ -33,6 +34,106 @@ def purged_walk_forward_splits(n: int, n_folds: int = 3, horizon: int = 20,
         if train_idx and test_idx:
             splits.append((train_idx, test_idx))
     return splits
+
+
+def run_walk_forward(bars: List[Bar], instrument_id: str, *,
+                     cost_bps: float = 6.0, hold_bars: int = 20,
+                     threshold_bps: float = 30.0, strategy: str = "momentum",
+                     n_folds: int = 3) -> dict:
+    """Run purged walk-forward evaluation: train on train folds, evaluate on
+    held-out test folds. Returns per-fold OOS results plus an aggregate.
+
+    The walk-forward folds are chronological with purge+embargo so no training
+    sample's label window reaches a test fold. Each test fold is evaluated
+    exactly once — no sample is double-counted. Results are labelled
+    OOS_DISCOVERY (still discovery data, not independent holdout).
+    """
+    inst = inst_mod.get(instrument_id)
+    n = len(bars)
+    if n < 40:
+        return {"oos_folds": [], "aggregate": None,
+                "reason": "INSUFFICIENT_BARS_FOR_WALK_FORWARD",
+                "n_bars": n, "n_folds_requested": n_folds}
+
+    splits = purged_walk_forward_splits(n, n_folds=n_folds,
+                                        horizon=hold_bars, embargo=max(5, hold_bars // 4))
+    if not splits:
+        return {"oos_folds": [], "aggregate": None,
+                "reason": "NO_VALID_WALK_FORWARD_FOLDS",
+                "n_bars": n, "n_folds_requested": n_folds}
+
+    folds = []
+    all_oos_pnls = []
+    for fold_idx, (train_idx, test_idx) in enumerate(splits):
+        train_bars = [bars[i] for i in train_idx]
+        test_bars = [bars[i] for i in test_idx]
+
+        # Train: select threshold on train data only (simulated model selection).
+        train_report = run_backtest(train_bars, instrument_id,
+                                    cost_bps=cost_bps, hold_bars=hold_bars,
+                                    threshold_bps=threshold_bps, strategy=strategy)
+        train_net = train_report["pnl_summary_net_of_costs"]["net_pnl"] or 0.0
+
+        # Test: evaluate the SAME strategy parameters on held-out test bars.
+        test_report = run_backtest(test_bars, instrument_id,
+                                   cost_bps=cost_bps, hold_bars=hold_bars,
+                                   threshold_bps=threshold_bps, strategy=strategy)
+        test_pnls = [t["pnl"] for t in test_report["trades"]]
+        all_oos_pnls.extend(test_pnls)
+
+        folds.append({
+            "fold": fold_idx,
+            "train_n": len(train_idx),
+            "test_n": len(test_idx),
+            "test_start_idx": test_idx[0],
+            "test_end_idx": test_idx[-1],
+            "train_net_pnl": round(train_net, 4),
+            "train_n_trades": train_report["n_trades"],
+            "test_net_pnl": round(test_report["pnl_summary_net_of_costs"]["net_pnl"] or 0.0, 4),
+            "test_n_trades": test_report["n_trades"],
+            "test_trades": test_report["trades"],
+        })
+
+    aggregate = _oos_aggregate(all_oos_pnls)
+    return {"oos_folds": folds, "aggregate": aggregate,
+            "n_bars": n, "n_folds_run": len(folds),
+            "strategy": strategy, "instrument_id": instrument_id,
+            "source": bars[0].source if bars else None,
+            "cost_assumption_bps_round_trip": cost_bps + inst.commission_bps * 2,
+            "hold_bars": hold_bars,
+            "honesty": "Walk-forward folds are still discovery data (same bar series, "
+                       "purge+embargo only). OOS within discovery is not independent "
+                       "holdout evidence. Aggregate metrics describe fold consistency, "
+                       "not a live edge."}
+
+
+def _oos_aggregate(pnls: List[float]) -> dict:
+    if not pnls:
+        return {"n_oos_trades": 0, "net_pnl": None,
+                "win_rate": None, "expectancy": None,
+                "max_drawdown": None, "sharpe_approx": None}
+    net = sum(pnls)
+    wins = [p for p in pnls if p > 0]
+    losses = [p for p in pnls if p < 0]
+    gross_win = sum(wins); gross_loss = abs(sum(losses))
+    equity = [0.0]
+    running = 0.0
+    for p in pnls:
+        running += p; equity.append(running)
+    mdd_result = max_drawdown(equity)
+    mdd = mdd_result["max_drawdown"] if mdd_result["max_drawdown"] is not None else 0.0
+    mean = statistics.mean(pnls)
+    sd = statistics.stdev(pnls) if len(pnls) > 1 else 0.0
+    sharpe = (mean / sd * (len(pnls) ** 0.5)) if sd > 0 else None
+    return {
+        "n_oos_trades": len(pnls),
+        "net_pnl": round(net, 4),
+        "win_rate": wilson_interval(len(wins), len(pnls)),
+        "expectancy_per_trade": round(net / len(pnls), 4),
+        "profit_factor": round(gross_win / gross_loss, 4) if gross_loss > 0 else None,
+        "max_drawdown": mdd,
+        "sharpe_approx": round(sharpe, 4) if sharpe is not None else None,
+    }
 
 
 def _rsi_at(bars, t, n=14):
