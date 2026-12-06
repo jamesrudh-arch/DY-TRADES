@@ -1,0 +1,173 @@
+"""Execute local Phase 4B checks; external independence is never self-certified.
+
+A local manifest is integrity-checkable but unsigned and forgeable by its owner.
+It cannot prove an external provider, authenticated UTC or an independent host.
+"""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTRACT = ROOT / 'phase4b_acceptance.json'
+TIMEOUT = 600
+
+
+def git(*args):
+    executable = shutil.which('git')
+    if executable is None:
+        raise ValueError('git executable unavailable')
+    return subprocess.check_output([os.path.abspath(executable), *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def run_command(command, target):
+    start = datetime.now(timezone.utc).isoformat()
+    tick = time.monotonic()
+    try:
+        proc = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              timeout=TIMEOUT, check=False)
+        target.write_bytes(proc.stdout)
+        return {'command': command, 'exit_code': proc.returncode, 'started_local_utc': start,
+                'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': None}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        target.write_text('command did not complete: ' + type(exc).__name__ + '\n')
+        return {'command': command, 'exit_code': None, 'started_local_utc': start,
+                'elapsed_monotonic_seconds': round(time.monotonic()-tick, 3), 'error': type(exc).__name__}
+
+
+def test_status(command_result, content):
+    if command_result['exit_code'] is None:
+        return 'NOT RUN', 'suite did not complete'
+    if command_result['exit_code'] != 0:
+        return 'FAIL', 'regression command failed'
+    if not re.search(r'^Ran [1-9][0-9]* tests? in ', content, flags=re.MULTILINE):
+        return 'FAIL', 'missing unittest summary'
+    if re.search(r'\bskipped\b', content, flags=re.IGNORECASE):
+        return 'FAIL', 'at least one test was skipped'
+    marker = re.search(r'^Real Chromium local result: (\{.*\})$', content, flags=re.MULTILINE)
+    try:
+        browser = json.loads(marker.group(1)) if marker else {}
+    except (ValueError, TypeError):
+        browser = {}
+    if (browser.get('tests') != 'PASS' or browser.get('sandbox_enabled') is not True
+        or browser.get('web_security_disabled') is not False or browser.get('page_errors') != 0
+        or browser.get('unexpected_console_errors') != 0):
+        return 'FAIL', 'required sandboxed browser evidence missing or failed'
+    if not re.search(r'^test_real_engine_process_abrupt_restart_and_idempotency .* \.\.\. ok$', content, re.MULTILINE):
+        return 'FAIL', 'process restart test did not run successfully'
+    return 'PASS', 'full local suite, browser and process restart passed; not independent acceptance'
+
+
+def scan_status(command_result, path):
+    if command_result['exit_code'] is None:
+        return 'NOT RUN', 'Bandit did not complete'
+    try:
+        report = json.loads(path.read_text())
+        findings, errors = report['results'], report['errors']
+        if not isinstance(findings, list) or not isinstance(errors, list):
+            raise ValueError('invalid scanner schema')
+        if command_result['exit_code'] not in (0, 1) or errors:
+            return 'FAIL', 'scanner returned an error'
+        if any(item['issue_severity'] not in ('LOW', 'MEDIUM', 'HIGH') for item in findings):
+            return 'FAIL', 'unrecognized severity'
+        if any(item['issue_severity'] in ('MEDIUM', 'HIGH') for item in findings):
+            return 'FAIL', 'medium/high findings require remediation or independent adjudication'
+        if bool(findings) != (command_result['exit_code'] == 1):
+            return 'FAIL', 'scanner exit code and findings disagree'
+        return 'INDEPENDENT VERIFICATION REQUIRED', f'{len(findings)} LOW findings; independent security assessment required'
+    except (ValueError, KeyError, TypeError, OSError):
+        return 'NOT RUN', 'Bandit JSON missing or invalid'
+
+
+def make_report(contract, test_result, scan_result, commit, artifact_hashes):
+    outcomes = {
+        'regression_browser_restart': test_result,
+        'security_scan': scan_result,
+        'independent_security_review': ('INDEPENDENT VERIFICATION REQUIRED', 'no reviewer evidence is automatically accepted'),
+        'provider_observations': ('INDEPENDENT VERIFICATION REQUIRED', 'no local fixture or self-declared source establishes genuine provider origin'),
+        'trusted_time': ('INDEPENDENT VERIFICATION REQUIRED', 'no local wall clock or Date header establishes trusted time'),
+        'off_host_recovery': ('INDEPENDENT VERIFICATION REQUIRED', 'local process and filesystem cannot establish independent off-host recovery'),
+        'risk_kill_switch': ('INDEPENDENT VERIFICATION REQUIRED', 'local tests require independent control review'),
+        'cross_system': ('INDEPENDENT VERIFICATION REQUIRED', 'external acquisition, time and recovery integration not independently accepted'),
+        'evidence_integrity': ('INDEPENDENT VERIFICATION REQUIRED', 'unsigned local hashes do not attest independent origin'),
+    }
+    requirements = contract.get('requirements')
+    if contract.get('schema') != 'dy-phase4b-contract@1' or not isinstance(requirements, list):
+        raise ValueError('invalid acceptance contract')
+    ids = [item.get('id') for item in requirements if isinstance(item, dict)]
+    if len(ids) != len(requirements) or len(set(ids)) != len(ids) or set(ids) != set(outcomes):
+        raise ValueError('missing, duplicate or unsupported requirement')
+    required_fields = {'acceptance_condition', 'implementation', 'missing_implementation', 'evidence',
+                       'verification_method', 'environment', 'evidence_location', 'remaining_dependencies'}
+    if any(not all(isinstance(item.get(field), str) and item[field] for field in required_fields)
+           for item in requirements):
+        raise ValueError('incomplete acceptance requirement')
+    rows = []
+    for requirement in requirements:
+        status, reason = outcomes[requirement['id']]
+        rows.append({**requirement, 'status': status, 'determination': reason})
+    return {'schema': 'dy-phase4b-acceptance@1', 'commit_sha': commit,
+            'scope': 'LOCAL_UNATTESTED', 'artifacts_sha256': artifact_hashes,
+            'requirements': rows, 'phase4b_complete': bool(rows) and all(row['status'] == 'PASS' for row in rows),
+            'note': 'External claims are deliberately not certified from self-reported files or local hashes.'}
+
+
+def collect(output):
+    output = Path(output).absolute()
+    commit = git('rev-parse', 'HEAD')
+    if git('status', '--porcelain', '--untracked-files=normal'):
+        raise ValueError('clean checkout required before evidence collection')
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    run_id = uuid.uuid4().hex
+    unittest_file = output / 'unittest.log'
+    test = run_command([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'], unittest_file)
+    bandit_file = output / 'bandit.json'
+    bandit = run_command([sys.executable, '-m', 'bandit', '-r', 'nexus_ai', 'scripts', '-f', 'json', '-o', str(bandit_file), '-q'], output / 'bandit.log')
+    if git('rev-parse', 'HEAD') != commit or git('status', '--porcelain', '--untracked-files=normal'):
+        raise ValueError('checkout changed during collection; evidence rejected')
+    artifacts = {p.name: sha(p) for p in (unittest_file, output / 'bandit.log')}
+    if bandit_file.is_file(): artifacts[bandit_file.name] = sha(bandit_file)
+    contract = json.loads(CONTRACT.read_text())
+    artifacts['phase4b_acceptance.json'] = sha(CONTRACT)
+    report = make_report(contract, test_status(test, unittest_file.read_text(errors='replace')),
+                         scan_status(bandit, bandit_file), commit, artifacts)
+    report['run'] = {'id': run_id, 'generated_local_utc': datetime.now(timezone.utc).isoformat(),
+                     'platform': platform.platform(), 'python': platform.python_version(),
+                     'tests': test, 'bandit': bandit}
+    (output / 'acceptance.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', required=True, help='new output directory; use ignored verification-runs/ locally')
+    args = parser.parse_args()
+    try:
+        report = collect(args.output)
+    except (OSError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        print(json.dumps({'phase4b_complete': False, 'status': 'FAIL', 'error': str(exc)}))
+        return 2
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report['phase4b_complete'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

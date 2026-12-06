@@ -274,3 +274,46 @@ but their endpoints are also outside the allowed egress; no provider access
 or sample-derived observations are claimed. Do not advance Phase 5 as a
 substitute for Phase 4B closure under the latest user order. The remaining
 measurable gates and external exercise are in the report and existing runbook.
+
+## Advanced Phase 4B verification infrastructure
+
+`phase4b_acceptance.json` records the retained external acceptance requirements;
+`scripts/phase4b_acceptance.py --output verification-runs/<new-name>` executes
+local full regression and Bandit from a clean checkout, binds the results and
+hashes to its actual HEAD, checks browser and restart evidence, rejects missing
+contract requirements, and leaves external gates as INDEPENDENT VERIFICATION
+REQUIRED. It exits nonzero until all mandatory gates pass. Its local unsigned
+manifest can detect accidental corruption only; the owner can fabricate it, so
+it cannot certify independent origin or external evidence. A past run does not
+certify a later commit. No fixture is accepted as genuine provider evidence.
+
+`scripts/paper_recovery.py` adds a private no-overwrite SQLite online snapshot
+and hash-checked restore for the durable paper ledger, validating SQLite and
+the paper event hash chain, order view, recovery state and persisted stop.
+Local tests exercise reopen, stop persistence, idempotent duplicate order,
+incorrect digest, corrupt journal, failure before publication and SIGKILL.
+This is not encryption, off-host transfer, independent attestation, rollback
+protection, or an atomic recovery point with the separate history archive.
+The expected hash must come through an independently protected channel.
+
+The repository is public. The authenticated GitHub App installation reports
+`actions:write`, `contents:write`, `workflows:write` despite the separate
+repository-administration permission API returning 403. A branch-scoped GitHub
+Actions workflow uses standard public-repository GitHub-hosted runners, pinned
+action SHAs, lockfile/hash-pinned test dependencies and two isolated jobs. It
+runs only local/fixture checks and records logs, not provider requests or an
+independently controlled recovery destination. It deliberately returns a
+nonzero acceptance result while mandatory gates remain open. It does not
+upload billable artifacts; public workflow logs are the limited evidence
+channel. GitHub documents standard public-repository runner use as free:
+https://docs.github.com/en/billing/concepts/product-billing/github-actions.
+Workflow execution and hosted runner availability are NOT claimed until an
+actual run has been inspected. Human review, provider identity, trusted time
+and independent off-host recovery remain required.
+
+Before this commit the modified worktree passed 248 tests, zero skips, including
+a real sandboxed browser and recovery tests. Bandit had nine LOW findings:
+the prior six plus three low-risk subprocess-related warnings in the new
+verification command. The command does execute fixed local binaries with
+argument arrays and no shell; executable search uses the process PATH, which
+must be trusted. These are not independently reviewed or suppressed.
