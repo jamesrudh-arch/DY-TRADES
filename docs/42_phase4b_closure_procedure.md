@@ -1,7 +1,7 @@
 # Phase 4B Exact Closure Procedure
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `785e74994df165b537203ad66a4fc6c667fcf16d`
+**Commit:** `56b831e713bd99cac47cb708a3c0a45a0cddf99c`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Step-by-step procedure from current state to completed Phase 4B acceptance.
 
@@ -68,7 +68,7 @@ and accept or decline.
 ### Step B1 — Reviewer Appointer Appoints Security Reviewer (X1 → X2)
 
 **External action:** An external organization (X1) appoints an independent security reviewer (X2),
-bound to commit `785e749...`, with attributable name/org/role/date.
+bound to the evaluated commit, with attributable name/org/role/date.
 
 **Output:** Appointment record.
 
@@ -165,14 +165,14 @@ interrupted-transfer test.
 
 ### Step C5 — Restoration Witness Signs Record (X9)
 
-**External action:** Witness signs restoration record bound to commit `785e749...`.
+**External action:** Witness signs restoration record bound to the evaluated commit.
 
 **Output:** Signed restoration record.
 
 ### Step C6 — Security Reviewer Assesses Code and Findings (X2)
 
 **External action:** Reviewer examines source code, runtime behavior, scanner outputs, and all 11
-findings; signs security_review attestation bound to commit `785e749...`.
+findings; signs security_review attestation bound to the evaluated commit.
 
 **Output:** Reviewer evidence data JSON + signed envelope (category `reviewer`).
 
@@ -197,7 +197,7 @@ consumed nonces, trust policy.
 ```
 
 **Requirements:**
-- Clean checkout bound to `785e749...` (no uncommitted changes, no untracked files)
+- Clean checkout bound to the evaluated commit (no uncommitted changes, no untracked files)
 - `--external-policy`, `--external-evidence`, and `--external-time` required together
 - Collection re-verifies HEAD before and after the run
 
@@ -278,7 +278,7 @@ someone with admin/repo access before merge.
 
 After each phase, verify:
 ```bash
-git rev-parse HEAD              # Must be 785e74994df165b537203ad66a4fc6c667fcf16d
+git rev-parse HEAD              # Must be 56b831e713bd99cac47cb708a3c0a45a0cddf99c
 git status --short              # Must be clean (except 3 preserved docs)
 .venv/bin/python -m unittest discover -s tests  # 347 passed, 2 skipped, 0 failures
 ```
@@ -293,3 +293,23 @@ Stop immediately if any of the following occur:
 - Any evidence envelope fails cryptographic verification
 - The checkout is modified during evidence collection
 - Any acceptance requirement is weakened or bypassed
+
+## Procedural Notes
+
+### Clean checkout vs. preserved untracked documents
+
+The acceptance script requires `git status --porcelain --untracked-files=normal` to be empty before evidence collection. However, docs/35-37 (Phase 4B engagement documents) are pre-existing untracked files that must be preserved and not committed without explicit authorization.
+
+**Owner action before running acceptance:** Temporarily move docs/35-37 out of the working tree, or commit them with explicit authorization, before running `scripts/phase4b_acceptance.py --output ...`. Restore them afterward.
+
+### Semgrep rules dependency
+
+The acceptance script requires `DY_SEMGREP_RULES` to point to a directory containing pinned Semgrep rules with SHA-256 digest `54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3` (semgrep/semgrep-rules commit `8eb1ac1eaf0926a8b0434a68552f74edcda40db4`). These rules are not in the repository and must be obtained externally.
+
+**Owner action:** Obtain the pinned Semgrep rules from semgrep/semgrep-rules at the specified commit and set `DY_SEMGREP_RULES` to the local path before running the acceptance script.
+
+### Browser dependencies
+
+The acceptance script requires `NODE_PATH` pointing to installed `jsdom` and `playwright-core` packages, and `DY_TEST_CHROMIUM` pointing to a Chromium binary. These are test-only dependencies not committed to the repository.
+
+**Owner action:** Install `jsdom@26.1.0` and `playwright-core@1.57.0` (e.g. via `npm install`), and provide a Chromium binary with required NSS libraries, before running the acceptance script.

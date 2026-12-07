@@ -18,7 +18,7 @@ appointed by this document.
 
 | # | Participant | Role | Minimum independence |
 |---|-------------|------|---------------------|
-| X1 | Reviewer appointer (external organization) | Appoints the independent security reviewer (X2); issues attributable appointment bound to commit `785e749...` | Separate legal entity from operator/owner; no financial interest in DY-TRADES |
+| X1 | Reviewer appointer (external organization) | Appoints the independent security reviewer (X2); issues attributable appointment bound to the evaluated commit | Separate legal entity from operator/owner; no financial interest in DY-TRADES |
 | X2 | Independent security reviewer | Assesses application security and all 11 scanner findings; signs `security_review` attestation | Separate employer from operator; no prior authorship of reviewed code; signed conflict-of-interest disclosure; Ed25519 key custody separate from repository and recovery keys |
 | X3 | Provider host operator | Supplies genuine BTCUSDT/XBTUSDT observations over TLS with receipts | Independent of DY-TRADES; contractually authorized; operates the actual market-data endpoint |
 | X4 | Provider data-governance authority | Authorizes research use/retention/redistribution of provider data | Part of or designated by the provider; separate from the DY-TRADES operator |
@@ -85,7 +85,7 @@ Top-level fields: `schema`, `commit`, `signers`, `trusted_time`, `providers`, `t
 `{schema, commit, category, signer, nonce, issued_at, expires_at, evidence_sha256, summary, methodology}`
 
 - `schema` must equal `dy.external-evidence-envelope@1`
-- `commit` must equal the evaluated commit (`785e749...`)
+- `commit` must equal the evaluated commit (current HEAD)
 - `nonce` must be a 64-character lowercase hex string (32 bytes)
 - `issued_at` / `expires_at` must be UTC `YYYY-MM-DDTHH:MM:SSZ`, with `issued <= now < expires`
   and validity window `0 < expires - issued <= 1 day`
@@ -209,7 +209,7 @@ A trust anchor (ed25519-key or tsa-certificate) pinned in the policy, with `id`,
 
 - Separate host or network from production, dedicated to restore drills
 - No shared credentials or trust with the primary environment
-- Runs the same checked-out commit (`785e749...`)
+- Runs the same checked-out commit (the evaluated commit)
 - Restores the transferred snapshot to a new path (never overwrites a published destination)
 - Verifies `PRAGMA integrity_check = ok`, SHA-256 comparison of source vs. restored snapshot, and
   prediction lineage against the preserved source report
@@ -233,7 +233,7 @@ A trust anchor (ed25519-key or tsa-certificate) pinned in the policy, with `id`,
 
 The independent security reviewer (X2) examines, at minimum:
 
-- Source code under `nexus_ai/`, `scripts/`, `static/` at commit `785e749...`
+- Source code under `nexus_ai/`, `scripts/`, `static/` at the evaluated commit
 - Runtime behavior: the local unittest suite, sandboxed browser test, process-restart test
 - Scanner outputs: Bandit JSON and Semgrep JSON reproduced from clean checkouts
 - The process-launch boundary changes (Git identity validation, stripped child environments,
@@ -266,7 +266,7 @@ The independent security reviewer (X2) examines, at minimum:
 **Reviewer output required:** an attributable, commit-bound review record stating, for each finding,
 whether it is accepted as-is, requires remediation, or requires compensating controls, with
 justification. No blanket suppression or exclusion is permitted. The review record must be bound to
-commit `785e749...` via the `dy.external-evidence-envelope@1` schema with category `security_review`.
+the evaluated commit via the `dy.external-evidence-envelope@1` schema with category `security_review`.
 
 **Acceptance gate mapping:** `independent_security_review` passes only when the reviewer's `security_review`
 envelope verifies against the pinned trust policy and the review reports no unresolved critical/high
@@ -288,7 +288,7 @@ Once all external evidence is assembled:
 
 - `--external-policy`, `--external-evidence`, and `--external-time` are required together
 - Without them, every external gate is `INDEPENDENT VERIFICATION REQUIRED` and `phase4b_complete` is false
-- The checkout must be clean and bound to `785e749...`; collection re-verifies HEAD before and after the run
+- The checkout must be clean and bound to the evaluated commit; collection re-verifies HEAD before and after the run
 
 ---
 
