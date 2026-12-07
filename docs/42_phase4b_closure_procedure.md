@@ -1,7 +1,7 @@
 # Phase 4B Exact Closure Procedure
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `841d81b1c5c5e4809e060d4facf01f62530e8780`
+**Commit:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Step-by-step procedure from current state to completed Phase 4B acceptance.
 
@@ -278,7 +278,7 @@ someone with admin/repo access before merge.
 
 After each phase, verify:
 ```bash
-git rev-parse HEAD              # Must be 841d81b1c5c5e4809e060d4facf01f62530e8780
+git rev-parse HEAD              # Must be f46133a90b7dcaa5d88093e53321fc6a8e2ad996
 git status --short              # Must be clean (except 3 preserved docs)
 .venv/bin/python -m unittest discover -s tests  # 347 passed, 0 skipped, 0 failures
 ```

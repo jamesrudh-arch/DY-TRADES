@@ -1,7 +1,7 @@
 # Phase 4B External Acceptance Checklist
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**HEAD:** `564e73917a2bd6b80640b112382b4fe372434f0c`
+**HEAD:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
 **Engineering base commit:** `785e74994df165b537203ad66a4fc6c667fcf16d`
 **Date:** 2026-12-06 (UTC)
 **Status:** All external gates are `INDEPENDENT VERIFICATION REQUIRED`. No acceptance claimed.
