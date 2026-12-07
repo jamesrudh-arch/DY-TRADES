@@ -1,7 +1,7 @@
 # Phase 4B Remaining Authorization Requirements
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
+**Commit:** `3bbb213b69f8b586079d03efa3f0b70593d3da21`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Precisely identify every remaining external blocker, which decisions require owner
 authorization, which require an independent third party, and which can be prepared internally.
@@ -49,7 +49,7 @@ The following items are fully prepared internally and do not require external en
 
 | Item | Status | Location |
 |------|--------|----------|
-| Regression test suite (347 tests pass, 2 skipped) | Complete | `tests/` |
+| Regression test suite (347 tests pass, 0 skipped with Chromium; 1 skipped without) | Complete | `tests/` |
 | Bandit scanner output (9 LOW findings, unsuppressed) | Reproducible | `scripts/phase4b_acceptance.py --output ...` |
 | Semgrep scanner output (2 findings, unsuppressed) | Reproducible | `scripts/phase4b_acceptance.py --output ...` |
 | Walk-forward OOS evaluation | Complete | `nexus_ai/backtest.py:run_walk_forward()` |
@@ -98,7 +98,7 @@ The following acceptance criteria can be satisfied internally without external s
 | Risk/kill switch local tests | All risk tests pass | Complete |
 | Paper-only enforcement | Verified in `execution.py` and `risk.py` | Confirmed |
 
-**However:** None of these constitute external acceptance. The acceptance script requires 0 skipped tests for `regression_browser_restart`, but 2 tests are skipped due to missing browser dependencies (playwright-core, jsdom, Chromium). These are test-environment dependencies, not external spending requirements.
+**However:** None of these constitute external acceptance. The acceptance script requires 0 skipped tests for `regression_browser_restart`. With Chromium available, 347 tests pass with 0 skipped; without Chromium, 1 test (the real browser test) skips. These are test-environment dependencies, not external spending requirements.
 
 ---
 
@@ -113,7 +113,7 @@ The following acceptance criteria can be satisfied internally without external s
 | `evidence_integrity` | X6 + independent store | No |
 | `risk_kill_switch` | X2 independent assessment | No |
 | `cross_system` | All external gates complete | No |
-| `regression_browser_restart` | Local (blocked by 2 skipped tests due to missing browser deps) | Partially — local portion passes |
+| `regression_browser_restart` | Local (0 skipped with Chromium; 1 skipped without) | Partially — local portion passes |
 | `security_scan` | Independent adjudication of LOW findings | Partially — scanner output reproducible |
 
 **Bottom line: No external acceptance gate can pass without external participants. No gate can be faked or self-certified.**

@@ -1,7 +1,7 @@
 # Phase 4B Owner Decision Sheet (O1–O6)
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
+**Commit:** `3bbb213b69f8b586079d03efa3f0b70593d3da21`
 **Decision date:** 2026-12-06 (UTC)
 **Purpose:** Present each owner decision required for Phase 4B external acceptance with
 implications, choices, risks, and recommended approaches. This document does NOT make any

@@ -1,7 +1,7 @@
 # Phase 4B Exact Closure Procedure
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
+**Commit:** `3bbb213b69f8b586079d03efa3f0b70593d3da21`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Step-by-step procedure from current state to completed Phase 4B acceptance.
 
@@ -219,7 +219,7 @@ consumed nonces, trust policy.
 
 ### Step D4 — Regression/Browser/Restart Re-Confirmed
 
-- Already PASS locally (347 tests, 2 skipped due to missing browser deps)
+- Already PASS locally (347 tests, 0 skipped with Chromium)
 - Re-confirmed on clean checkout
 
 ### Step D5 — Risk/Kill Switch and Cross-System
@@ -278,7 +278,7 @@ someone with admin/repo access before merge.
 
 After each phase, verify:
 ```bash
-git rev-parse HEAD              # Must be f46133a90b7dcaa5d88093e53321fc6a8e2ad996
+git rev-parse HEAD              # Must be 3bbb213b69f8b586079d03efa3f0b70593d3da21
 git status --short              # Must be clean (except 3 preserved docs)
 .venv/bin/python -m unittest discover -s tests  # 347 passed, 0 skipped, 0 failures
 ```

@@ -1,7 +1,7 @@
 # Phase 4B Consolidated Execution Plan
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**HEAD:** `f46133a90b7dcaa5d88093e53321fc6a8e2ad996`
+**HEAD:** `3bbb213b69f8b586079d03efa3f0b70593d3da21`
 **Engineering base commit:** `785e74994df165b537203ad66a4fc6c667fcf16d`
 **Date:** 2026-12-06 (UTC)
 **Status:** Phase 4B engineering complete and frozen. External acceptance blocked on O1-O6 owner decisions and X1-X9 external participant engagement.
@@ -85,7 +85,7 @@ Phase 4B engineering is complete (347 tests pass, 0 failed, 0 skipped). All rema
 
 ### X1 — Reviewer Appointer (External Organization)
 
-**Responsibility:** Appoints X2 (independent security reviewer); issues attributable appointment bound to commit `f46133a...`.
+**Responsibility:** Appoints X2 (independent security reviewer); issues attributable appointment bound to commit `3bbb213...`.
 
 **Suitable organizations:**
 - **OSTIF** (Open Source Technology Improvement Fund) — contactus@ostif.org, cc helen@ostif.org. Managed 800+ vulnerabilities across 120+ open source projects. Audited git, curl, Jackson, slf4j, Inspektor Gadget, etc.
@@ -98,7 +98,7 @@ Phase 4B engineering is complete (347 tests pass, 0 failed, 0 skipped). All rema
 
 ### X2 — Independent Security Reviewer
 
-**Responsibility:** Assesses application security and all 11 scanner findings; signs `security_review` attestation bound to commit `f46133a...`.
+**Responsibility:** Assesses application security and all 11 scanner findings; signs `security_review` attestation bound to commit `3bbb213...`.
 
 **Requirements:**
 - Separate employer from operator; no financial interest in DY-TRADES
@@ -164,7 +164,7 @@ Phase 4B engineering is complete (347 tests pass, 0 failed, 0 skipped). All rema
 
 **Responsibility:** Runs restore drills on separate host/network with no shared credentials/trust with production.
 
-**Requirements:** Separate host or network; runs same checked-out commit (`f46133a...`); restores to new path; verifies `PRAGMA integrity_check = ok`, SHA-256 comparison, prediction lineage.
+**Requirements:** Separate host or network; runs same checked-out commit (`3bbb213...`); restores to new path; verifies `PRAGMA integrity_check = ok`, SHA-256 comparison, prediction lineage.
 
 ### X9 — Independent Restoration Witness
 
