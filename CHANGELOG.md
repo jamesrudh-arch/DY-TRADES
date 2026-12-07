@@ -1,0 +1,29 @@
+# DY-TRADES / NEXUS-AI — Changelog
+
+**Format:** Meaningful changes and milestone transitions.  
+**Branch:** arena/74bfeb06-dy-trades
+
+---
+
+## Unreleased
+
+- Persistent project memory files created: PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, RISK_REGISTER.md, DEPENDENCIES.md, TEST_EVIDENCE_INDEX.md, VISUAL_EVIDENCE_INDEX.md, CHANGELOG.md, EXECUTION_LOG.md
+
+## 2026-12-07 — Phase 4B Documentation and Configuration
+
+### Added
+- docs/35–37: Phase 4B external acceptance execution package, external participant engagement plan, independent security review engagement
+- docs/48–62: Owner decision package, provider comparison, data-rights requirements, time source comparison, trust-policy template, reviewer-appointment template, X1–X9 readiness matrix, evidence directory structure, acceptance execution checklist, PR #1 merge-readiness checklist, acceptance command reference, owner decision interface, X1–X9 engagement specifications, execution readiness report, owner decision completion package
+- verification-runs/trust-policy.json.template, reviewer-appointment.json.template, evidence-bundle/README.md, 7 category data templates
+- verification-runs/trust-policy.json (O4 approved skeleton, commit-bound to 5624c91)
+- verification-runs/reviewer-appointment.json (O5 approved skeleton, commit-bound to 5624c91)
+- .gitignore narrow exceptions for trust-policy.json and reviewer-appointment.json
+
+### Changed
+- docs/40–47: Updated commit references from f46133a to 3bbb213
+- docs/41, docs/42: Fixed test-count discrepancy (2 skipped → 0 skipped with Chromium; 1 skipped without)
+
+## Engineering Freeze
+
+**Last implementation commit:** 785e74994df165b537203ad66a4fc6c667fcf16d  
+**All subsequent commits:** Documentation and configuration only; no application code modified
