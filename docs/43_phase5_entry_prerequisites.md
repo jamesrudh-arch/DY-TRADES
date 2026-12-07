@@ -1,7 +1,7 @@
 # Phase 5 Entry Prerequisites
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `56b831e713bd99cac47cb708a3c0a45a0cddf99c`
+**Commit:** `841d81b1c5c5e4809e060d4facf01f62530e8780`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Define exactly what must be true before Phase 5 may begin.
 

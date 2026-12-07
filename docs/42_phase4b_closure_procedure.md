@@ -1,7 +1,7 @@
 # Phase 4B Exact Closure Procedure
 
 **Branch:** `arena/74bfeb06-dy-trades`
-**Commit:** `56b831e713bd99cac47cb708a3c0a45a0cddf99c`
+**Commit:** `841d81b1c5c5e4809e060d4facf01f62530e8780`
 **Date:** 2026-12-06 (UTC)
 **Purpose:** Step-by-step procedure from current state to completed Phase 4B acceptance.
 
@@ -244,7 +244,7 @@ consumed nonces, trust policy.
 ### Step E1 — Independent Reviewer Signs Off (X2)
 
 **External action:** Reviewer signs off on the acceptance report and security-review record,
-bound to commit `785e749...`.
+bound to the evaluated commit.
 
 ### Step E2 — Repository Owner Reviews PR #1
 
@@ -278,9 +278,9 @@ someone with admin/repo access before merge.
 
 After each phase, verify:
 ```bash
-git rev-parse HEAD              # Must be 56b831e713bd99cac47cb708a3c0a45a0cddf99c
+git rev-parse HEAD              # Must be 841d81b1c5c5e4809e060d4facf01f62530e8780
 git status --short              # Must be clean (except 3 preserved docs)
-.venv/bin/python -m unittest discover -s tests  # 347 passed, 2 skipped, 0 failures
+.venv/bin/python -m unittest discover -s tests  # 347 passed, 0 skipped, 0 failures
 ```
 
 ---
