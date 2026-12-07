@@ -1,0 +1,26 @@
+{
+  "schema": "dy.reviewer-appointment@1",
+  "evaluated_commit": "5624c91dd9f3095aca996e416e80e7789194d021",
+  "appointer": {
+    "organization": "<PENDING-external-organization-name>",
+    "representative_name": "<PENDING-name>",
+    "representative_role": "<PENDING-role>",
+    "date": "<PENDING-YYYY-MM-DD>",
+    "independence_statement": "<PENDING-independence-statement>"
+  },
+  "reviewer": {
+    "name": "<PENDING-reviewer-name>",
+    "organization": "<PENDING-reviewer-employer>",
+    "role": "<PENDING-role>",
+    "ed25519_public_key": "<PENDING-base64-encoded-public-key>",
+    "key_custody": "<PENDING-key-custody-description>",
+    "conflict_of_interest_disclosure": "<PENDING-signed-COI-disclosure-reference>",
+    "prior_authorship_statement": "<PENDING-prior-authorship-statement>"
+  },
+  "appointment": {
+    "date": "<PENDING-YYYY-MM-DDTHH:MM:SSZ>",
+    "scope": "independent security review of DY-TRADES Phase 4B acceptance work",
+    "commit_bound": "5624c91dd9f3095aca996e416e80e7789194d021",
+    "signature": "<PENDING-Ed25519-signature-by-appointer>"
+  }
+}
