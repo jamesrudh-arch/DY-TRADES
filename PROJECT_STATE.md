@@ -2,17 +2,37 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** f241030158eff117c9d438346b1695bf3854aa6d (matches remote origin)  
+**HEAD:** 5d1a484dbddcb5af4a7db3fc5b2b00283fb0f7f8 (matches remote origin)  
+**Tested implementation commit:** f241030158eff117c9d438346b1695bf3854aa6d  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-08 (UTC)  
 **Working tree:** Clean  
 **PR #1:** OPEN, MERGEABLE=UNKNOWN, 0 reviews (arena/74bfeb06-dy-trades → main)  
-**Phase 4B:** 1 PASS, genuine external data acquired, 7 gates BLOCKED on external dependencies  
-**Phase 5:** Paper-only engineering AUTHORIZED (six safety defects remediated); live execution prohibited  
+**Phase 4B:** 1 PASS (regression), security scan reproducible, 7 external gates BLOCKED  
+**Phase 5:** Paper-only engineering AUTHORIZED; live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)  
-**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed; NOT deployed — blocked by missing Railway credentials and browser access  
-**O6:** AUTHORIZED by owner (Phase B external engagement + spending within scope)  
-**Deployed URL:** NONE — deployment pending
+**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at f241030; NOT deployed — blocked by missing Railway credentials, NTS-KE/NTP untested from sandbox  
+**O6:** AUTHORIZED by owner (Phase B external engagement + spending within project scope)  
+**Deployed URL:** NONE — deployment pending  
+**O4/O5:** Files CONFIGURED (trust-policy.json, reviewer-appointment.json bound to f241030); owner formal approval NOT yet recorded  
+
+---
+
+## DURABLE EVIDENCE (Committed to Workspace)
+
+| Evidence | Path | Status |
+|----------|------|--------|
+| Bandit scanner output (9 LOW findings) | verification-runs/evidence-bundle/bandit-current.json | DURABLE |
+| Semgrep scanner output (0 findings) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE |
+| Unittest log (350 passed, 0 skipped, 0 failed) | verification-runs/evidence-bundle/unittest-current.log | DURABLE |
+| Acceptance baseline report | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
+| Pinned Semgrep rules (commit 8eb1ac1e) | verification-rules/ | DURABLE, digest 54b0830f... verified |
+| X2 security review package | verification-runs/x2-security-review-package.md | DURABLE |
+| X1-X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | DURABLE |
+| Binance data-rights package | verification-runs/binance-data-rights-engagement-package.md | DURABLE |
+| Kraken data-rights package | verification-runs/kraken-data-rights-engagement-package.md | DURABLE |
+| Railway deployment analysis | verification-runs/railway-deployment-alternatives.md | DURABLE |
+| OSTIF outreach draft | verification-runs/ostif-outreach-draft.md | DURABLE (NOT sent) |
 
 ---
 
@@ -21,123 +41,117 @@
 | Evidence | Source | Endpoint | Data | File | Status |
 |----------|--------|----------|------|------|--------|
 | Binance BTCUSDT klines | api.binance.com | /api/v3/klines?symbol=BTCUSDT&interval=1h&limit=140 | 140+ contiguous hourly bars, OHLCV, timestamps | verification-runs/evidence-bundle/binance_klines_raw.json | GENUINE |
-| Binance 24hr ticker | api.binance.com | /api/v3/ticker/24hr?symbol=BTCUSDT | lastPrice 47585.81, bid/ask, volume, open/close times | verification-runs/evidence-bundle/binance_ticker_24hr.json | GENUINE |
-| Binance exchangeInfo | api.binance.com | /api/v3/exchangeInfo?symbol=BTCUSDT | serverTime 1796708984301ms, rate limits (6000 wt/min), symbol status TRADING | verification-runs/evidence-bundle/binance_exchangeInfo.json | GENUINE |
+| Binance 24hr ticker | api.binance.com | /api/v3/ticker/24hr?symbol=BTCUSDT | lastPrice 47585.81, bid/ask, volume | verification-runs/evidence-bundle/binance_ticker_24hr.json | GENUINE |
+| Binance exchangeInfo | api.binance.com | /api/v3/exchangeInfo?symbol=BTCUSDT | serverTime 1796708984301ms, rate limits (6000 wt/min), symbol TRADING | verification-runs/evidence-bundle/binance_exchangeInfo.json | GENUINE |
 | Kraken XBTUSDT OHLC | api.kraken.com | /0/public/OHLC?pair=XBTUSDT&interval=60&count=140 | 140+ contiguous hourly bars, OHLC, VWAP, volume, count | verification-runs/evidence-bundle/kraken_ohlc_raw.json | GENUINE |
-| TimeNL NTS info | nts.time.nl | / | NTS RFC 8915 stratum 1 servers (ntppool1-4.time.nl), anycast stratum 2 (any.time.nl) | https://nts.time.nl/ | REACHABLE (info page) |
+| TimeNL NTS info | nts.time.nl | / | NTS RFC 8915 stratum 1 servers | https://nts.time.nl/ | REACHABLE (info page only) |
 
-**Key finding:** Binance and Kraken APIs ARE reachable via fetch_page. Genuine market data acquired from both providers.
-
----
-
-## BINANCE DATA RIGHTS CLARIFICATION (Verified)
-
-Source: https://github.com/binance/binance-public-data/issues/521
-
-Binance contributor alplabin confirmed on Dec 7, 2026:
-- Non-commercial educational use of Binance Vision data is permitted under CC BY-NC-SA 4.0 without an additional license
-- Clause 4.3 prohibits commercial exploitation but not non-commercial derivative works
-- Required attribution: "Historical market data sourced from Binance Vision (data.binance.vision), licensed under CC BY-NC-SA 4.0..."
-- No advertising, donations, sponsorship, subscriptions, paid tiers, or affiliate/referral links
-- Contact: data.license@binance.com
-
-File: verification-runs/provider-terms-analysis.md
+**Key finding:** Binance and Kraken APIs ARE reachable via fetch_page. Genuine market data acquired from both providers. Public API availability ≠ contractual data rights.
 
 ---
 
-## NTS AUTHENTICATED TIME — TECHNICAL BLOCKER
+## BANDIT FINDINGS — INDIVIDUALLY TRACEABLE (9 findings, all LOW)
 
-| Issue | Detail | Impact |
-|-------|--------|--------|
-| Python TLS key exporter | `ssl.SSLContext.export_keying_material` NOT available (Python 3.11, OpenSSL 3.0.20) | Cannot perform RFC 5705 key derivation needed for NTS-KE |
-| NTS-KE port 4460 | `openssl s_client -connect nts.time.nl:4460` → connection reset; `curl` → SSL_ERROR_SYSCALL | Cannot complete NTS-KE handshake from sandbox |
-| Chrony | Installed (4.3) but chronyd requires root; NTS-KE port blocked | Cannot run NTS client from sandbox |
-| NTP UDP 123 | Outside sandbox allowlist | Cannot complete authenticated NTP exchange |
-| TimeNL info page | https://nts.time.nl/ reachable — NTS servers operational | Protocol exchange cannot be completed from sandbox |
+| # | Tool | ID | Location | Classification | Justification |
+|---|------|-----|----------|----------------|---------------|
+| 1 | Bandit | B311 | `nexus_ai/market_data.py:145` | False Positive | Deterministic synthetic replay fixture, not cryptographic |
+| 2 | Bandit | B311 | `nexus_ai/stat_validation.py:116` | False Positive | Statistical bootstrap resampling, not secret generation |
+| 3 | Bandit | B105 | `nexus_ai/portfolio.py:358` | False Positive | Boolean gate result key, not a credential |
+| 4 | Bandit | B105 | `nexus_ai/portfolio.py:366` | False Positive | Boolean gate result key, not a credential |
+| 5 | Bandit | B105 | `nexus_ai/verification.py:124` | False Positive | Unassessed portfolio gate, changed True→False for safety |
+| 6 | Bandit | B105 | `nexus_ai/verification.py:133` | False Positive | `None` = pending risk gate, not a positive verdict |
+| 7 | Bandit | B404 | `scripts/phase4b_acceptance.py:14` | Accepted Residual Risk | Subprocess orchestrator, fixed argv, shell=False |
+| 8 | Bandit | B603 | `scripts/phase4b_acceptance.py:68` | Accepted Residual Risk | Fixed /usr/bin/git, stripped env, whitelisted args |
+| 9 | Bandit | B603 | `scripts/phase4b_acceptance.py:177` | Accepted Residual Risk | Fixed interpreter, isolated -I mode, no shell |
 
-**Resolution:** Requires deployment environment with NTS-KE (TCP 4460), NTP (UDP 123), root access for chronyd, and TLS client with key exporter support.
-
----
-
-## OSTIF INDEPENDENT SECURITY REVIEW — OUTREACH PREPARED
-
-| Item | Status | Detail |
-|------|--------|--------|
-| OSTIF contact verified | PASS | derek@ostif.org, contactus@ostif.org, helen@ostif.org (ostif.org/sponsorship/ verified) |
-| OSTIF open call active | PASS | Dec 2026–Jan 2027, responses by Mar 15 2027 |
-| Outreach email drafted | PASS | verification-runs/ostif-outreach-draft.md (NOT sent) |
-| Email sent to OSTIF | NOT DONE | Requires owner action — no email connector available |
-| Reviewer appointed (X2) | NOT ENGAGED | Awaits X1 appointment |
-| security_review envelope received | NOT ENGAGED | No externally attested reviewer evidence |
+**Full disposition:** docs/33_phase4b_scanner_findings_disposition.md  
+**No findings suppressed.** No nosec comments. No scanner exclusions.  
+**Internal classifications only — NOT independent security clearance.**
 
 ---
 
-## PROVIDER TERMS ANALYSIS — O1/O2 DECISION SUPPORT
+## SEMgrep — PASS (0 findings)
 
-| Factor | Binance | Kraken |
-|--------|---------|--------|
-| Endpoint reachable | YES | YES |
-| Genuine data acquired | YES (BTCUSDT klines) | YES (XBTUSDT OHLC) |
-| 140+ contiguous hourly bars | YES | YES |
-| Data rights terms | CC BY-NC-SA 4.0 (Vision Dataset Terms v1.0, Aug 26 2026) | Prior authorization for commercial non-personal use |
-| Commercial redistribution | Prohibited without written consent | Prohibited without prior authorization |
-| Rights contact | data.license@binance.com | marketdata@kraken.com |
-| Binance clarification | GitHub issue #521: non-commercial educational use permitted | Not yet contacted |
-
-**File:** verification-runs/provider-terms-analysis.md
-
-**O1:** Select provider host — both Binance and Kraken technically reachable with genuine data acquired. Owner must confirm contractual access.
-
-**O2:** Accept or decline provider data-rights terms. Owner must contact provider's data-governance authority and obtain written authorization.
+| Attribute | Value |
+|-----------|-------|
+| Version | 1.141.0 |
+| Rules commit | 8eb1ac1eaf0926a8b0434a68552f74edcda40db4 |
+| Rules digest | 54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3 (verified) |
+| Rules location | verification-rules/ (durable copy) |
+| Findings | 0 |
+| Targets | nexus_ai/, scripts/, static/ |
 
 ---
 
-## DEPLOYMENT — BROWSER-BASED ROUTE CONFIRMED
+## OWNER DECISIONS (O1–O6)
 
-| Component | Status | Detail |
-|-----------|--------|--------|
-| Dockerfile | COMMITTED | python:3.11-slim, binds 0.0.0.0:$PORT via deploy_proxy.py, healthcheck on /api/health |
-| Procfile | COMMITTED | web: python server + deploy_proxy.py; worker: python server |
-| deploy_proxy.py | COMMITTED | Forwards 0.0.0.0:$PORT → 127.0.0.1:8000 |
+| ID | Decision | Status | Approval Recorded? |
+|----|----------|--------|-------------------|
+| O1 | Provider host selection (Binance vs Kraken) | PENDING | No |
+| O2 | Data-rights accept/decline | PENDING | No |
+| O3 | Authenticated time source selection | PENDING | No |
+| O4 | Trust-policy format/paths | CONFIGURED (files exist) | No — owner formal approval not recorded |
+| O5 | Reviewer appointment mechanism | CONFIGURED (files exist) | No — owner formal approval not recorded |
+| O6 | Phase B proceed/decline | AUTHORIZED | Yes |
+
+**Distinction:** O4/O5 technical files are committed and bound to commit f241030, but the owner's formal decision approval is not yet recorded in the decision record (docs/40, docs/59 show all fields blank).
+
+---
+
+## PHASE 4B ACCEPTANCE MATRIX
+
+| Gate | ID | Criterion | Existing Evidence | Missing Evidence | Responsible Party | Resolution | Status |
+|------|-----|-----------|-------------------|------------------|-------------------|------------|--------|
+| Regression/browser restart | regression_browser_restart | Full suite passes without skips, real browser, process restart | 350 passed, 0 skipped, 0 failed (Chromium 143.0.7499.0) | None | Internal | None — PASS | PASS |
+| Security scan | security_scan | No unresolved high/critical; remaining independently adjudicated | Bandit 9 LOW (dispositioned), Semgrep 0 findings | Independent adjudication of LOW findings | X2 reviewer | X2 review package ready; owner sends OSTIF email | INDEPENDENT VERIFICATION REQUIRED |
+| Independent security review | independent_security_review | Independent reviewer assesses security, no unresolved critical/high | X2 review package prepared | Signed security_review envelope | X1 (OSTIF) → X2 | Owner sends outreach; OSTIF appoints X2; X2 signs envelope | BLOCKED |
+| Provider observations | provider_observations | Genuine provider observations, rights, timestamps, freshness, receipts | Genuine Binance + Kraken data acquired (140+ bars each) | Data-rights authorization envelope; TLS receipts from deployment env | X3 provider + X4 governance | Owner selects provider (O1); contacts data-governance (O2); X4 issues rights | BLOCKED |
+| Trusted time | trusted_time | Authenticated sync, source provenance, accuracy, freshness, fail-safe | TimeNL NTS info page reachable | Authenticated time evidence from deployment env (TCP 4460 + UDP 123) | X5 time service | Owner selects source (O3); deploy; test NTS-KE+NTP | BLOCKED |
+| Off-host recovery | off_host_recovery | Recovery point on independent destination, restored on isolated host | Local SQLite backup drill complete | Independent storage, isolated host, key custody, witness | X6–X9 | Owner provisions storage; X6–X9 engaged | BLOCKED |
+| Evidence integrity | evidence_integrity | Evidence binds to exact commit, independent origin review | Trust policy + appointment templates bound to f241030 | Storage + anchor envelopes from external participants | X6 + X9 | X6 provisions storage; X9 witnesses | BLOCKED |
+| Risk/kill switch | risk_kill_switch | Deterministic risk and durable kill-switch protections | Local tests pass | Independent assessment of residual risks | X2 reviewer | X2 review package ready; X2 signs envelope | BLOCKED |
+| Cross-system | cross_system | Acquisition, provenance, time, risk, recovery interoperate | Local cross-component tests pass | Full independent chain complete | All external participants | All external gates must PASS first | BLOCKED |
+| **phase4b_complete** | — | All gates PASS | — | All external gates PASS | Owner + X1–X9 | Execute Phases A–E | false |
+
+---
+
+## EXTERNAL PARTICIPANTS (X1–X9) — NEXT ACTIONS
+
+| # | Participant | Role | Next External Dependency | Owner Action | Status |
+|---|-------------|------|-------------------------|--------------|--------|
+| X1 | Reviewer appointer | Appoints X2; issues appointment bound to f241030 | Owner nominates; X1 agrees | Send OSTIF outreach email to derek@ostif.org | NOT ENGAGED |
+| X2 | Independent security reviewer | Assesses code, findings; signs security_review | X1 appoints; X2 establishes independence | None (awaits X1) | NOT ENGAGED |
+| X3 | Provider host operator | Genuine BTCUSDT/XBTUSDT observations over TLS | Owner selects provider (O1); contractual access | Complete O1; contact provider | NOT AUTHORIZED |
+| X4 | Provider data-governance | Authorizes research use/retention/redistribution | Owner accepts/declines terms (O2) | Contact data.license@binance.com or marketdata@kraken.com | NOT ENGAGED |
+| X5 | Authenticated time service | Supplies authenticated UTC (NTS RFC 8915) | Owner selects source (O3); deployment env with TCP 4460+UDP 123 | Complete O3; deploy and test | NOT ENGAGED |
+| X6 | Independent storage controller | Versioned, encrypted, retention-locked destination | Owner approves O4; storage contract | Complete O4 approval; provision storage | NOT ENGAGED |
+| X7 | Recovery key custodian | Holds recovery/decryption keys | X6 established; key distribution | None (awaits X6) | NOT ENGAGED |
+| X8 | Isolated recovery environment | Restore drills on separate host | X6/X7 established; isolated infrastructure | None (awaits X6/X7) | NOT ENGAGED |
+| X9 | Independent restoration witness | Witnesses transfer/restore; signs record | X8 completed; X2 or third-party available | None (awaits X8) | NOT ENGAGED |
+
+---
+
+## DEPLOYMENT READINESS
+
+| Component | Status | Evidence |
+|-----------|--------|----------|
+| Dockerfile | COMMITTED | python:3.11-slim, non-root user, VOLUME /data, healthcheck |
+| Procfile | COMMITTED | web + worker processes |
+| deploy_proxy.py | COMMITTED | 0.0.0.0:$PORT → 127.0.0.1:8000 forwarding |
 | requirements.txt | COMMITTED | Python stdlib only |
-| Railway browser deployment | ROUTE CONFIRMED | railway.com/new → Deploy from GitHub repo → jamesrudh-arch/DY-TRADES |
-| Railway credentials | NOT AVAILABLE | No API token, no browser access from this agent |
-| Deployed URL | NONE | Not deployed |
+| Local verification | PASSED | Server starts, proxy forwards, paper-only enforced, /api/health responds |
+| Railway browser route | CONFIRMED | railway.com/new → Deploy from GitHub repo → jamesrudh-arch/DY-TRADES |
+| Railway credentials | NOT AVAILABLE | Not provided by owner; no browser access from agent |
+| NTS-KE (TCP 4460) | UNTESTED | Connection reset from sandbox; requires deployment environment |
+| NTP (UDP 123) | UNTESTED | Outside sandbox allowlist; requires deployment environment |
+| Paper-only in deployment | PRESERVED | Unchanged application code; proxy forwards to same server |
 
 ---
 
-## Phase 4B Acceptance Gates (Final Baseline)
+## RELEASE RESTRICTIONS
 
-| Gate | ID | Status | Evidence | Blocker |
-|------|-----|--------|----------|---------|
-| Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 0 skipped (Chromium 143.0.7499.0) | None |
-| Security scan | security_scan | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW + Semgrep 0 findings (pinned rules v1.141.0, digest verified) | X2 independent adjudication needed |
-| Independent security review | independent_security_review | BLOCKED | OSTIF outreach drafted, not sent | X1/X2 not engaged; OSTIF contact confirmed |
-| Provider observations | provider_observations | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance + Kraken market data obtained; no data-rights authorization | X4 data-governance authorization needed; O1/O2 pending |
-| Trusted time | trusted_time | BLOCKED | TimeNL NTS reachable; NTS-KE+NTP blocked in sandbox | X5 not engaged; deployment environment needed |
-| Off-host recovery | off_host_recovery | BLOCKED | Local drill complete; X6–X9 not engaged | Independent storage, recovery keys, isolated host, witness |
-| Evidence integrity | evidence_integrity | BLOCKED | No storage/anchor envelopes | X6 not engaged |
-| Risk/kill switch | risk_kill_switch | BLOCKED | Local tests pass; independent assessment needed | X2 reviewer not engaged |
-| Cross-system | cross_system | BLOCKED | All external gates must pass first | Dependent on above |
-
----
-
-## Active Blockers Requiring Owner Action
-
-| ID | Blocker | Responsible | Evidence Required |
-|----|---------|-------------|-------------------|
-| O1 | Provider host selection | Owner | Binance or Kraken contractual access confirmed |
-| O2 | Data-rights accept/decline | X4 + Owner | Written provider rights terms; accept or decline |
-| O3 | Authenticated NTS sources | Owner + X5 | NTS operation verified from deployment environment |
-| O6 | Phase B proceed/decline | Owner | **AUTHORIZED** — but external participants not yet engaged |
-| Infra | Railway/Supabase/Vercel credentials | Owner | API tokens or browser-based deployment access |
-| X1–X9 | External participant engagement | Owner + X1–X9 | Signed appointments, security review, provider data, NTS, recovery |
-
----
-
-## Next Executable Actions (Owner Action Required)
-
-1. **Send OSTIF outreach email** (verification-runs/ostif-outreach-draft.md) to derek@ostif.org, cc contactus@ostif.org, helen@ostif.org — no email connector available from this agent
-2. **Contact provider data-governance** (Binance: data.license@binance.com; Kraken: marketdata@kraken.com) for O1/O2 decisions — no email connector available
-3. **Deploy via Railway browser dashboard** (railway.com/new → Deploy from GitHub repo) — credentials needed, no browser access from this agent
-4. **Complete NTS protocol exchange** from deployment environment with NTS-KE + NTP access — requires root + port 4460 + UDP 123
+- PR #1: OPEN, UNMERGED — must not be merged until Phase 4B external acceptance complete
+- Paper trading only — no real-money orders, live trading, exchange withdrawals, or real-funds testing
+- No Phase 5 implementation before Phase 4B closure and explicit owner authorization
+- No production release
+- No fabricated external evidence, reviewer appointments, provider observations, trusted timestamps, or security acceptance

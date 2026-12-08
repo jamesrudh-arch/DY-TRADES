@@ -11,8 +11,8 @@
 | O1 | Which provider host supplies genuine market observations? | PENDING | Not yet decided | — | Binance (api.binance.com) BTCUSDT /api/v3/klines AND Kraken (api.kraken.com) XBTUSDT /0/public/OHLC both reachable via fetch_page; genuine 140+ hourly bars acquired from both. Owner must confirm contractual access to at least one provider. See verification-runs/provider-terms-analysis.md for detailed terms analysis including Binance clarification from GitHub issue #521. | Yes |
 | O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Provider data-governance (X4) must authorize research use, retention, redistribution. Binance: data.license@binance.com; Kraken: marketdata@kraken.com. Rights evidence fields: provider, instrument, grantee, scope, authorized_by, valid_from, valid_until. Binance contributor confirmed on GitHub issue #521 that non-commercial educational use is permitted under CC BY-NC-SA 4.0 without additional license. | Yes |
 | O3 | Which authenticated time source(s) are trusted? | PENDING | Not yet decided | — | TimeNL NTS (nts.time.nl) reachable — stratum 1 servers ntppool1-4.time.nl, anycast any.time.nl; NTS-KE TCP 4460 + NTP UDP 123. Cloudflare HTTP 500; Meta NTS HTTP 403. Protocol exchange blocked in sandbox (no TLS key exporter in Python, port 4460 connection reset, chronyd requires root). Requires deployment environment. | Yes |
-| O4 | Trust-policy format and evidence-path configuration | CONFIGURED | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit f241030 | 2026-12-08 | Local configuration only; committed at HEAD f241030 | Yes |
-| O5 | Reviewer appointment mechanism | CONFIGURED | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit f241030 | 2026-12-08 | Local mechanism; committed at HEAD f241030; owner may not self-appoint reviewer | Yes |
+| O4 | Trust-policy format and evidence-path configuration | CONFIGURED — owner approval NOT recorded | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit f241030 | 2026-12-08 | Technical files committed and bound to commit f241030; owner formal decision approval not yet recorded | No |
+| O5 | Reviewer appointment mechanism | CONFIGURED — owner approval NOT recorded | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit f241030 | 2026-12-08 | Technical files committed and bound to commit f241030; owner formal decision approval not yet recorded | No |
 | O6 | Phase B proceed/decline | AUTHORIZED | External engagement and spending authorized within approved project scope | 2026-12-08 | Owner may nominate X1 but not self-appoint X2–X9; contracts and legal terms still require separate owner approval | Yes |
 
 ---
@@ -96,6 +96,15 @@ All six safety defects verified as FIXED in code and covered by regression tests
 | Material | File | Status |
 |----------|------|--------|
 | OSTIF outreach email draft | verification-runs/ostif-outreach-draft.md | DRAFT (NOT SENT — requires owner action; no email connector available from this agent) |
-| Provider terms analysis (Binance/Kraken) | verification-runs/provider-terms-analysis.md | ANALYZED (O1/O2 decision support with Binance clarification from GitHub issue #521) |
-| Trust policy (commit f241030) | verification-runs/trust-policy.json | CONFIGURED (placeholders for external keys) |
-| Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | CONFIGURED (placeholders for external appointment) |
+| Binance data-rights engagement package | verification-runs/binance-data-rights-engagement-package.md | PREPARED (NOT sent — requires owner action; contact data.license@binance.com) |
+| Kraken data-rights engagement package | verification-runs/kraken-data-rights-engagement-package.md | PREPARED (NOT sent — requires owner action; contact marketdata@kraken.com) |
+| Railway deployment alternatives analysis | verification-runs/railway-deployment-alternatives.md | COMPLETE (browser route confirmed; NTS-KE/NTP untested from sandbox) |
+| X2 security review package | verification-runs/x2-security-review-package.md | COMPLETE (scanner outputs, disposition, qualifications, envelope format) |
+| X1–X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | PREPARED (next actions for each participant) |
+| Trust policy (commit f241030) | verification-runs/trust-policy.json | CONFIGURED (placeholders for external keys; owner approval not recorded) |
+| Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | CONFIGURED (placeholders for external appointment; owner approval not recorded) |
+| Bandit scanner output (durable) | verification-runs/evidence-bundle/bandit-current.json | DURABLE (9 LOW findings, dispositioned) |
+| Semgrep scanner output (durable) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE (0 findings, pinned rules v1.141.0) |
+| Pinned Semgrep rules | verification-rules/ | DURABLE (commit 8eb1ac1e, digest 54b0830f... verified) |
+| Unittest log (durable) | verification-runs/evidence-bundle/unittest-current.log | DURABLE (350 passed, 0 skipped, 0 failed) |
+| Acceptance baseline (durable) | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
