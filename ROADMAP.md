@@ -2,12 +2,12 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 63fa6967a88b0bad17d793261907147f4af0692a (pushed to origin, remote matches)  
+**HEAD:** e3ecc88b336434beec6e7647cb1928cc480fc771 (pushed to origin, remote matches)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  
 **O6:** AUTHORIZED (Phase B external engagement + spending within scope)  
-**Deployed:** NOT DEPLOYED — blocked by missing Railway credentials and CLI
+**Deployed:** NOT DEPLOYED — blocked by missing Railway credentials and browser access
 
 ---
 
@@ -15,19 +15,19 @@
 
 Phase 4B is a governance closure gate, not a documentation milestone. All nine acceptance gates must PASS with genuine external evidence before PR #1 may be merged and Phase 5 may begin.
 
-### Current Status: 1 PASS, 1 INDEPENDENT VERIFICATION REQUIRED, 7 BLOCKED
+### Current Status: 1 PASS, DATA ACQUIRED (rights pending), 7 BLOCKED
 
 | Gate | ID | Status | Evidence Required | Blocker |
 |------|-----|--------|-------------------|---------|
 | Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 0 skipped (Chromium 143.0.7499.0); verified | None |
 | Security scan | security_scan | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW dispositioned; Semgrep 0 findings (pinned rules v1.141.0) verified locally | X2 independent adjudication needed |
-| Independent security review | independent_security_review | BLOCKED | X2 signed attestation bound to evaluated commit | X2 not engaged |
-| Provider observations | provider_observations | BLOCKED | X3 genuine observations (>=140 contiguous hourly BTCUSDT bars, TLS verified, receipts) | O1 not confirmed; X3 not engaged; sandbox egress blocked |
-| Trusted time | trusted_time | BLOCKED | X5 authenticated UTC from NTS sources (Cloudflare, Netnod) | O3 not verified; X5 not engaged; sandbox egress blocked |
-| Off-host recovery | off_host_recovery | BLOCKED | X8 isolated restore drill + X7 key custody + X6 storage | Local drill complete; X6–X9 not engaged |
+| Independent security review | independent_security_review | BLOCKED | X2 signed attestation bound to evaluated commit | X1/X2 not engaged; OSTIF contact confirmed |
+| Provider observations | provider_observations | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance + Kraken market data obtained; no data-rights authorization | X4 data-governance authorization needed; O1/O2 pending |
+| Trusted time | trusted_time | BLOCKED | TimeNL NTS reachable; no protocol exchange completed | X5 not engaged; NTS-KE+NTP needed from deployment env |
+| Off-host recovery | off_host_recovery | BLOCKED | Local drill complete; X6–X9 not engaged | Independent storage, recovery keys, isolated host, witness |
 | Evidence integrity | evidence_integrity | BLOCKED | X6 storage + trust anchor + independent provenance | X6 not engaged |
 | Risk/kill switch | risk_kill_switch | BLOCKED | Independent assessment of residual risks | X2 not engaged |
-| Cross-system | cross_system | BLOCKED | All external gates complete + integrated acceptance | All external gates BLOCKED |
+| Cross-system | cross_system | BLOCKED | All external gates must pass first | Dependent on above |
 
 ---
 
@@ -51,12 +51,21 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | Backend | Python 3.11 stdlib HTTP server (`nexus_ai.server`) | API, paper trading engine, journal | Configured |
 | Deployment proxy | `deploy_proxy.py` | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Verified locally |
 | Frontend | Static PWA (`static/index.html`, `dashboard.js`) | Dashboard UI | Committed |
-| Platform | Railway | Backend hosting | Config ready; CLI not installable; credentials needed |
+| Platform | Railway | Backend hosting | Config ready; CLI not installable; browser-based deployment possible via railway.com/new; credentials needed |
 | Database | SQLite file on Railway persistent volume | Paper ledger | Config ready |
 | Auth | Staging token files (reader/operator) | API access control | Configured |
 | CI/CD | GitHub Actions (`.github/workflows/phase4b-verification.yml`) | Automated checks | Configured |
 
-**Deployment blocker:** Railway CLI cannot be installed from sandbox (GitHub releases blocked by TLS error; codeload serves source not binary; no Rust compiler). No credentials available. Owner must provide Railway API token or authorize browser-based deployment.
+**Browser-based deployment route confirmed:**
+1. Navigate to `https://railway.com/new` in a browser
+2. Select "Deploy from GitHub repo"
+3. Choose `jamesrudh-arch/DY-TRADES` repository
+4. Railway auto-detects Python app, reads Procfile/Dockerfile
+5. Configure environment variables via dashboard
+6. Generate public domain for HTTPS access
+7. Add persistent volume for SQLite database
+
+**Blocker:** No Railway API credentials; no browser-based interactive deployment from this agent.
 
 ---
 
@@ -64,11 +73,11 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 
 | ID | Decision | Status | Required From | Evidence Needed |
 |----|----------|--------|---------------|-----------------|
-| O1 | Provider host selection (Binance BTCUSDT) | PENDING | Owner | Evidence of authorized contractual access to api.binance.com for BTCUSDT /api/v3/klines |
+| O1 | Provider host selection (Binance/Kraken) | PENDING | Owner | Both providers reachable; genuine data acquired; owner must confirm contractual access |
 | O2 | Data-rights accept/decline | PENDING | X4 (provider) + Owner | Actual provider rights terms; accept or decline |
-| O3 | Authenticated time source selection | PENDING | Owner + X5 | Verified NTS operation from deployment environment |
-| O4 | Trust-policy format/paths | APPROVED | Owner | Committed at HEAD 1f411416 |
-| O5 | Reviewer appointment mechanism | APPROVED | Owner | Committed at HEAD 1f411416 |
+| O3 | Authenticated time source selection | PENDING | Owner + X5 | TimeNL NTS reachable; protocol exchange needed from deployment environment |
+| O4 | Trust-policy format/paths | CONFIGURED | Owner | verification-runs/trust-policy.json updated to commit e3ecc88 |
+| O5 | Reviewer appointment mechanism | CONFIGURED | Owner | verification-runs/reviewer-appointment.json updated to commit e3ecc88 |
 | O6 | Phase B proceed/decline | AUTHORIZED | Owner | Authorized |
 
 ---
@@ -78,19 +87,17 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | Milestone | Scope | Status |
 |-----------|-------|--------|
 | R0–R7 | Core platform, engine, research, risk, memory | Partially implemented |
-| R8 | Broker/exchange sandbox integrations | Blocked by O1/O3 |
-| R9 | iPhone control centre | Not started — visual evidence blocked (no device/browser) |
+| R8 | Broker/exchange sandbox integrations | Blocked by O1/O2 (provider rights) |
+| R9 | iPhone control centre | Not started — visual evidence blocked |
 | R10 | Full-system integration | Not started |
-| R11 | Security, resilience, operations | Partially complete (Bandit done, Semgrep done) |
+| R11 | Security, resilience, operations | Partially complete (Bandit done, Semgrep done, X2 pending) |
 | R12 | Final release and handover | Not started |
 
 **Shortest path to Phase 4B closure:**
-1. Owner provides Railway API token or connects Railway app for deployment
-2. Deploy application to Railway; verify public HTTPS endpoint
-3. Owner confirms O1 (Binance contractual access evidence)
-4. Owner obtains O2 terms from X4 and accepts/declines
-5. Owner verifies O3 (NTS connectivity from deployment environment)
-6. Phase B engagement: X1 nominated → X2 appointed → X3–X9 engaged
-7. Phase C evidence generation: all 7 categories with signed envelopes
-8. Phase D acceptance execution: all 9 gates PASS
-9. Phase E: X2 signs off, owner authorizes merge, PR #1 merged, merge commit verified
+1. Owner contacts OSTIF (derek@ostif.org) for X1/X2 security reviewer appointment
+2. Owner obtains data-rights authorization from Binance/Kraken (X4) — genuine data already acquired
+3. Owner completes NTS protocol exchange with TimeNL or other source (X5)
+4. Owner deploys via Railway browser dashboard (railway.com/new)
+5. Phase C evidence generation: signed envelopes from X2, X4, X5, X6–X9
+6. Phase D acceptance execution: all 9 gates PASS
+7. Phase E: X2 signs off, owner authorizes merge, PR #1 merged

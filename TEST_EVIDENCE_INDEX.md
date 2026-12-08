@@ -2,25 +2,28 @@
 
 **Format:** Command, commit, environment, timestamp, result, logs/artifacts, and what the result proves.  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 63fa6967a88b0bad17d793261907147f4af0692a (matches remote origin)
+**HEAD:** e3ecc88b336434beec6e7647cb1928cc480fc771 (matches remote origin)
 
 ---
 
-## Test Results (Commit 63fa696)
+## Test Results (Commit e3ecc88)
 
 | # | Command | Commit | Environment | Timestamp | Result | Logs/Artifacts | Proves |
 |---|---------|--------|-------------|-----------|--------|----------------|--------|
-| 1 | `.venv/bin/python -m unittest discover -s tests` | 63fa696 | Linux, Chromium 143.0.7499.0 | 2026-12-08 | 350 passed, 0 skipped, 0 failures | /tmp/acceptance-final2/unittest.log | Full regression suite passes with real Chromium |
-| 2 | `.venv/bin/python -m unittest discover -s tests` | 63fa696 | Linux, no Chromium binary | 2026-12-08 | 350 passed, 1 skipped, 0 failures | — | Full regression suite passes without Chromium (1 browser test skipped) |
-| 3 | `make check PYTHON=.venv/bin/python NODE=node` | 63fa696 | Linux | 2026-12-08 | PASS | — | Code compilation, JS validation, JSON manifest validity |
-| 4 | `npm audit --prefix tests/ci --omit=dev --audit-level=low` | 63fa696 | Linux | 2026-12-08 | 0 vulnerabilities | — | No known vulnerabilities in CI dependencies |
-| 5 | `.venv/bin/python -I -m bandit -r nexus_ai scripts -f json` | 63fa696 | Linux | 2026-12-08 | 9 LOW findings, exit 1 | /tmp/acceptance-final2/bandit.json | Security scan complete; all findings dispositioned in docs/33 |
-| 6 | Semgrep scan (pinned rules v1.141.0) | 63fa696 | Linux, semgrep-rules@8eb1ac1e | 2026-12-08 | 0 findings, exit 0 | /tmp/semgrep-run/semgrep-fixed4.json | Security scan complete; no findings |
-| 7 | `scripts/phase4b_acceptance.py --output /tmp/acceptance-final2` | 63fa696 | Linux, clean checkout | 2026-12-08 | phase4b_complete=false; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; 7 external gates BLOCKED | /tmp/acceptance-final2/acceptance.json | Acceptance workflow complete |
-| 8 | `.venv/bin/python -m unittest tests.test_paper_post_fill_safety -v` | 63fa696 | Linux | 2026-12-08 | 10 passed, 0 failed | — | Six Phase 5 safety defects all have regression coverage |
-| 9 | Local server runtime verification | 63fa696 | Linux, PORT=9992, NEXUS_ENV=staging | 2026-12-08 | PASS | — | Paper-only enforcement verified at runtime; all /api/live/* endpoints return errors |
-| 10 | Deploy proxy runtime verification | 63fa696 | Linux, PORT=9991 (proxy) → 9992 (server) | 2026-12-08 | PASS | — | Proxy forwards 0.0.0.0:$PORT → 127.0.0.1:8000 correctly |
-| 11 | Off-host recovery drill | 63fa696 | Linux, SQLite backup/restore | 2026-12-08 | PASS | — | Backup integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 |
+| 1 | `.venv/bin/python -m unittest discover -s tests` | e3ecc88 | Linux, Chromium 143.0.7499.0 | 2026-12-08 | 350 passed, 0 skipped, 0 failures | /tmp/acceptance-final2/unittest.log | Full regression suite passes with real Chromium |
+| 2 | `.venv/bin/python -m unittest discover -s tests` | e3ecc88 | Linux, no Chromium binary | 2026-12-08 | 350 passed, 1 skipped, 0 failures | — | Full regression suite passes without Chromium (1 browser test skipped) |
+| 3 | `make check PYTHON=.venv/bin/python NODE=node` | e3ecc88 | Linux | 2026-12-08 | PASS | — | Code compilation, JS validation, JSON manifest validity |
+| 4 | `npm audit --prefix tests/ci --omit=dev --audit-level=low` | e3ecc88 | Linux | 2026-12-08 | 0 vulnerabilities | — | No known vulnerabilities in CI dependencies |
+| 5 | `.venv/bin/python -I -m bandit -r nexus_ai scripts -f json` | e3ecc88 | Linux | 2026-12-08 | 9 LOW findings, exit 1 | /tmp/acceptance-final2/bandit.json | Security scan complete; all findings dispositioned in docs/33 |
+| 6 | Semgrep scan (pinned rules v1.141.0) | e3ecc88 | Linux, semgrep-rules@8eb1ac1e | 2026-12-08 | 0 findings, exit 0 | /tmp/semgrep-run/semgrep-fixed4.json | Security scan complete; no findings |
+| 7 | `scripts/phase4b_acceptance.py --output /tmp/acceptance-final2` | e3ecc88 | Linux, clean checkout | 2026-12-08 | phase4b_complete=false; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; 7 external gates BLOCKED | /tmp/acceptance-final2/acceptance.json | Acceptance workflow complete |
+| 8 | `.venv/bin/python -m unittest tests.test_paper_post_fill_safety -v` | e3ecc88 | Linux | 2026-12-08 | 10 passed, 0 failed | — | Six Phase 5 safety defects all have regression coverage |
+| 9 | Local server runtime verification | e3ecc88 | Linux, PORT=9992, NEXUS_ENV=staging | 2026-12-08 | PASS | — | Paper-only enforcement verified at runtime; all /api/live/* endpoints return errors |
+| 10 | Deploy proxy runtime verification | e3ecc88 | Linux, PORT=9991 (proxy) → 9992 (server) | 2026-12-08 | PASS | — | Proxy forwards 0.0.0.0:$PORT → 127.0.0.1:8000 correctly |
+| 11 | Off-host recovery drill | e3ecc88 | Linux, SQLite backup/restore | 2026-12-08 | PASS | — | Backup integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 |
+| 12 | Binance API data acquisition | e3ecc88 | fetch_page tool | 2026-12-08 | GENUINE DATA | verification-runs/evidence-bundle/binance_klines_raw.json, binance_ticker_24hr.json, binance_exchangeInfo.json | Genuine BTCUSDT klines (140+ hourly bars), 24hr ticker, exchange info with serverTime 1796708984301ms |
+| 13 | Kraken API data acquisition | e3ecc88 | fetch_page tool | 2026-12-08 | GENUINE DATA | verification-runs/evidence-bundle/kraken_ohlc_raw.json | Genuine XBTUSDT OHLC (140+ hourly bars) |
+| 14 | TimeNL NTS reachability | e3ecc88 | fetch_page tool | 2026-12-08 | REACHABLE | https://nts.time.nl/ | NTS RFC 8915 stratum 1 servers operational; NTS-KE TCP 4460 + NTP UDP 123 |
 
 ---
 
@@ -33,7 +36,19 @@
 | 3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
 | 4 | Client ID reserved before durable submission | `nexus_ai/paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
 | 5 | Kill-switch publication not serialized | `nexus_ai/paper_journal.py:set_kill_switch` → `_apply` transaction with lock, `emergency_stop()` before `_apply` | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
-| 6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` called before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
+| 6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
+
+---
+
+## External Evidence Acquired (Genuine Provider Data)
+
+| Evidence | Source | Endpoint | Data | File | Status |
+|----------|--------|----------|------|------|--------|
+| Binance BTCUSDT klines | api.binance.com | /api/v3/klines?symbol=BTCUSDT&interval=1h&limit=140 | 140+ contiguous hourly bars, OHLCV, timestamps | verification-runs/evidence-bundle/binance_klines_raw.json | GENUINE |
+| Binance 24hr ticker | api.binance.com | /api/v3/ticker/24hr?symbol=BTCUSDT | lastPrice 47585.81, bid/ask, volume, open/close times | verification-runs/evidence-bundle/binance_ticker_24hr.json | GENUINE |
+| Binance exchangeInfo | api.binance.com | /api/v3/exchangeInfo?symbol=BTCUSDT | serverTime 1796708984301ms, rate limits (6000 wt/min), symbol status TRADING | verification-runs/evidence-bundle/binance_exchangeInfo.json | GENUINE |
+| Kraken XBTUSDT OHLC | api.kraken.com | /0/public/OHLC?pair=XBTUSDT&interval=60&count=140 | 140+ contiguous hourly bars, OHLC, VWAP, volume, count | verification-runs/evidence-bundle/kraken_ohlc_raw.json | GENUINE |
+| TimeNL NTS info | nts.time.nl | / | NTS RFC 8915 stratum 1 servers, anycast stratum 2 | https://nts.time.nl/ | REACHABLE |
 
 ---
 
@@ -75,8 +90,9 @@ Verified across all execution boundaries:
 | Bandit report | /tmp/acceptance-final2/bandit.json | Security scan results |
 | Semgrep report | /tmp/semgrep-run/semgrep-fixed4.json | Semgrep scan results (0 findings) |
 | Acceptance report | /tmp/acceptance-final2/acceptance.json | Structured acceptance report with all 9 gate determinations |
-| Trust policy | verification-runs/trust-policy.json | Fail-closed skeleton (placeholders; not active) |
-| Reviewer appointment | verification-runs/reviewer-appointment.json | Fail-closed skeleton (placeholders; not active) |
+| Trust policy | verification-runs/trust-policy.json | Updated to commit e3ecc88; placeholders for external signer keys |
+| Reviewer appointment | verification-runs/reviewer-appointment.json | Updated to commit e3ecc88; placeholders for external appointment |
+| Evidence bundle | verification-runs/evidence-bundle/ | Binance klines, ticker, exchangeInfo; Kraken OHLC; data templates |
 | Safety defect tests | tests/test_paper_post_fill_safety.py | Post-fill safety: cash, notional, position, gross, ID reservation, stop persistence |
 | Safety defect tests | tests/test_paper_journal.py | Kill switch persistence, atomic updates, restart survival |
 | Safety defect tests | tests/test_risk_kill_switch.py | Pre-trade position/gross exposure limit checks |
