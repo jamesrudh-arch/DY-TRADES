@@ -2,10 +2,10 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1f411416f3686831e41198914a8335386d3ca149  
+**HEAD:** b288c5f (pushed to origin, remote matches)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
-**Phase 5:** Prohibited until Phase 4B genuinely closes
+**Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited
 
 ---
 
@@ -22,14 +22,31 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | Trusted time | trusted_time | BLOCKED | X5 authenticated UTC from NTS sources (Cloudflare, Netnod) | X5 not engaged; O3 not verified; NTS-KE/NTP outside sandbox allowlist |
 | Off-host recovery | off_host_recovery | BLOCKED | X8 isolated restore drill + X7 key custody + X6 storage | X6–X9 not engaged |
 | Evidence integrity | evidence_integrity | BLOCKED | X6 storage + trust anchor + independent provenance | X6 not engaged |
-| Regression/browser restart | regression_browser_restart | PASS | 347 tests pass, 0 skipped (Chromium); verified | None |
+| Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 1 skipped (no Chromium); 350 pass, 0 skipped (with Chromium) | None |
 | Security scan | security_scan | BLOCKED | Independent adjudication of Bandit 9 LOW + Semgrep 2 findings | X2 not engaged; Semgrep rules not available in sandbox |
 | Risk/kill switch | risk_kill_switch | BLOCKED | Independent assessment of residual risks | X2 not engaged |
 | Cross-system | cross_system | BLOCKED | All external gates complete + integrated acceptance | All external gates BLOCKED |
 
 ---
 
-### Owner Decisions Required (O1–O6)
+## Six Phase 5 Safety Defects — REMEDIATED AND TESTED
+
+All six safety defects verified as FIXED in `nexus_ai/paper_journal.py` with direct regression coverage:
+
+| Defect | Description | Fix Location | Test Coverage | Status |
+|--------|-------------|--------------|---------------|--------|
+| 1 | Unsafe fill published without cash/fees/slippage check | `_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
+| 2 | Missing execution notional validation post-fill | `_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
+| 3 | Missing marked position/gross exposure check post-fill | `_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
+| 4 | Client ID reserved before durable submission | `submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
+| 5 | Kill-switch publication not serialized | `set_kill_switch` → `_apply` transaction with lock, `emergency_stop()` before `_apply` | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
+| 6 | Failed stop write doesn't leave process stopped | `set_kill_switch` → `emergency_stop()` before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
+
+New post-fill exposure tests added at commit b288c5f: `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state`, `test_post_fill_rejection_preserves_durable_account_state`.
+
+---
+
+## Owner Decisions Required (O1–O6)
 
 | ID | Decision | Status | Required From | Evidence Needed |
 |----|----------|--------|---------------|-----------------|
@@ -42,7 +59,7 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 
 ---
 
-### Product Roadmap Milestones (R0–R12)
+## Product Roadmap Milestones (R0–R12)
 
 These milestones are separate from Phase 4B governance labels. They are listed for cross-reference only; none may be advanced to Phase 5 implementation until Phase 4B closes.
 

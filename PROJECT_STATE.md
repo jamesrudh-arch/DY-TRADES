@@ -2,13 +2,13 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** eaff9b39f0cbc7313b0605958f584d8574d8a7cb (matches remote origin)  
+**HEAD:** b288c5f (matches remote origin)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-07 (UTC)  
 **Working tree:** Clean  
 **PR #1:** OPEN, MERGEABLE, UNSTABLE, 0 reviews (arena/74bfeb06-dy-trades → main)  
 **Phase 4B:** Internally complete, externally blocked  
-**Phase 5:** Paper-only engineering AUTHORIZED (six safety defects remediated)  
+**Phase 5:** Paper-only engineering AUTHORIZED (six safety defects remediated); live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)
 
 ---
@@ -16,14 +16,16 @@
 ## Current Status
 
 Phase 4B engineering is complete and frozen. All internally controllable requirements are satisfied:
-- 347 tests pass (0 skipped with Chromium 143.0.7499.0; 1 skipped without)
+
+- **350 tests pass** (0 skipped with Chromium 143.0.7499.0; 1 skipped without)
+- **3 new post-fill exposure tests** added at commit b288c5f covering `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT`, and post-fill rejection state preservation
 - Bandit 9 LOW findings, all dispositioned, unsuppressed
 - npm audit: 0 vulnerabilities
 - make check: PASS
 - O4 trust-policy configuration committed
 - O5 reviewer-appointment mechanism committed
-- Six Phase 5 safety defects remediated and tested (see TEST_EVIDENCE_INDEX.md)
-- Persistent project memory files created and committed (PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, RISK_REGISTER.md, DEPENDENCIES.md, TEST_EVIDENCE_INDEX.md, VISUAL_EVIDENCE_INDEX.md, CHANGELOG.md, EXECUTION_LOG.md)
+- Six Phase 5 safety defects remediated and tested (see REQUIREMENTS_TRACEABILITY.md)
+- Persistent project memory files created and committed (10 files)
 
 Phase 4B external acceptance is blocked on four owner decisions (O1–O3, O6) that require external information or authorization:
 - O1: Binance BTCUSDT contractual access evidence (owner)

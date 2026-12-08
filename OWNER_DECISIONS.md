@@ -11,8 +11,8 @@
 | O1 | Which provider host supplies genuine market observations? | PENDING | Binance BTCUSDT selected conditionally | — | Contractual access to api.binance.com for BTCUSDT /api/v3/klines; research eligibility must be confirmed | Yes (conditional) |
 | O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Actual provider terms from X4 covering research, retention, redistribution; valid_from <= now < valid_until | Yes |
 | O3 | Which authenticated time source(s) are trusted? | PENDING | Cloudflare (time.cloudflare.com) and Netnod (nts.netnod.se) selected conditionally | — | NTS RFC 8915 authenticated UTC; offset within bound; multiple sources for disagreement detection | Yes (conditional) |
-| O4 | Trust-policy format and evidence-path configuration | APPROVED | verification-runs/trust-policy.json, verification-runs/evidence-bundle/, schema dy.external-evidence-policy@1 | 2026-12-07 | Local configuration only; committed at HEAD eaff9b39 | Yes |
-| O5 | Reviewer appointment mechanism | APPROVED | Signed appointment record at verification-runs/reviewer-appointment.json | 2026-12-07 | Local mechanism; committed at HEAD eaff9b39; owner may not self-appoint reviewer | Yes |
+| O4 | Trust-policy format and evidence-path configuration | APPROVED | verification-runs/trust-policy.json, verification-runs/evidence-bundle/, schema dy.external-evidence-policy@1 | 2026-12-07 | Local configuration only; committed at HEAD b288c5f | Yes |
+| O5 | Reviewer appointment mechanism | APPROVED | Signed appointment record at verification-runs/reviewer-appointment.json | 2026-12-07 | Local mechanism; committed at HEAD b288c5f; owner may not self-appoint reviewer | Yes |
 | O6 | Proceed to Phase B external participant engagement? | NOT AUTHORIZED | External spending and contractual commitments NOT authorized | — | Owner may nominate X1 but not self-appoint X2–X9 | Yes |
 
 ---
@@ -24,8 +24,8 @@ All six safety defects verified as FIXED in code and covered by regression tests
 | Defect | Description | Fix Verified | Test Coverage |
 |--------|-------------|--------------|---------------|
 | 1 | Unsafe fill published without cash/fees/slippage check | `paper_journal.py:_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` |
-| 2 | Missing execution notional validation post-fill | `paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit` |
-| 3 | Missing marked position/gross exposure check post-fill | `paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | Code fix in place; pre-trade risk gate tested in `test_risk_kill_switch.py` |
+| 2 | Missing execution notional validation post-fill | `paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` |
+| 3 | Missing marked position/gross exposure check post-fill | `paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` |
 | 4 | Client ID reserved before durable submission | `paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` succeeds | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` |
 | 5 | Kill-switch publication not serialized | `paper_journal.py:set_kill_switch` → `_apply` transaction with lock, `emergency_stop()` before `_apply` | `test_kill_updates_policy_and_durable_state_atomically` |
 | 6 | Failed stop write doesn't leave process stopped | `paper_journal.py:set_kill_switch` → `emergency_stop()` called before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` |

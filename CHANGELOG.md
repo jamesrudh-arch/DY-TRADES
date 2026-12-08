@@ -8,6 +8,12 @@
 ## Unreleased
 
 - Persistent project memory files created: PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, RISK_REGISTER.md, DEPENDENCIES.md, TEST_EVIDENCE_INDEX.md, VISUAL_EVIDENCE_INDEX.md, CHANGELOG.md, EXECUTION_LOG.md
+- Post-fill exposure regression tests added to tests/test_paper_post_fill_safety.py:
+  - test_post_fill_position_limit_rejects_and_preserves_state — POST_FILL_POSITION_LIMIT via _validate_filled_state
+  - test_post_fill_gross_exposure_limit_rejects_and_preserves_state — POST_FILL_GROSS_EXPOSURE_LIMIT via _validate_filled_state
+  - test_post_fill_rejection_preserves_durable_account_state — post-fill rejection preserves durable account state
+
+## 2026-12-07 — Phase 4B Documentation and Configuration
 
 ## 2026-12-07 — Phase 4B Documentation and Configuration
 

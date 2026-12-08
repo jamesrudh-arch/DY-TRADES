@@ -3,7 +3,7 @@
 **Format:** Every requirement mapped to design, code, test, evidence, and status.  
 **Status values:** PROPOSED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, SANDBOX-VERIFIED, VISUALLY-VERIFIED, BLOCKED, UNVERIFIED, PASS, FAIL, DEFERRED  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1f411416f3686831e41198914a8335386d3ca149
+**HEAD:** b288c5f (pushed to origin, remote matches)
 
 ---
 
@@ -36,17 +36,31 @@
 
 ---
 
+## Phase 5 Safety Defect Remediation (Six Defects — All Fixed)
+
+| Defect ID | Description | Code Location | Test | Status |
+|-----------|-------------|---------------|------|--------|
+| S1 | Unsafe fill published without cash/fees/slippage check | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `tests/test_paper_post_fill_safety.py::test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
+| S2 | Missing execution notional validation post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `tests/test_paper_post_fill_safety.py::test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
+| S3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `tests/test_paper_post_fill_safety.py::test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
+| S4 | Client ID reserved before durable submission | `nexus_ai/paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `tests/test_paper_post_fill_safety.py::test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
+| S5 | Kill-switch publication not serialized | `nexus_ai/paper_journal.py:set_kill_switch` → `_apply` transaction with lock | `tests/test_paper_post_fill_safety.py::test_kill_updates_policy_and_durable_state_atomically` | FIXED |
+| S6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` before `_apply` | `tests/test_paper_post_fill_safety.py::test_failed_stop_persistence_blocks_pending_fills` | FIXED |
+
+---
+
 ## Internal Quality Results (Preserved — No Re-Audit Without Change Evidence)
 
 | Check | Tool | Result | Status | Evidence Location |
 |-------|------|--------|--------|-------------------|
-| Unit tests | unittest | 347 passed, 0 skipped, 0 failures (Chromium 143.0.7499.0) | PASS | docs/evidence/phase4b-continuation/ |
-| Unit tests (no Chromium) | unittest | 347 passed, 1 skipped | PASS | docs/evidence/phase4b-continuation/ |
+| Unit tests | unittest | 350 passed, 1 skipped, 0 failures (no Chromium) | PASS | docs/evidence/phase4b-continuation/ |
+| Unit tests (with Chromium) | unittest | 350 passed, 0 skipped, 0 failures | PASS | docs/evidence/phase4b-continuation/ |
+| Post-fill safety tests | unittest | 10 passed, 0 failed | PASS | tests/test_paper_post_fill_safety.py |
 | Security scan | Bandit | 9 LOW findings, all dispositioned, unsuppressed | PASS | docs/33_phase4b_scanner_findings_disposition.md |
 | Dependency scan | npm audit | 0 vulnerabilities | PASS | — |
 | Code validation | make check | compileall, node --check, json.tool PASS | PASS | — |
-| Paper-only enforcement | Source inspection | paper_only=True, LiveNotArmed, live_trading_enabled=False | PASS | nexus_ai/execution.py, nexus_ai/risk.py |
-| Phase 5 code absence | grep across nexus_ai/, scripts/, tests/ | Zero matches | PASS | — |
+| Paper-only enforcement | Source inspection | paper_only=True, LiveNotArmed, live_trading_enabled=False | PASS | nexus_ai/execution.py, nexus_ai/risk.py, nexus_ai/paper_journal.py |
+| Phase 5 code absence | grep across nexus_ai/, scripts/, tests/ | Zero matches for live trading code | PASS | — |
 
 ---
 

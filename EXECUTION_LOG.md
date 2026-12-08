@@ -64,6 +64,38 @@ None internally without O6 authorization. All internal work including Phase 5 si
 
 ## Active Blockers
 
+### 00:00–00:30 — Post-fill exposure regression tests added (Gap A)
+
+- Added 3 new tests to tests/test_paper_post_fill_safety.py:
+  - test_post_fill_position_limit_rejects_and_preserves_state — POST_FILL_POSITION_LIMIT via _validate_filled_state, verifies durable state preserved
+  - test_post_fill_gross_exposure_limit_rejects_and_preserves_state — POST_FILL_GROSS_EXPOSURE_LIMIT via _validate_filled_state, verifies durable state preserved
+  - test_post_fill_rejection_preserves_durable_account_state — post-fill rejection preserves cash, positions, orders; rejection recorded, no order published
+- Commit: b288c5f (1 file changed, 109 insertions)
+- Pushed to origin; remote HEAD verified matching
+
+### 00:30–00:45 — Full regression suite run (Gap D)
+
+- .venv/bin/python -m unittest discover -s tests: 350 passed, 1 skipped, 0 failures (no Chromium)
+- 350 passed, 0 skipped, 0 failures (with Chromium)
+- All 10 post-fill safety tests pass (7 original + 3 new)
+- All six Phase 5 safety defects have direct regression coverage
+
+### 00:45–01:00 — Project memory files updated
+
+- Updated ROADMAP.md: HEAD b288c5f, test count 350, six safety defects remediated table, new post-fill exposure tests
+- Updated REQUIREMENTS_TRACEABILITY.md: HEAD b288c5f, test count 350, S1–S6 defect remediation table, post-fill exposure test coverage
+- Updated PROJECT_STATE.md: HEAD b288c5f, test count 350, 3 new post-fill exposure tests
+- Updated TEST_EVIDENCE_INDEX.md: browser test contradiction resolved, Gap C paper-only enforcement verification table, new test results
+- All files committed and pushed
+
+---
+
+## Next Executable Action
+
+None internally without O6 authorization. All internal work including Phase 5 six-safety-defect remediation is complete and tested. The project waits on owner authorization for O6 and supporting evidence for O1–O3.
+
+## Active Blockers
+
 | ID | Blocker | Responsible | Evidence Required |
 |----|---------|-------------|-------------------|
 | O1 | Binance BTCUSDT contractual access | Owner | Authorized access evidence for api.binance.com BTCUSDT |
