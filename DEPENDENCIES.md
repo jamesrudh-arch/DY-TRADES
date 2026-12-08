@@ -1,7 +1,7 @@
 # DY-TRADES / NEXUS-AI — Dependency Register
 
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1f411416f3686831e41198914a8335386d3ca149  
+**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c  
 **Format:** Each external resource, account, provider, reviewer, permission, quote, device or environment required and exact acquisition route.
 
 ---
@@ -18,6 +18,10 @@
 | Reviewer-appointment template | verification-runs/reviewer-appointment.json.template | Satisfied | Template exists; active file committed with placeholders |
 | Chromium binary | 143.0.7499.0 | Satisfied | Sandbox enabled, web security enabled |
 | Node.js | node --check | Satisfied | Dashboard and service worker validation |
+| Dockerfile | Dockerfile | Satisfied | Railway deployment configuration |
+| Deploy proxy | deploy_proxy.py | Satisfied | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 |
+| Procfile | Procfile | Satisfied | Railway process definition |
+| requirements.txt | requirements.txt | Satisfied | Stdlib only, no third-party runtime deps |
 
 ## External Dependencies (Not Yet Started)
 
@@ -34,6 +38,21 @@
 | X9 Independent restoration witness | Independent third party | Witness designated | NOT ENGAGED | Signed restoration record bound to evaluated commit |
 | Semgrep rules | semgrep/semgrep-rules@8eb1ac1e | Pinned rules obtained externally | NOT AVAILABLE (sandbox egress blocked) | DY_SEMGREP_RULES env var pointing to pinned rules |
 | Binance contractual access | Binance | Owner establishes contractual access | NOT CONFIRMED | Evidence of authorized access for BTCUSDT market data |
+| Railway account | Railway platform | Owner established account; credentials not provided | NOT CONFIGURED | API token, project ID, deployment region |
+| Supabase account | Supabase platform | Owner established account; credentials not provided | NOT CONFIGURED | API key, project URL, service role key |
+| Vercel account | Vercel platform | Owner established account; credentials not provided | NOT CONFIGURED | API token, project ID, domain |
+
+## Deployment Infrastructure (Ready)
+
+| Component | Technology | Purpose | Status |
+|-----------|------------|---------|--------|
+| Backend | Python 3.11 stdlib HTTP server (nexus_ai.server) | API, paper trading engine, journal | Configured |
+| Deployment proxy | deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Committed |
+| Frontend | Static PWA (static/index.html, dashboard.js) | Dashboard UI | Committed |
+| Platform | Railway | Backend hosting | Config ready; credentials needed |
+| Database | SQLite file on Railway persistent volume | Paper ledger | Config ready |
+| Auth | Staging token files (reader/operator) | API access control | Configured |
+| CI/CD | GitHub Actions (.github/workflows/phase4b-verification.yml) | Automated checks | Configured |
 
 ## Sandbox Restrictions
 
@@ -44,3 +63,5 @@
 | NTP (UDP 123) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | Semgrep rule download | TLS EOF to semgrep.dev | Security scan cannot complete in sandbox |
 | GitHub API | 403 for code scanning/secrets/branch protection | Cannot self-verify PR branch protection |
+| No CLI tools | railway, supabase, vercel CLIs not installed | Cannot deploy without credentials + CLI installation |
+| No credentials | Railway/Supabase/Vercel account credentials not in environment | Cannot authenticate to deployment platforms |

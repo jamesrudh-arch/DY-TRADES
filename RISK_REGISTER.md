@@ -1,7 +1,7 @@
 # DY-TRADES / NEXUS-AI — Risk Register
 
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1f411416f3686831e41198914a8335386d3ca149  
+**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c  
 **Format:** Risk ID, category, description, likelihood, impact, mitigation, owner, status
 
 ---
@@ -10,17 +10,17 @@
 
 | Risk ID | Category | Description | Likelihood | Impact | Mitigation | Owner | Status |
 |---------|----------|-------------|------------|--------|------------|-------|--------|
-| FIN-01 | Real-money trading | Accidental live order execution or funded-account activity | Low | Critical | paper_only=True hard default; LiveNotArmed exception; live_trading_enabled=False; no live credentials stored | Engineering | Mitigated |
-| FIN-02 | Unauthorized spending | External contracts, data purchases, infrastructure provisioning without owner authorization | Medium | High | O6 not authorized; no spending permitted; all contracts require separate owner approval | Owner | Open |
+| FIN-01 | Real-money trading | Accidental live order execution or funded-account activity | Low | Critical | paper_only=True hard default; LiveNotArmed exception; live_trading_enabled=False; no live credentials stored; verified at runtime | Engineering | Mitigated |
+| FIN-02 | Unauthorized spending | External contracts, data purchases, infrastructure provisioning without owner authorization | Medium | High | O6 authorized for infrastructure spending within scope; contracts and legal terms still require separate owner approval | Owner | Open |
 | FIN-03 | Provider data costs | Ongoing market data subscription costs after Phase 4B | Medium | Medium | Obtain quotes before commitment; zero-cost alternatives where available (Binance/Kraken public endpoints) | Owner | Open |
 
 ## Technical Risks
 
 | Risk ID | Category | Description | Likelihood | Impact | Mitigation | Owner | Status |
 |---------|----------|-------------|------------|--------|------------|-------|--------|
-| TECH-01 | Sandbox egress | Cannot reach Binance, Kraken, or NTS time services from sandbox (TLS EOF) | High | Critical | Deployment environment must allow outbound HTTPS; NTS-KE TCP 4460 and NTP UDP 123 outside allowlist | Owner/Infrastructure | Open |
+| TECH-01 | Sandbox egress | Cannot reach Binance, Kraken, or NTS time services from sandbox (TLS EOF) | High | Critical | Deployment environment (Railway) must allow outbound HTTPS; NTS-KE TCP 4460 and NTP UDP 123 outside sandbox allowlist | Owner/Infrastructure | Open |
 | TECH-02 | Semgrep unavailable | Semgrep rules cannot be downloaded in sandbox; acceptance script cannot complete security_scan gate | High | High | Obtain pinned Semgrep rules (semgrep/semgrep-rules@8eb1ac1e) in deployment environment | Owner/Infrastructure | Open |
-| TECH-03 | No independent reviewer | X2 not appointed; security_scan and independent_security_review gates cannot pass | High | Critical | Owner authorizes O6; X1 nominates external org; X1 appoints X2 | Owner/X1 | Open |
+| TECH-03 | No independent reviewer | X2 not appointed; security_scan and independent_security_review gates cannot pass | High | Critical | O6 authorized; X1 nominates external org; X1 appoints X2; contracts require separate owner approval | Owner/X1 | Open |
 | TECH-04 | No genuine provider data | Zero verified market observations; provider_observations gate cannot pass | High | Critical | O1 confirmation; X3 engagement; deployment environment HTTPS access | Owner/X3 | Open |
 | TECH-05 | No authenticated time | Local clock, sandbox clock, HTTPS Date header not trusted; trusted_time gate cannot pass | High | Critical | O3 verification; X5 engagement; NTS RFC 8915 from deployment environment | Owner/X5 | Open |
 | TECH-06 | No independent recovery storage | off_host_recovery and evidence_integrity gates cannot pass | High | Critical | X6–X9 engagement after O6 = proceed | Owner/X6–X9 | Open |
@@ -38,8 +38,9 @@
 | Risk ID | Category | Description | Likelihood | Impact | Mitigation | Owner | Status |
 |---------|----------|-------------|------------|--------|------------|-------|--------|
 | OPS-01 | Phase 5 premature start | Phase 5 prohibited until Phase 4B genuinely closes | Low | Critical | No Phase 5 code exists; explicitly blocked in docs/43 | Owner | Mitigated |
-| OPS-02 | False completion claim | PR #1 must not be merged on false acceptance | Low | Critical | All 9 gates must PASS with genuine evidence before merge | Owner | Mitigated |
+| OPS-02 | False completion claim | PR #1 must not be merged on false acceptance | Low | Critical | All 9 gates must PASS with genuine evidence before merge; separate owner authorization required | Owner | Mitigated |
 | OPS-03 | External disclosure | Sensitive project material disclosed without authorization | Low | High | No external contact without explicit owner authorization | Owner | Mitigated |
+| OPS-04 | Deployment credentials unavailable | Railway/Supabase/Vercel accounts established but credentials not provided | Medium | High | Owner must provide infrastructure credentials for deployment | Owner | Open |
 
 ## Legal/Compliance Risks
 

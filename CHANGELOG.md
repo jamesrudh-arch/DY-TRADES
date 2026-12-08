@@ -12,8 +12,11 @@
   - test_post_fill_position_limit_rejects_and_preserves_state — POST_FILL_POSITION_LIMIT via _validate_filled_state
   - test_post_fill_gross_exposure_limit_rejects_and_preserves_state — POST_FILL_GROSS_EXPOSURE_LIMIT via _validate_filled_state
   - test_post_fill_rejection_preserves_durable_account_state — post-fill rejection preserves durable account state
-
-## 2026-12-07 — Phase 4B Documentation and Configuration
+- Deployment infrastructure added:
+  - Dockerfile — Railway deployment (python:3.11-slim, deploy_proxy.py sidecar)
+  - deploy_proxy.py — binds 0.0.0.0:$PORT → 127.0.0.1:8000, preserves unchanged application code
+  - requirements.txt — stdlib only, no third-party runtime dependencies
+  - Procfile — Railway process definition
 
 ## 2026-12-07 — Phase 4B Documentation and Configuration
 
@@ -32,4 +35,13 @@
 ## Engineering Freeze
 
 **Last implementation commit:** 785e74994df165b537203ad66a4fc6c667fcf16d  
-**All subsequent commits:** Documentation and configuration only; no application code modified
+**All subsequent commits:** Documentation, tests, and deployment configuration only; no application code modified
+
+## Deployment Configuration (HEAD a1885de)
+
+| File | Purpose |
+|------|---------|
+| Dockerfile | Railway deployment; python:3.11-slim; binds 127.0.0.1:8000 internally |
+| deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000; infrastructure only, no application code changes |
+| Procfile | Railway web and worker process definitions |
+| requirements.txt | Stdlib only; no third-party runtime dependencies |

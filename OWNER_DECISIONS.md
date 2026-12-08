@@ -11,9 +11,9 @@
 | O1 | Which provider host supplies genuine market observations? | PENDING | Binance BTCUSDT selected conditionally | — | Contractual access to api.binance.com for BTCUSDT /api/v3/klines; research eligibility must be confirmed | Yes (conditional) |
 | O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Actual provider terms from X4 covering research, retention, redistribution; valid_from <= now < valid_until | Yes |
 | O3 | Which authenticated time source(s) are trusted? | PENDING | Cloudflare (time.cloudflare.com) and Netnod (nts.netnod.se) selected conditionally | — | NTS RFC 8915 authenticated UTC; offset within bound; multiple sources for disagreement detection | Yes (conditional) |
-| O4 | Trust-policy format and evidence-path configuration | APPROVED | verification-runs/trust-policy.json, verification-runs/evidence-bundle/, schema dy.external-evidence-policy@1 | 2026-12-07 | Local configuration only; committed at HEAD b288c5f | Yes |
-| O5 | Reviewer appointment mechanism | APPROVED | Signed appointment record at verification-runs/reviewer-appointment.json | 2026-12-07 | Local mechanism; committed at HEAD b288c5f; owner may not self-appoint reviewer | Yes |
-| O6 | Proceed to Phase B external participant engagement? | NOT AUTHORIZED | External spending and contractual commitments NOT authorized | — | Owner may nominate X1 but not self-appoint X2–X9 | Yes |
+| O4 | Trust-policy format and evidence-path configuration | APPROVED | verification-runs/trust-policy.json, verification-runs/evidence-bundle/, schema dy.external-evidence-policy@1 | 2026-12-07 | Local configuration only; committed at HEAD 1f411416 | Yes |
+| O5 | Reviewer appointment mechanism | APPROVED | Signed appointment record at verification-runs/reviewer-appointment.json | 2026-12-07 | Local mechanism; committed at HEAD 1f411416; owner may not self-appoint reviewer | Yes |
+| O6 | Proceed to Phase B external participant engagement? | AUTHORIZED | External engagement and spending authorized within approved project scope | 2026-12-08 | Owner may nominate X1 but not self-appoint X2–X9; contracts and legal terms still require separate owner approval | Yes |
 
 ---
 
@@ -50,12 +50,21 @@ All six safety defects verified as FIXED in code and covered by regression tests
 ## PR #1 Merge
 
 **Status:** Blocked. Requires all 9 Phase 4B acceptance gates to PASS with genuine external evidence, plus explicit owner merge authorization.  
-**Basis:** External gates (independent_security_review, provider_observations, trusted_time, off_host_recovery, evidence_integrity) remain BLOCKED without O6 = proceed and external participant engagement.
+**Basis:** External gates (independent_security_review, provider_observations, trusted_time, off_host_recovery, evidence_integrity) remain BLOCKED without external participant engagement X1–X9. O6 is authorized but external parties not yet engaged.
 
 ---
 
 ## Paper-Only Trading
 
 **Status:** Enforced.  
-**Basis:** `paper_only=True` hard default in `nexus_ai/execution.py`; `LiveNotArmed` raised on any live attempt; `live_trading_enabled=False` in `nexus_ai/risk.py`.  
+**Basis:** `paper_only=True` hard default in `nexus_ai/execution.py`; `LiveNotArmed` raised on any live attempt; `live_trading_enabled=False` in `nexus_ai/risk.py`; paper journal rejects `intent.mode != 'PAPER'`.  
+**Verified at runtime:** All /api/live/* endpoints return errors when called against running server.  
 **No real-money execution:** No live order routing without explicit arm + risk approval. No real-funds testing until entire system completed and independently validated.
+
+---
+
+## Deployment Authorization
+
+**Status:** O6 AUTHORIZED for infrastructure spending (Railway, Supabase, Vercel) within approved project scope.  
+**Blocker:** Account credentials not available in this environment. Owner stated accounts are established but credentials were not provided.  
+**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD a1885de. Ready to deploy when credentials are provided.
