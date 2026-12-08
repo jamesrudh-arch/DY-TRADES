@@ -1,6 +1,6 @@
 {
   "schema": "dy.external-evidence-policy@1",
-  "commit": "3a44122a758995485eec512c63ea61d865bb3a31",
+  "commit": "f241030158eff117c9d438346b1695bf3854aa6d",
   "signers": {
     "<PENDING-signer-id>": {
       "public_key": "<PENDING-base64-encoded-Ed25519-public-key>",

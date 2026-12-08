@@ -8,11 +8,11 @@
 
 | Decision | Question | Status | Owner Wording | Date | Scope | Still Valid |
 |----------|----------|--------|---------------|------|-------|-------------|
-| O1 | Which provider host supplies genuine market observations? | PENDING | Not yet decided | — | Binance (api.binance.com) BTCUSDT /api/v3/klines AND Kraken (api.kraken.com) XBTUSDT /0/public/OHLC both reachable via fetch_page; genuine 140+ hourly bars acquired from both. Owner must confirm contractual access to at least one provider. See verification-runs/provider-terms-analysis.md for detailed terms analysis. | Yes |
-| O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Provider data-governance (X4) must authorize research use, retention, redistribution. Binance: data.license@binance.com; Kraken: marketdata@kraken.com. Rights evidence fields: provider, instrument, grantee, scope, authorized_by, valid_from, valid_until. See verification-runs/provider-terms-analysis.md. | Yes |
-| O3 | Which authenticated time source(s) are trusted? | PENDING | Not yet decided | — | TimeNL NTS (nts.time.nl) reachable — stratum 1 servers ntppool1-4.time.nl, anycast any.time.nl; NTS-KE TCP 4460 + NTP UDP 123. Cloudflare HTTP 500; Meta NTS HTTP 403. Protocol exchange blocked in sandbox (no TLS key exporter in Python, port 4460 connection reset). Requires deployment environment. | Yes |
-| O4 | Trust-policy format and evidence-path configuration | CONFIGURED | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit 3a44122 | 2026-12-08 | Local configuration only; committed at HEAD 3a44122 | Yes |
-| O5 | Reviewer appointment mechanism | CONFIGURED | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit 3a44122 | 2026-12-08 | Local mechanism; committed at HEAD 3a44122; owner may not self-appoint reviewer | Yes |
+| O1 | Which provider host supplies genuine market observations? | PENDING | Not yet decided | — | Binance (api.binance.com) BTCUSDT /api/v3/klines AND Kraken (api.kraken.com) XBTUSDT /0/public/OHLC both reachable via fetch_page; genuine 140+ hourly bars acquired from both. Owner must confirm contractual access to at least one provider. See verification-runs/provider-terms-analysis.md for detailed terms analysis including Binance clarification from GitHub issue #521. | Yes |
+| O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Provider data-governance (X4) must authorize research use, retention, redistribution. Binance: data.license@binance.com; Kraken: marketdata@kraken.com. Rights evidence fields: provider, instrument, grantee, scope, authorized_by, valid_from, valid_until. Binance contributor confirmed on GitHub issue #521 that non-commercial educational use is permitted under CC BY-NC-SA 4.0 without additional license. | Yes |
+| O3 | Which authenticated time source(s) are trusted? | PENDING | Not yet decided | — | TimeNL NTS (nts.time.nl) reachable — stratum 1 servers ntppool1-4.time.nl, anycast any.time.nl; NTS-KE TCP 4460 + NTP UDP 123. Cloudflare HTTP 500; Meta NTS HTTP 403. Protocol exchange blocked in sandbox (no TLS key exporter in Python, port 4460 connection reset, chronyd requires root). Requires deployment environment. | Yes |
+| O4 | Trust-policy format and evidence-path configuration | CONFIGURED | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit f241030 | 2026-12-08 | Local configuration only; committed at HEAD f241030 | Yes |
+| O5 | Reviewer appointment mechanism | CONFIGURED | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit f241030 | 2026-12-08 | Local mechanism; committed at HEAD f241030; owner may not self-appoint reviewer | Yes |
 | O6 | Phase B proceed/decline | AUTHORIZED | External engagement and spending authorized within approved project scope | 2026-12-08 | Owner may nominate X1 but not self-appoint X2–X9; contracts and legal terms still require separate owner approval | Yes |
 
 ---
@@ -23,7 +23,7 @@
 **Blocker:** Account credentials not available in this environment. Owner stated accounts are established but credentials were not provided.  
 **Required from owner:** Railway API token or browser-based deployment access.  
 **Browser-based deployment route:** Navigate to https://railway.com/new → "Deploy from GitHub repo" → select jamesrudh-arch/DY-TRADES → Railway auto-deploys → configure env vars via dashboard → generate domain.  
-**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD 3a44122. Verified locally (server starts, proxy forwards, paper-only enforced). Ready to deploy when credentials are provided.
+**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD f241030. Verified locally (server starts, proxy forwards, paper-only enforced). Ready to deploy when credentials are provided.
 
 ---
 
@@ -61,7 +61,7 @@ All six safety defects verified as FIXED in code and covered by regression tests
 
 **Status:** Blocked. Requires all 9 Phase 4B acceptance gates to PASS with genuine external evidence, plus explicit owner merge authorization.  
 **Basis:** External gates (independent_security_review, provider_observations, trusted_time, off_host_recovery, evidence_integrity) remain BLOCKED without external participant engagement X1–X9. O6 is authorized but external parties not yet engaged.  
-**PR #1:** OPEN at 3a44122, mergeable=UNKNOWN, 0 reviews.
+**PR #1:** OPEN at f241030, mergeable=UNKNOWN, 0 reviews.
 
 ---
 
@@ -95,7 +95,7 @@ All six safety defects verified as FIXED in code and covered by regression tests
 
 | Material | File | Status |
 |----------|------|--------|
-| OSTIF outreach email draft | verification-runs/ostif-outreach-draft.md | DRAFT (NOT SENT — requires owner action) |
-| Provider terms analysis (Binance/Kraken) | verification-runs/provider-terms-analysis.md | ANALYZED (O1/O2 decision support) |
-| Trust policy (commit 3a44122) | verification-runs/trust-policy.json | CONFIGURED (placeholders for external keys) |
-| Reviewer appointment (commit 3a44122) | verification-runs/reviewer-appointment.json | CONFIGURED (placeholders for external appointment) |
+| OSTIF outreach email draft | verification-runs/ostif-outreach-draft.md | DRAFT (NOT SENT — requires owner action; no email connector available from this agent) |
+| Provider terms analysis (Binance/Kraken) | verification-runs/provider-terms-analysis.md | ANALYZED (O1/O2 decision support with Binance clarification from GitHub issue #521) |
+| Trust policy (commit f241030) | verification-runs/trust-policy.json | CONFIGURED (placeholders for external keys) |
+| Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | CONFIGURED (placeholders for external appointment) |

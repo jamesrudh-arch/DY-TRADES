@@ -1,6 +1,6 @@
 {
   "schema": "dy.reviewer-appointment@1",
-  "evaluated_commit": "3a44122a758995485eec512c63ea61d865bb3a31",
+  "evaluated_commit": "f241030158eff117c9d438346b1695bf3854aa6d",
   "appointer": {
     "organization": "<PENDING-external-organization-name>",
     "representative_name": "<PENDING-name>",
@@ -20,7 +20,7 @@
   "appointment": {
     "date": "<PENDING-YYYY-MM-DDTHH:MM:SSZ>",
     "scope": "independent security review of DY-TRADES Phase 4B acceptance work",
-    "commit_bound": "3a44122a758995485eec512c63ea61d865bb3a31",
+    "commit_bound": "f241030158eff117c9d438346b1695bf3854aa6d",
     "signature": "<PENDING-Ed25519-signature-by-appointer>"
   }
 }
