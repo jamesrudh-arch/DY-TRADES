@@ -3,7 +3,7 @@
 **Format:** Every requirement mapped to design, code, test, evidence, and status.  
 **Status values:** PROPOSED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, SANDBOX-VERIFIED, VISUALLY-VERIFIED, BLOCKED, UNVERIFIED, PASS, FAIL, DEFERRED  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** e3ecc88b336434beec6e7647cb1928cc480fc771  
+**HEAD:** 3a44122a758995485eec512c63ea61d865bb3a31  
 **Deployed:** NOT DEPLOYED — blocked by missing infrastructure credentials and browser access
 
 ---
@@ -13,14 +13,14 @@
 | Req ID | Requirement | Status | Evidence | Blocker |
 |--------|-------------|--------|----------|---------|
 | regression_browser_restart | Full regression suite passes without skips including actual sandboxed browser | PASS | unittest.log (350 passed, 0 skipped, 0 failures with Chromium 143.0.7499.0) | None |
-| security_scan | Complete security scan; no unresolved high/critical | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW (dispositioned); Semgrep 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e) | X2 independent adjudication required |
-| independent_security_review | Independent reviewer assesses application security | BLOCKED | No externally attested reviewer evidence supplied | X1/X2 not engaged; OSTIF contact confirmed (derek@ostif.org) |
-| provider_observations | Genuine provider observations, data rights, timestamps, freshness, receipts | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance BTCUSDT klines (140+ hourly bars) + Kraken XBTUSDT OHLC (140+ bars) obtained via fetch_page; server time 1796708984301ms; rate limits documented | X4 data-governance authorization needed; O1/O2 pending; no signed rights envelope yet |
-| trusted_time | Authenticated synchronization, clock accuracy, freshness | BLOCKED | TimeNL NTS info page reachable (nts.time.nl) — NTS RFC 8915 stratum 1 servers confirmed operational | X5 not engaged; NTS-KE (TCP 4460) + NTP (UDP 123) protocol exchange not completed |
+| security_scan | Complete security scan; no unresolved high/critical | FAIL (baseline) | Bandit 9 LOW dispositioned; Semgrep rules not available locally (GitHub blocked) | X2 independent adjudication + semgrep rules |
+| independent_security_review | Independent reviewer assesses application security | BLOCKED | No externally attested reviewer evidence supplied | X1/X2 not engaged; OSTIF outreach drafted (verification-runs/ostif-outreach-draft.md) |
+| provider_observations | Genuine provider observations, data rights, timestamps, freshness, receipts | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance BTCUSDT klines (140+ hourly bars) + Kraken XBTUSDT OHLC (140+ bars) acquired; serverTime 1796708984301ms; rate limits documented | X4 data-governance authorization needed; O1/O2 pending; no signed rights envelope yet |
+| trusted_time | Authenticated synchronization, clock accuracy, freshness | BLOCKED | TimeNL NTS info page reachable (nts.time.nl) — NTS RFC 8915 stratum 1 servers confirmed operational | X5 not engaged; NTS-KE (TCP 4460) + NTP (UDP 123) blocked in sandbox (no TLS key exporter in Python) |
 | off_host_recovery | Recovery point on independent destination, restored on isolated host | BLOCKED | Local SQLite backup drill complete (integrity ok, isolated restore readable) | X6–X9 not engaged; independent storage not provisioned |
 | risk_kill_switch | Deterministic risk and durable kill-switch protections | BLOCKED | unittest.log (all kill-switch tests pass locally) | X2 independent assessment required |
 | cross_system | Acquisition, provenance, time, risk, failure handling interoperate | BLOCKED | Cross-system integration tests pass locally | All external gates must pass first |
-| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit e3ecc88, artifact SHA-256 manifest | X6 trust anchor not established |
+| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit 3a44122, artifact SHA-256 manifest | X6 trust anchor not established |
 
 ---
 
@@ -28,11 +28,11 @@
 
 | Req ID | Requirement | Status | Owner Decision |
 |--------|-------------|--------|----------------|
-| O1 | Provider host selection | PENDING | Binance (api.binance.com) and Kraken (api.kraken.com) both reachable; genuine data acquired from both; owner must confirm contractual access |
-| O2 | Data-rights accept/decline | PENDING | Provider data-rights terms not yet obtained; X4 (provider governance) not contacted |
-| O3 | Authenticated time source selection | PENDING | TimeNL NTS reachable; Cloudflare HTTP 500; Meta NTS HTTP 403; owner must select and verify |
-| O4 | Trust-policy format/paths | CONFIGURED | verification-runs/trust-policy.json updated to commit e3ecc88; schema dy.external-evidence-policy@1 |
-| O5 | Reviewer appointment mechanism | CONFIGURED | verification-runs/reviewer-appointment.json updated to commit e3ecc88; schema dy.reviewer-appointment@1 |
+| O1 | Provider host selection | PENDING | Binance (api.binance.com) and Kraken (api.kraken.com) both reachable; genuine data acquired from both; owner must confirm contractual access (see verification-runs/provider-terms-analysis.md) |
+| O2 | Data-rights accept/decline | PENDING | Provider data-rights terms obtained from analysis; X4 (provider governance) not contacted; owner must contact Binance (data.license@binance.com) or Kraken (marketdata@kraken.com) and accept/decline |
+| O3 | Authenticated time source selection | PENDING | TimeNL NTS reachable; Cloudflare HTTP 500; Meta NTS HTTP 403; owner must select and verify from deployment environment with NTS access |
+| O4 | Trust-policy format/paths | CONFIGURED | verification-runs/trust-policy.json updated to commit 3a44122; schema dy.external-evidence-policy@1 |
+| O5 | Reviewer appointment mechanism | CONFIGURED | verification-runs/reviewer-appointment.json updated to commit 3a44122; schema dy.reviewer-appointment@1 |
 | O6 | Phase B proceed/decline | AUTHORIZED | Owner authorized Phase B external engagement |
 
 ---
@@ -43,7 +43,7 @@
 |-----------|-------------|---------------|------|--------|
 | S1 | Unsafe fill published without cash/fees/slippage check | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `tests/test_paper_post_fill_safety.py::test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
 | S2 | Missing execution notional validation post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `tests/test_paper_post_fill_safety.py::test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
-| S3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `tests/test_paper_post_fill_safety.py::test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
+| S3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `tests/test_paper_post_fill_safety.py::test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserved_state` | FIXED |
 | S4 | Client ID reserved before durable submission | `nexus_ai/paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `tests/test_paper_post_fill_safety.py::test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
 | S5 | Kill-switch publication not serialized | `nexus_ai/paper_journal.py:set_kill_switch` → `_apply` transaction with lock | `tests/test_paper_post_fill_safety.py::test_kill_updates_policy_and_durable_state_atomically` | FIXED |
 | S6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` before `_apply` | `tests/test_paper_post_fill_safety.py::test_failed_stop_persistence_blocks_pending_fills` | FIXED |
@@ -54,19 +54,22 @@
 
 | Check | Tool | Result | Status | Evidence Location |
 |-------|------|--------|--------|-------------------|
-| Unit tests | unittest | 350 passed, 0 skipped, 0 failures (with Chromium 143.0.7499.0) | PASS | /tmp/acceptance-final2/unittest.log |
+| Unit tests | unittest | 350 passed, 0 skipped, 0 failures (with Chromium 143.0.7499.0) | PASS | /tmp/acceptance-baseline/unittest.log |
 | Post-fill safety tests | unittest | 10 passed, 0 failed | PASS | tests/test_paper_post_fill_safety.py |
 | Security scan | Bandit | 9 LOW findings, all dispositioned, unsuppressed | INDEPENDENT VERIFICATION REQUIRED | /tmp/acceptance-final2/bandit.json |
-| Security scan | Semgrep | 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e) | PASS | /tmp/semgrep-run/semgrep-fixed4.json |
+| Security scan | Semgrep | Rules not available locally (GitHub blocked) | FAIL (baseline) | /tmp/acceptance-baseline/semgrep.log |
 | Dependency scan | npm audit | 0 vulnerabilities | PASS | — |
 | Code validation | make check | compileall, node --check, json.tool PASS | PASS | — |
 | Paper-only enforcement | Source inspection + runtime verification | paper_only=True, LiveNotArmed, live_trading_enabled=False; verified against running server | PASS | nexus_ai/execution.py, nexus_ai/risk.py, nexus_ai/paper_journal.py; runtime test on PORT=9992 |
 | Deploy proxy | Runtime verification | 0.0.0.0:$PORT → 127.0.0.1:8000 forwarding verified | PASS | deploy_proxy.py; runtime test on PORT=9991 |
-| Deployment config | Dockerfile, Procfile, deploy_proxy.py, requirements.txt | Committed to HEAD e3ecc88 | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
+| Deployment config | Dockerfile, Procfile, deploy_proxy.py, requirements.txt | Committed to HEAD 3a44122 | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
 | Off-host recovery drill | SQLite backup/restore | Integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 | PASS | Local drill at /home/user/nexus_deploy2/recovery/ |
 | Binance market data | fetch_page API | 140+ contiguous hourly BTCUSDT bars; serverTime 1796708984301ms | GENUINE DATA ACQUIRED | verification-runs/evidence-bundle/binance_klines_raw.json |
 | Kraken market data | fetch_page API | 140+ contiguous hourly XBTUSDT bars | GENUINE DATA ACQUIRED | verification-runs/evidence-bundle/kraken_ohlc_raw.json |
-| TimeNL NTS | fetch_page info page | NTS RFC 8915 stratum 1 servers operational | REACHABLE | https://nts.time.nl/ |
+| TimeNL NTS | fetch_page info page | NTS RFC 8915 stratum 1 servers operational | REACHABLE (info page only) | https://nts.time.nl/ |
+| OSTIF contact | ostif.org/sponsorship/ | derek@ostif.org, contactus@ostif.org, helen@ostif.org | CONTACT VERIFIED | https://ostif.org/sponsorship/ |
+| OSTIF outreach | verification-runs/ostif-outreach-draft.md | Outreach email drafted, NOT sent | PREPARED | verification-runs/ostif-outreach-draft.md |
+| Provider terms | verification-runs/provider-terms-analysis.md | Binance and Kraken terms analyzed | ANALYZED | verification-runs/provider-terms-analysis.md |
 
 ---
 
@@ -91,8 +94,9 @@
 | Restriction | Detail | Impact |
 |-------------|--------|--------|
 | Outbound HTTPS (partial) | Binance/Kraken reachable via fetch_page; Cloudflare time HTTP 500; GitHub releases TLS error | Binance/Kraken data acquirable; NTS protocol exchange and GitHub binary downloads need non-sandbox environment |
-| NTS-KE (TCP 4460) | Outside sandbox allowlist | X5 cannot be verified from sandbox; needs deployment environment |
+| NTS-KE (TCP 4460) | Connection reset / SSL_ERROR_SYSCALL from sandbox | X5 cannot be verified from sandbox; needs deployment environment |
 | NTP (UDP 123) | Outside sandbox allowlist | X5 cannot be verified from sandbox; needs deployment environment |
+| Python TLS key exporter | `ssl.SSLContext.export_keying_material` not available | Cannot perform RFC 5705 key derivation for NTS-KE |
 | Docker | Not installed | Container image cannot be built locally |
 | No CLI tools | railway, supabase, vercel CLIs not installed | Cannot deploy without credentials + CLI installation |
 | No connected apps | GitHub unsupported, Notion disconnected, Slack unsupported | Cannot use browser-based deployment integration |

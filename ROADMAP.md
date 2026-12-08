@@ -2,7 +2,7 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** e3ecc88b336434beec6e7647cb1928cc480fc771 (pushed to origin, remote matches)  
+**HEAD:** 3a44122a758995485eec512c63ea61d865bb3a31 (pushed to origin, remote matches)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  
@@ -20,10 +20,10 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | Gate | ID | Status | Evidence Required | Blocker |
 |------|-----|--------|-------------------|---------|
 | Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 0 skipped (Chromium 143.0.7499.0); verified | None |
-| Security scan | security_scan | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW dispositioned; Semgrep 0 findings (pinned rules v1.141.0) verified locally | X2 independent adjudication needed |
-| Independent security review | independent_security_review | BLOCKED | X2 signed attestation bound to evaluated commit | X1/X2 not engaged; OSTIF contact confirmed |
+| Security scan | security_scan | FAIL (baseline) | Bandit 9 LOW dispositioned; Semgrep rules not available locally | X2 independent adjudication + semgrep rules |
+| Independent security review | independent_security_review | BLOCKED | X2 signed attestation bound to evaluated commit | X1/X2 not engaged; OSTIF outreach drafted |
 | Provider observations | provider_observations | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance + Kraken market data obtained; no data-rights authorization | X4 data-governance authorization needed; O1/O2 pending |
-| Trusted time | trusted_time | BLOCKED | TimeNL NTS reachable; no protocol exchange completed | X5 not engaged; NTS-KE+NTP needed from deployment env |
+| Trusted time | trusted_time | BLOCKED | TimeNL NTS reachable; no protocol exchange completed | X5 not engaged; NTS-KE+NTP blocked in sandbox |
 | Off-host recovery | off_host_recovery | BLOCKED | Local drill complete; X6–X9 not engaged | Independent storage, recovery keys, isolated host, witness |
 | Evidence integrity | evidence_integrity | BLOCKED | X6 storage + trust anchor + independent provenance | X6 not engaged |
 | Risk/kill switch | risk_kill_switch | BLOCKED | Independent assessment of residual risks | X2 not engaged |
@@ -37,7 +37,7 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 |--------|-------------|--------------|---------------|--------|
 | S1 | Unsafe fill published without cash/fees/slippage check | `_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
 | S2 | Missing execution notional validation post-fill | `_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
-| S3 | Missing marked position/gross exposure check post-fill | `_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
+| S3 | Missing marked position/gross exposure check post-fill | `_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserved_state` | FIXED |
 | S4 | Client ID reserved before durable submission | `submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
 | S5 | Kill-switch publication not serialized | `set_kill_switch` → `_apply` transaction with lock, `emergency_stop()` before `_apply` | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
 | S6 | Failed stop write doesn't leave process stopped | `set_kill_switch` → `emergency_stop()` before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
@@ -73,11 +73,11 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 
 | ID | Decision | Status | Required From | Evidence Needed |
 |----|----------|--------|---------------|-----------------|
-| O1 | Provider host selection (Binance/Kraken) | PENDING | Owner | Both providers reachable; genuine data acquired; owner must confirm contractual access |
-| O2 | Data-rights accept/decline | PENDING | X4 (provider) + Owner | Actual provider rights terms; accept or decline |
+| O1 | Provider host selection (Binance/Kraken) | PENDING | Owner | Both providers reachable; genuine data acquired; owner must confirm contractual access (see verification-runs/provider-terms-analysis.md) |
+| O2 | Data-rights accept/decline | PENDING | X4 (provider) + Owner | Actual provider rights terms; accept or decline (see verification-runs/provider-terms-analysis.md) |
 | O3 | Authenticated time source selection | PENDING | Owner + X5 | TimeNL NTS reachable; protocol exchange needed from deployment environment |
-| O4 | Trust-policy format/paths | CONFIGURED | Owner | verification-runs/trust-policy.json updated to commit e3ecc88 |
-| O5 | Reviewer appointment mechanism | CONFIGURED | Owner | verification-runs/reviewer-appointment.json updated to commit e3ecc88 |
+| O4 | Trust-policy format/paths | CONFIGURED | Owner | verification-runs/trust-policy.json updated to commit 3a44122 |
+| O5 | Reviewer appointment mechanism | CONFIGURED | Owner | verification-runs/reviewer-appointment.json updated to commit 3a44122 |
 | O6 | Phase B proceed/decline | AUTHORIZED | Owner | Authorized |
 
 ---
@@ -90,14 +90,14 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | R8 | Broker/exchange sandbox integrations | Blocked by O1/O2 (provider rights) |
 | R9 | iPhone control centre | Not started — visual evidence blocked |
 | R10 | Full-system integration | Not started |
-| R11 | Security, resilience, operations | Partially complete (Bandit done, Semgrep done, X2 pending) |
+| R11 | Security, resilience, operations | Partially complete (Bandit done, Semgrep blocked, X2 pending) |
 | R12 | Final release and handover | Not started |
 
 **Shortest path to Phase 4B closure:**
-1. Owner contacts OSTIF (derek@ostif.org) for X1/X2 security reviewer appointment
-2. Owner obtains data-rights authorization from Binance/Kraken (X4) — genuine data already acquired
-3. Owner completes NTS protocol exchange with TimeNL or other source (X5)
-4. Owner deploys via Railway browser dashboard (railway.com/new)
+1. Owner contacts OSTIF (derek@ostif.org) for X1/X2 security reviewer appointment — outreach draft ready at verification-runs/ostif-outreach-draft.md
+2. Owner obtains data-rights authorization from Binance/Kraken (X4) — terms analysis at verification-runs/provider-terms-analysis.md; genuine data already acquired
+3. Owner completes NTS protocol exchange with TimeNL or other source (X5) — requires deployment environment with NTS-KE+NTP access
+4. Owner deploys via Railway browser dashboard (railway.com/new) — credentials needed
 5. Phase C evidence generation: signed envelopes from X2, X4, X5, X6–X9
 6. Phase D acceptance execution: all 9 gates PASS
 7. Phase E: X2 signs off, owner authorizes merge, PR #1 merged
