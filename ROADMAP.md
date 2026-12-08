@@ -2,11 +2,12 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c (pushed to origin, remote matches)  
+**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42 (pushed to origin, remote matches)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  
-**O6:** AUTHORIZED (Phase B external engagement + spending within scope)
+**O6:** AUTHORIZED (Phase B external engagement + spending within scope)  
+**Deployed:** NOT DEPLOYED — blocked by missing infrastructure credentials and sandbox egress restrictions
 
 ---
 
@@ -38,24 +39,24 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | S2 | Missing execution notional validation post-fill | `_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
 | S3 | Missing marked position/gross exposure check post-fill | `_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
 | S4 | Client ID reserved before durable submission | `submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
-| S5 | Kill-switch publication not serialized | `set_kill_switch` → `_apply` transaction with lock | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
+| S5 | Kill-switch publication not serialized | `set_kill_switch` → `_apply` transaction with lock, `emergency_stop()` before `_apply` | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
 | S6 | Failed stop write doesn't leave process stopped | `set_kill_switch` → `emergency_stop()` before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
 
 ---
 
-## Deployment Architecture
+## Deployment Architecture (Ready but Not Deployed)
 
 | Component | Technology | Purpose | Status |
 |-----------|------------|---------|--------|
-| Backend | Python 3.11 stdlib HTTP server (`nexus_ai.server`) | API, paper trading engine, journal | Configured (Dockerfile) |
-| Deployment proxy | `deploy_proxy.py` | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Committed |
+| Backend | Python 3.11 stdlib HTTP server (`nexus_ai.server`) | API, paper trading engine, journal | Configured |
+| Deployment proxy | `deploy_proxy.py` | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Verified locally |
 | Frontend | Static PWA (`static/index.html`, `dashboard.js`) | Dashboard UI | Committed |
 | Platform | Railway | Backend hosting | Config ready; credentials needed |
 | Database | SQLite file on Railway persistent volume | Paper ledger | Config ready |
 | Auth | Staging token files (reader/operator) | API access control | Configured |
 | CI/CD | GitHub Actions (`.github/workflows/phase4b-verification.yml`) | Automated checks | Configured |
 
-**Deployment blocker:** Railway/Supabase/Vercel account credentials not available in this environment.
+**Deployment blocker:** Railway CLI not installable (sandbox egress), no credentials available, Docker not available. Owner must provide Railway API token or authorize browser-based deployment.
 
 ---
 
@@ -78,17 +79,18 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 |-----------|-------|--------|
 | R0–R7 | Core platform, engine, research, risk, memory | Partially implemented |
 | R8 | Broker/exchange sandbox integrations | Blocked by O1/O3 |
-| R9 | iPhone control centre | Not started |
+| R9 | iPhone control centre | Not started — visual evidence blocked (no device/browser) |
 | R10 | Full-system integration | Not started |
 | R11 | Security, resilience, operations | Partially complete (Bandit done) |
 | R12 | Final release and handover | Not started |
 
 **Shortest path to Phase 4B closure:**
-1. Owner provides infrastructure credentials for Railway deployment
-2. Owner confirms O1 (Binance contractual access)
-3. Owner obtains O2 terms from X4 and accepts/declines
-4. Owner verifies O3 (NTS from deployment environment)
-5. Phase B engagement: X1 nominated → X2 appointed → X3–X9 engaged
-6. Phase C evidence generation: all 7 categories with signed envelopes
-7. Phase D acceptance execution: all 9 gates PASS
-8. Phase E: X2 signs off, owner authorizes merge, PR #1 merged
+1. Owner provides Railway API token or connects Railway app for deployment
+2. Deploy application to Railway; verify public HTTPS endpoint
+3. Owner confirms O1 (Binance contractual access evidence)
+4. Owner obtains O2 terms from X4 and accepts/declines
+5. Owner verifies O3 (NTS connectivity from deployment environment)
+6. Phase B engagement: X1 nominated → X2 appointed → X3–X9 engaged
+7. Phase C evidence generation: all 7 categories with signed envelopes
+8. Phase D acceptance execution: all 9 gates PASS
+9. Phase E: X2 signs off, owner authorizes merge, PR #1 merged, merge commit verified

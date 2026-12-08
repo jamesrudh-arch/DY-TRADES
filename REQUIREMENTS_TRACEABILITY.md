@@ -3,7 +3,8 @@
 **Format:** Every requirement mapped to design, code, test, evidence, and status.  
 **Status values:** PROPOSED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, SANDBOX-VERIFIED, VISUALLY-VERIFIED, BLOCKED, UNVERIFIED, PASS, FAIL, DEFERRED  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c
+**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42  
+**Deployed:** NOT DEPLOYED — blocked by missing infrastructure credentials and sandbox egress restrictions
 
 ---
 
@@ -17,9 +18,9 @@
 | provider_observations | Genuine provider observations, data rights, timestamps, freshness, receipts | BLOCKED | No externally attested provider evidence supplied | O1 not confirmed; X3 not engaged; sandbox egress blocked |
 | trusted_time | Authenticated synchronization, clock accuracy, freshness | BLOCKED | No authenticated time evidence supplied | O3 not verified; X5 not engaged; sandbox egress blocked |
 | off_host_recovery | Recovery point on independent destination, restored on isolated host | BLOCKED | Local SQLite backup drill complete (integrity ok, isolated restore readable) | X6–X9 not engaged; independent storage not provisioned |
-| risk_kill_switch | Deterministic risk and durable kill-switch protections | BLOCKED | unittest.log (all kill-switch tests pass) | X2 independent assessment required |
+| risk_kill_switch | Deterministic risk and durable kill-switch protections | BLOCKED | unittest.log (all kill-switch tests pass locally) | X2 independent assessment required |
 | cross_system | Acquisition, provenance, time, risk, failure handling interoperate | BLOCKED | Cross-system integration tests pass locally | All external gates must pass first |
-| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit a1885de, artifact SHA-256 manifest | X6 trust anchor not established |
+| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit dd14fe4, artifact SHA-256 manifest | X6 trust anchor not established |
 
 ---
 
@@ -40,12 +41,12 @@
 
 | Defect ID | Description | Code Location | Test | Status |
 |-----------|-------------|---------------|------|--------|
-| S1 | Unsafe fill published without cash/fees/slippage check | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
-| S2 | Missing execution notional validation post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
-| S3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
-| S4 | Client ID reserved before durable submission | `nexus_ai/paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
-| S5 | Kill-switch publication not serialized | `nexus_ai/paper_journal.py:set_kill_switch` → `_apply` transaction with lock | `test_kill_updates_policy_and_durable_state_atomically` | FIXED |
-| S6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` before `_apply` | `test_failed_stop_persistence_blocks_pending_fills` | FIXED |
+| S1 | Unsafe fill published without cash/fees/slippage check | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_INSUFFICIENT_CASH` | `tests/test_paper_post_fill_safety.py::test_slippage_and_fee_cannot_overdraw_account`, `test_pending_fill_rechecks_cash_on_copy` | FIXED |
+| S2 | Missing execution notional validation post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_ORDER_NOTIONAL_LIMIT` | `tests/test_paper_post_fill_safety.py::test_actual_execution_notional_respects_limit`, `test_post_fill_rejection_preserves_durable_account_state` | FIXED |
+| S3 | Missing marked position/gross exposure check post-fill | `nexus_ai/paper_journal.py:_validate_filled_state` → `POST_FILL_POSITION_LIMIT`, `POST_FILL_GROSS_EXPOSURE_LIMIT` | `tests/test_paper_post_fill_safety.py::test_post_fill_position_limit_rejects_and_preserves_state`, `test_post_fill_gross_exposure_limit_rejects_and_preserves_state` | FIXED |
+| S4 | Client ID reserved before durable submission | `nexus_ai/paper_journal.py:submit_checked` → `reserve_id=False`, `register_seen` after `_apply` | `tests/test_paper_post_fill_safety.py::test_rejected_fill_does_not_reserve_id_and_retry_is_idempotent`, `test_database_failure_does_not_reserve_id` | FIXED |
+| S5 | Kill-switch publication not serialized | `nexus_ai/paper_journal.py:set_kill_switch` → `_apply` transaction with lock | `tests/test_paper_post_fill_safety.py::test_kill_updates_policy_and_durable_state_atomically` | FIXED |
+| S6 | Failed stop write doesn't leave process stopped | `nexus_ai/paper_journal.py:set_kill_switch` → `emergency_stop()` before `_apply` | `tests/test_paper_post_fill_safety.py::test_failed_stop_persistence_blocks_pending_fills` | FIXED |
 
 ---
 
@@ -59,9 +60,10 @@
 | Security scan | Bandit | 9 LOW findings, all dispositioned, unsuppressed | FAIL | /tmp/acceptance-run/bandit.json |
 | Dependency scan | npm audit | 0 vulnerabilities | PASS | — |
 | Code validation | make check | compileall, node --check, json.tool PASS | PASS | — |
-| Paper-only enforcement | Source inspection | paper_only=True, LiveNotArmed, live_trading_enabled=False | PASS | nexus_ai/execution.py, nexus_ai/risk.py, nexus_ai/paper_journal.py |
-| Deployment config | Dockerfile, Procfile, deploy_proxy.py | Committed to HEAD a1885de | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
-| Off-host recovery drill | SQLite backup/restore | Integrity ok, isolated restore readable | PASS | Local drill at /home/user/nexus_deploy2/recovery/ |
+| Paper-only enforcement | Source inspection + runtime verification | paper_only=True, LiveNotArmed, live_trading_enabled=False; verified against running server | PASS | nexus_ai/execution.py, nexus_ai/risk.py, nexus_ai/paper_journal.py; runtime test on PORT=9992 |
+| Deploy proxy | Runtime verification | 0.0.0.0:$PORT → 127.0.0.1:8000 forwarding verified | PASS | deploy_proxy.py; runtime test on PORT=9991 |
+| Deployment config | Dockerfile, Procfile, deploy_proxy.py, requirements.txt | Committed to HEAD dd14fe4 | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
+| Off-host recovery drill | SQLite backup/restore | Integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 | PASS | Local drill at /home/user/nexus_deploy2/recovery/ |
 
 ---
 
@@ -89,4 +91,8 @@
 | NTS-KE (TCP 4460) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | NTP (UDP 123) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | Semgrep rule download | TLS EOF to semgrep.dev | Security scan cannot complete in sandbox |
-| GitHub API | 403 for code scanning/secrets/branch protection | Cannot self-verify PR branch protection |
+| GitHub releases | Certificate error on railway-cli download | Railway CLI cannot be installed |
+| Docker | Not installed | Container image cannot be built locally |
+| No CLI tools | railway, supabase, vercel CLIs not installed | Cannot deploy without credentials + CLI installation |
+| No connected apps | No GitHub, Railway, or other connectors | Cannot use browser-based deployment integration |
+| No credentials | Railway/Supabase/Vercel account credentials not in environment | Cannot authenticate to deployment platforms |

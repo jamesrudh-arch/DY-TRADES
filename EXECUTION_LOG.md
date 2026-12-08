@@ -93,19 +93,31 @@
 
 ### 01:50–02:00 — Project memory files updated (comprehensive)
 - Updated PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, TEST_EVIDENCE_INDEX.md, EXECUTION_LOG.md, CHANGELOG.md, RISK_REGISTER.md, DEPENDENCIES.md
+- Commit: dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42
+
+### 02:00–02:10 — Final runtime verification (deployment proxy + server)
+- Verified server starts and binds to 127.0.0.1:8000 with paper-only mode
+- Verified deploy_proxy.py forwards 0.0.0.0:9991 → 127.0.0.1:9992 correctly
+- Health endpoint through proxy: PASS (paper_only=true, live_available=false)
+- All internal deployment verification complete
+
+### 02:10–02:15 — Deployment blocker assessment
+- Railway CLI: cannot be installed (not on PyPI; GitHub release download blocked by sandbox certificate error)
+- Docker: not installed
+- No deployment credentials available (Railway/Supabase/Vercel accounts established by owner but credentials not provided)
+- No connected apps (no GitHub, Railway, or other connectors in conversation)
+- Sandbox egress blocked (TLS EOF to api.binance.com, time.cloudflare.com, semgrep.dev, github.com)
+- Cannot deploy from this environment — owner must provide credentials or authorize browser-based deployment
 
 ---
 
 ## Next Executable Action
 
-**Deployment requires infrastructure credentials** (Railway, Supabase, Vercel) that are not available in this environment. Owner stated accounts are established but credentials were not provided.
+None internally without owner-provided infrastructure credentials or external participant engagement. All internal work is complete and verified. The project waits on:
 
-**External acceptance requires external participants** (X1–X9) that cannot be engaged without additional owner decisions:
-- O1: Binance BTCUSDT contractual access (owner confirmation needed)
-- O2: Data-rights accept/decline (X4 terms needed from provider)
-- O3: Authenticated NTS sources (owner + X5 verification needed)
-
-**All internal work is complete.**
+1. Owner to provide Railway API token or connect Railway app for browser-based deployment
+2. Owner decisions O1, O2, O3 (O6 already authorized)
+3. External participant engagement X1–X9
 
 ---
 
@@ -116,5 +128,5 @@
 | O1 | Binance BTCUSDT contractual access | Owner | Evidence of authorized access to api.binance.com for BTCUSDT |
 | O2 | Data-rights accept/decline | X4 + Owner | Actual provider rights terms; accept or decline |
 | O3 | Authenticated NTS sources | Owner + X5 | NTS operation verified from deployment environment |
-| Infra | Railway/Supabase/Vercel credentials | Owner | Account credentials for deployment |
+| Infra | Railway/Supabase/Vercel credentials | Owner | API tokens or browser-based deployment access |
 | X1–X9 | External participant engagement | Owner + X1–X9 | Signed appointments, security review, provider data, NTS, recovery |

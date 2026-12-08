@@ -1,7 +1,7 @@
 # DY-TRADES / NEXUS-AI — Dependency Register
 
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c  
+**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42  
 **Format:** Each external resource, account, provider, reviewer, permission, quote, device or environment required and exact acquisition route.
 
 ---
@@ -19,7 +19,7 @@
 | Chromium binary | 143.0.7499.0 | Satisfied | Sandbox enabled, web security enabled |
 | Node.js | node --check | Satisfied | Dashboard and service worker validation |
 | Dockerfile | Dockerfile | Satisfied | Railway deployment configuration |
-| Deploy proxy | deploy_proxy.py | Satisfied | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 |
+| Deploy proxy | deploy_proxy.py | Satisfied | Binds 0.0.0.0:$PORT → 127.0.0.1:8000; verified locally |
 | Procfile | Procfile | Satisfied | Railway process definition |
 | requirements.txt | requirements.txt | Satisfied | Stdlib only, no third-party runtime deps |
 
@@ -42,14 +42,14 @@
 | Supabase account | Supabase platform | Owner established account; credentials not provided | NOT CONFIGURED | API key, project URL, service role key |
 | Vercel account | Vercel platform | Owner established account; credentials not provided | NOT CONFIGURED | API token, project ID, domain |
 
-## Deployment Infrastructure (Ready)
+## Deployment Infrastructure (Ready but Not Deployed)
 
 | Component | Technology | Purpose | Status |
 |-----------|------------|---------|--------|
-| Backend | Python 3.11 stdlib HTTP server (nexus_ai.server) | API, paper trading engine, journal | Configured |
-| Deployment proxy | deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Committed |
+| Backend | Python 3.11 stdlib HTTP server (nexus_ai.server) | API, paper trading engine, journal | Configured; verified locally |
+| Deployment proxy | deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Verified locally (PORT=9991 → 9992) |
 | Frontend | Static PWA (static/index.html, dashboard.js) | Dashboard UI | Committed |
-| Platform | Railway | Backend hosting | Config ready; credentials needed |
+| Platform | Railway | Backend hosting | Config ready; CLI not installable; credentials needed |
 | Database | SQLite file on Railway persistent volume | Paper ledger | Config ready |
 | Auth | Staging token files (reader/operator) | API access control | Configured |
 | CI/CD | GitHub Actions (.github/workflows/phase4b-verification.yml) | Automated checks | Configured |
@@ -62,6 +62,8 @@
 | NTS-KE (TCP 4460) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | NTP (UDP 123) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | Semgrep rule download | TLS EOF to semgrep.dev | Security scan cannot complete in sandbox |
-| GitHub API | 403 for code scanning/secrets/branch protection | Cannot self-verify PR branch protection |
+| GitHub releases | Certificate error on railway-cli download | Railway CLI cannot be installed |
+| Docker | Not installed | Container image cannot be built locally |
 | No CLI tools | railway, supabase, vercel CLIs not installed | Cannot deploy without credentials + CLI installation |
+| No connected apps | No GitHub, Railway, or other connectors | Cannot use browser-based deployment integration |
 | No credentials | Railway/Supabase/Vercel account credentials not in environment | Cannot authenticate to deployment platforms |

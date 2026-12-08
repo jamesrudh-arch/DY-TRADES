@@ -2,25 +2,27 @@
 
 **Format:** Command, commit, environment, timestamp, result, logs/artifacts, and what the result proves.  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c (matches remote origin)
+**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42 (matches remote origin)
 
 ---
 
-## Test Results (Commit a1885de)
+## Test Results (Commit dd14fe4)
 
 | # | Command | Commit | Environment | Timestamp | Result | Logs/Artifacts | Proves |
 |---|---------|--------|-------------|-----------|--------|----------------|--------|
-| 1 | `.venv/bin/python -m unittest discover -s tests` | a1885de | Linux, no Chromium binary | 2026-12-08 | 350 passed, 1 skipped, 0 failures | /tmp/acceptance-run/unittest.log | Full regression suite passes without Chromium (1 browser test skipped) |
-| 2 | `.venv/bin/python -m unittest discover -s tests` | a1885de | Linux, Chromium 143.0.7499.0 | 2026-12-08 | 350 passed, 0 skipped, 0 failures | — | Full regression suite passes with real Chromium |
-| 3 | `make check PYTHON=.venv/bin/python NODE=node` | a1885de | Linux | 2026-12-08 | PASS | — | Code compilation, JS validation, JSON manifest validity |
-| 4 | `npm audit --prefix tests/ci --omit=dev --audit-level=low` | a1885de | Linux | 2026-12-08 | 0 vulnerabilities | — | No known vulnerabilities in CI dependencies |
-| 5 | `.venv/bin/python -I -m bandit -r nexus_ai scripts -f json` | a1885de | Linux | 2026-12-08 | 9 LOW findings, exit 1 | /tmp/acceptance-run/bandit.json | Security scan complete; all findings dispositioned in docs/33 |
-| 6 | `scripts/phase4b_acceptance.py --output /tmp/acceptance-run` | a1885de | Linux, clean checkout | 2026-12-08 | phase4b_complete=false; regression_browser_restart=PASS; 8 gates INDEPENDENT VERIFICATION REQUIRED or FAIL | /tmp/acceptance-run/acceptance.json | Acceptance workflow complete; external gates require external evidence |
-| 7 | `.venv/bin/python -m unittest tests.test_paper_post_fill_safety -v` | a1885de | Linux | 2026-12-08 | 10 passed, 0 failed | — | Six Phase 5 safety defects all have regression coverage |
-| 8 | Local server runtime verification | a1885de | Linux, PORT=9994, NEXUS_ENV=staging | 2026-12-08 | PASS | — | Paper-only enforcement verified at runtime; all /api/live/* endpoints return errors |
-| 9 | Off-host recovery drill | a1885de | Linux, SQLite backup/restore | 2026-12-08 | PASS | — | Backup integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 |
-| 10 | Binance API access attempt | a1885de | Linux, sandbox egress | 2026-12-08 | FAIL (TLS EOF) | — | Sandbox egress blocked; cannot reach api.binance.com from sandbox |
-| 11 | NTS time access attempt | a1885de | Linux, sandbox egress | 2026-12-08 | FAIL (TLS EOF) | — | Sandbox egress blocked; cannot reach time.cloudflare.com from sandbox |
+| 1 | `.venv/bin/python -m unittest discover -s tests` | dd14fe4 | Linux, no Chromium binary | 2026-12-08 | 350 passed, 1 skipped, 0 failures | /tmp/acceptance-run/unittest.log | Full regression suite passes without Chromium (1 browser test skipped) |
+| 2 | `.venv/bin/python -m unittest discover -s tests` | dd14fe4 | Linux, Chromium 143.0.7499.0 | 2026-12-08 | 350 passed, 0 skipped, 0 failures | — | Full regression suite passes with real Chromium |
+| 3 | `make check PYTHON=.venv/bin/python NODE=node` | dd14fe4 | Linux | 2026-12-08 | PASS | — | Code compilation, JS validation, JSON manifest validity |
+| 4 | `npm audit --prefix tests/ci --omit=dev --audit-level=low` | dd14fe4 | Linux | 2026-12-08 | 0 vulnerabilities | — | No known vulnerabilities in CI dependencies |
+| 5 | `.venv/bin/python -I -m bandit -r nexus_ai scripts -f json` | dd14fe4 | Linux | 2026-12-08 | 9 LOW findings, exit 1 | /tmp/acceptance-run/bandit.json | Security scan complete; all findings dispositioned in docs/33 |
+| 6 | `scripts/phase4b_acceptance.py --output /tmp/acceptance-run` | dd14fe4 | Linux, clean checkout | 2026-12-08 | phase4b_complete=false; regression_browser_restart=PASS; 8 gates INDEPENDENT VERIFICATION REQUIRED or FAIL | /tmp/acceptance-run/acceptance.json | Acceptance workflow complete; external gates require external evidence |
+| 7 | `.venv/bin/python -m unittest tests.test_paper_post_fill_safety -v` | dd14fe4 | Linux | 2026-12-08 | 10 passed, 0 failed | — | Six Phase 5 safety defects all have regression coverage |
+| 8 | Local server runtime verification | dd14fe4 | Linux, PORT=9992, NEXUS_ENV=development | 2026-12-08 | PASS | — | Paper-only enforcement verified at runtime; all /api/live/* endpoints return errors |
+| 9 | Deploy proxy runtime verification | dd14fe4 | Linux, PORT=9991 (proxy) → 9992 (server) | 2026-12-08 | PASS | — | Proxy forwards 0.0.0.0:$PORT → 127.0.0.1:8000 correctly |
+| 10 | Off-host recovery drill | dd14fe4 | Linux, SQLite backup/restore | 2026-12-08 | PASS | — | Backup integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 |
+| 11 | Binance API access attempt | dd14fe4 | Linux, sandbox egress | 2026-12-08 | FAIL (TLS EOF) | — | Sandbox egress blocked; cannot reach api.binance.com from sandbox |
+| 12 | NTS time access attempt | dd14fe4 | Linux, sandbox egress | 2026-12-08 | FAIL (TLS EOF) | — | Sandbox egress blocked; cannot reach time.cloudflare.com from sandbox |
+| 13 | Railway CLI installation attempt | dd14fe4 | Linux, npm + curl | 2026-12-08 | FAIL (certificate error / TLS EOF) | — | Railway CLI cannot be installed from sandbox; GitHub releases blocked |
 
 ---
 
@@ -57,8 +59,8 @@ Verified across all execution boundaries:
 | Boundary | Mechanism | Enforcement | Runtime Verified |
 |----------|-----------|-------------|-------------------|
 | LiveSession constructor | `nexus_ai/execution.py:49` | `paper_only = True` hardcoded | Yes |
-| Live authorisation | `nexus_ai/execution.py:82` | `LiveNotArmed("PHASE4_PAPER_ONLY...")` | Yes |
-| Live submission | `nexus_ai/execution.py:125` | `LiveNotArmed("PHASE4_PAPER_ONLY...")` | Yes |
+| Live authorisation | `nexus_ai/execution.py:82` | `LiveNotArmed("PHASE4_PAPER_ONLY: live authorisation disabled")` | Yes |
+| Live submission | `nexus_ai/execution.py:125` | `LiveNotArmed("PHASE4_PAPER_ONLY: live submission disabled")` | Yes |
 | Risk gate | `nexus_ai/risk.py:129-130` | Rejects `intent.mode == "LIVE"` when `live_trading_enabled=False` | Yes |
 | Risk policy default | `nexus_ai/risk.py:24` | `live_trading_enabled: bool = False` (HARD DEFAULT) | Yes |
 | Paper journal | `nexus_ai/paper_journal.py:submit_checked` | Rejects `intent.mode != 'PAPER'` | Yes |

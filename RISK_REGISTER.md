@@ -1,7 +1,7 @@
 # DY-TRADES / NEXUS-AI — Risk Register
 
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** a1885de59c682567dea0db75b4d13ce348769e9c  
+**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42  
 **Format:** Risk ID, category, description, likelihood, impact, mitigation, owner, status
 
 ---
@@ -10,7 +10,7 @@
 
 | Risk ID | Category | Description | Likelihood | Impact | Mitigation | Owner | Status |
 |---------|----------|-------------|------------|--------|------------|-------|--------|
-| FIN-01 | Real-money trading | Accidental live order execution or funded-account activity | Low | Critical | paper_only=True hard default; LiveNotArmed exception; live_trading_enabled=False; no live credentials stored; verified at runtime | Engineering | Mitigated |
+| FIN-01 | Real-money trading | Accidental live order execution or funded-account activity | Low | Critical | paper_only=True hard default; LiveNotArmed exception; live_trading_enabled=False; no live credentials stored; verified at runtime against running server | Engineering | Mitigated |
 | FIN-02 | Unauthorized spending | External contracts, data purchases, infrastructure provisioning without owner authorization | Medium | High | O6 authorized for infrastructure spending within scope; contracts and legal terms still require separate owner approval | Owner | Open |
 | FIN-03 | Provider data costs | Ongoing market data subscription costs after Phase 4B | Medium | Medium | Obtain quotes before commitment; zero-cost alternatives where available (Binance/Kraken public endpoints) | Owner | Open |
 
@@ -24,6 +24,7 @@
 | TECH-04 | No genuine provider data | Zero verified market observations; provider_observations gate cannot pass | High | Critical | O1 confirmation; X3 engagement; deployment environment HTTPS access | Owner/X3 | Open |
 | TECH-05 | No authenticated time | Local clock, sandbox clock, HTTPS Date header not trusted; trusted_time gate cannot pass | High | Critical | O3 verification; X5 engagement; NTS RFC 8915 from deployment environment | Owner/X5 | Open |
 | TECH-06 | No independent recovery storage | off_host_recovery and evidence_integrity gates cannot pass | High | Critical | X6–X9 engagement after O6 = proceed | Owner/X6–X9 | Open |
+| TECH-07 | Cannot deploy from sandbox | Railway CLI not installable; Docker not available; no credentials; no connected apps | High | Critical | Owner must provide Railway API token or authorize browser-based deployment | Owner | Open |
 
 ## Security Risks
 

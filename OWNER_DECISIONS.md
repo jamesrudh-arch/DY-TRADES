@@ -17,6 +17,15 @@
 
 ---
 
+## Deployment Authorization (O6)
+
+**Status:** AUTHORIZED for infrastructure spending (Railway, Supabase, Vercel) within approved project scope.  
+**Blocker:** Account credentials not available in this environment. Owner stated accounts are established but credentials were not provided.  
+**Required from owner:** Railway API token or browser-based deployment access.  
+**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD dd14fe4. Verified locally (server starts, proxy forwards, paper-only enforced). Ready to deploy when credentials are provided.
+
+---
+
 ## Phase 5 Safety Defects (O6-independent, paper-only)
 
 All six safety defects verified as FIXED in code and covered by regression tests:
@@ -60,11 +69,3 @@ All six safety defects verified as FIXED in code and covered by regression tests
 **Basis:** `paper_only=True` hard default in `nexus_ai/execution.py`; `LiveNotArmed` raised on any live attempt; `live_trading_enabled=False` in `nexus_ai/risk.py`; paper journal rejects `intent.mode != 'PAPER'`.  
 **Verified at runtime:** All /api/live/* endpoints return errors when called against running server.  
 **No real-money execution:** No live order routing without explicit arm + risk approval. No real-funds testing until entire system completed and independently validated.
-
----
-
-## Deployment Authorization
-
-**Status:** O6 AUTHORIZED for infrastructure spending (Railway, Supabase, Vercel) within approved project scope.  
-**Blocker:** Account credentials not available in this environment. Owner stated accounts are established but credentials were not provided.  
-**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD a1885de. Ready to deploy when credentials are provided.

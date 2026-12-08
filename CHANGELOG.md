@@ -37,11 +37,19 @@
 **Last implementation commit:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **All subsequent commits:** Documentation, tests, and deployment configuration only; no application code modified
 
-## Deployment Configuration (HEAD a1885de)
+## Deployment Configuration (HEAD dd14fe4)
 
-| File | Purpose |
-|------|---------|
-| Dockerfile | Railway deployment; python:3.11-slim; binds 127.0.0.1:8000 internally |
-| deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000; infrastructure only, no application code changes |
-| Procfile | Railway web and worker process definitions |
-| requirements.txt | Stdlib only; no third-party runtime dependencies |
+| File | Purpose | Verified |
+|------|---------|----------|
+| Dockerfile | Railway deployment; python:3.11-slim; binds 127.0.0.1:8000 internally | Not built (Docker unavailable) |
+| deploy_proxy.py | Binds 0.0.0.0:$PORT → 127.0.0.1:8000; infrastructure only, no application code changes | PASS (runtime test on PORT=9991) |
+| Procfile | Railway web and worker process definitions | Not tested (Railway unavailable) |
+| requirements.txt | Stdlib only; no third-party runtime dependencies | PASS |
+
+## Deployment Status
+
+**Not deployed.** Blocked by:
+1. Railway CLI cannot be installed (sandbox egress blocks GitHub release download; not on PyPI)
+2. Docker not installed (cannot build container image locally)
+3. No deployment credentials available (owner stated accounts established but credentials not provided)
+4. No connected apps (no GitHub, Railway, or other connectors)
