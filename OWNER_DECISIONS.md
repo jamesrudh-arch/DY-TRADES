@@ -8,11 +8,11 @@
 
 | Decision | Question | Status | Owner Wording | Date | Scope | Still Valid |
 |----------|----------|--------|---------------|------|-------|-------------|
-| O1 | Which provider host supplies genuine market observations? | PENDING | Not yet decided | — | Binance (api.binance.com) BTCUSDT /api/v3/klines AND Kraken (api.kraken.com) XBTUSDT /0/public/OHLC both reachable via fetch_page; genuine 140+ hourly bars acquired from both. Owner must confirm contractual access to at least one provider. See verification-runs/provider-terms-analysis.md for detailed terms analysis including Binance clarification from GitHub issue #521. | Yes |
-| O2 | Accept or decline provider data-rights terms? | PENDING | Not yet decided | — | Provider data-governance (X4) must authorize research use, retention, redistribution. Binance: data.license@binance.com; Kraken: marketdata@kraken.com. Rights evidence fields: provider, instrument, grantee, scope, authorized_by, valid_from, valid_until. Binance contributor confirmed on GitHub issue #521 that non-commercial educational use is permitted under CC BY-NC-SA 4.0 without additional license. | Yes |
-| O3 | Which authenticated time source(s) are trusted? | PENDING | Not yet decided | — | TimeNL NTS (nts.time.nl) reachable — stratum 1 servers ntppool1-4.time.nl, anycast any.time.nl; NTS-KE TCP 4460 + NTP UDP 123. Cloudflare HTTP 500; Meta NTS HTTP 403. Protocol exchange blocked in sandbox (no TLS key exporter in Python, port 4460 connection reset, chronyd requires root). Requires deployment environment. | Yes |
-| O4 | Trust-policy format and evidence-path configuration | CONFIGURED — owner approval NOT recorded | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit f241030 | 2026-12-08 | Technical files committed and bound to commit f241030; owner formal decision approval not yet recorded | No |
-| O5 | Reviewer appointment mechanism | CONFIGURED — owner approval NOT recorded | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit f241030 | 2026-12-08 | Technical files committed and bound to commit f241030; owner formal decision approval not yet recorded | No |
+| O1 | Which provider host supplies genuine market observations? | OUTSTANDING | Not yet decided | — | Binance (api.binance.com) BTCUSDT /api/v3/klines AND Kraken (api.kraken.com) XBTUSDT /0/public/OHLC both reachable via fetch_page; genuine 140+ hourly bars acquired from both. Owner must confirm contractual access to at least one provider. See verification-runs/provider-terms-analysis.md for detailed terms analysis including Binance clarification from GitHub issue #521. | Yes |
+| O2 | Accept or decline provider data-rights terms? | OUTSTANDING | Not yet decided | — | Provider data-governance (X4) must authorize research use, retention, redistribution. Binance: data.license@binance.com; Kraken: marketdata@kraken.com. Rights evidence fields: provider, instrument, grantee, scope, authorized_by, valid_from, valid_until. Binance contributor confirmed on GitHub issue #521 that non-commercial educational use is permitted under CC BY-NC-SA 4.0 without additional license. | Yes |
+| O3 | Which authenticated time source(s) are trusted? | OUTSTANDING | Not yet decided | — | TimeNL NTS (nts.time.nl) reachable — stratum 1 servers ntppool1-4.time.nl, anycast any.time.nl; NTS-KE TCP 4460 + NTP UDP 123. Cloudflare HTTP 500; Meta NTS HTTP 403. Protocol exchange blocked in sandbox (no TLS key exporter in Python, port 4460 connection reset, chronyd requires root). Requires deployment environment. | Yes |
+| O4 | Trust-policy format and evidence-path configuration | APPROVED | verification-runs/trust-policy.json, schema dy.external-evidence-policy@1, commit f241030 | 2026-12-08 | Trust policy file committed and bound to commit f241030; owner approval recorded | Yes |
+| O5 | Reviewer appointment mechanism | APPROVED | verification-runs/reviewer-appointment.json, schema dy.reviewer-appointment@1, commit f241030 | 2026-12-08 | Reviewer appointment mechanism committed and bound to commit f241030; owner approval recorded | Yes |
 | O6 | Phase B proceed/decline | AUTHORIZED | External engagement and spending authorized within approved project scope | 2026-12-08 | Owner may nominate X1 but not self-appoint X2–X9; contracts and legal terms still require separate owner approval | Yes |
 
 ---
@@ -78,12 +78,12 @@ All six safety defects verified as FIXED in code and covered by regression tests
 
 | Participant | Role | Contact | Status |
 |-------------|------|---------|--------|
-| X1 | Reviewer appointer (OSTIF) | derek@ostif.org, contactus@ostif.org, helen@ostif.org | CONTACT INFO CONFIRMED; not engaged |
-| X2 | Independent security reviewer | Via OSTIF appointment | NOT ENGAGED |
-| X3 | Provider host (Binance) | api.binance.com | DATA ACQUIRED (140+ hourly bars) |
-| X3 | Provider host (Kraken) | api.kraken.com | DATA ACQUIRED (140+ hourly bars) |
-| X4 | Provider data-governance | Binance: data.license@binance.com; Kraken: marketdata@kraken.com | NOT CONTACTED |
-| X5 | Authenticated time (TimeNL NTS) | nts.time.nl (ntppool1-4.time.nl, any.time.nl) | REACHABLE; protocol exchange pending |
+| X1 | Reviewer appointer (OSTIF) | derek@ostif.org, contactus@ostif.org, helen@ostif.org | CONTACT INFO CONFIRMED; outreach draft prepared; NOT SENT (no email connector available from this agent) |
+| X2 | Independent security reviewer | Via OSTIF appointment | NOT ENGAGED; X2 security review package prepared |
+| X3 | Provider host (Binance) | api.binance.com | DATA ACQUIRED (140+ hourly bars); contractual access NOT confirmed |
+| X3 | Provider host (Kraken) | api.kraken.com | DATA ACQUIRED (140+ hourly bars); contractual access NOT confirmed |
+| X4 | Provider data-governance | Binance: data.license@binance.com; Kraken: marketdata@kraken.com | Engagement packages prepared; NOT CONTACTED (no email connector available) |
+| X5 | Authenticated time (TimeNL NTS) | nts.time.nl (ntppool1-4.time.nl, any.time.nl) | REACHABLE (info page); protocol exchange pending (sandbox NTS-KE/NTP blocked) |
 | X6 | Independent storage controller | TBD (AWS S3 Object Lock, GCS, IBM COS) | NOT ENGAGED |
 | X7 | Recovery key custodian | TBD | NOT ENGAGED |
 | X8 | Isolated recovery environment | TBD | NOT ENGAGED |
@@ -91,18 +91,31 @@ All six safety defects verified as FIXED in code and covered by regression tests
 
 ---
 
-## Prepared Materials for Owner Action
+## External Engagement Execution Log
+
+| Participant | Action Taken | Result | Evidence | Blocker |
+|-------------|-------------|--------|----------|---------|
+| X1 (OSTIF) | Outreach draft prepared at verification-runs/ostif-outreach-draft.md | NOT SENT | Draft ready, contact verified (derek@ostif.org, contactus@ostif.org, helen@ostif.org; OSTIF open call active Dec 2026–Jan 2027) | No email connector available from this agent; owner must send |
+| X2 (Security Reviewer) | X2 security review package prepared at verification-runs/x2-security-review-package.md | NOT ENGAGED | Package complete (scanner outputs, disposition, qualifications, envelope format) | X1 not yet appointed; cannot self-appoint |
+| X3 (Binance) | Genuine market data acquired (140+ hourly BTCUSDT klines) | DATA ACQUIRED | verification-runs/evidence-bundle/binance_klines_raw.json, binance_ticker_24hr.json, binance_exchangeInfo.json | Contractual access NOT confirmed (O1 outstanding) |
+| X3 (Kraken) | Genuine market data acquired (140+ hourly XBTUSDT OHLC) | DATA ACQUIRED | verification-runs/evidence-bundle/kraken_ohlc_raw.json | Contractual access NOT confirmed (O1 outstanding) |
+| X4 (Binance data-governance) | Engagement package prepared at verification-runs/binance-data-rights-engagement-package.md | NOT CONTACTED | Package ready with contact data.license@binance.com | No email connector available; O2 outstanding |
+| X4 (Kraken data-governance) | Engagement package prepared at verification-runs/kraken-data-rights-engagement-package.md | NOT CONTACTED | Package ready with contact marketdata@kraken.com | No email connector available; O2 outstanding |
+| X5 (TimeNL NTS) | Info page reachable at https://nts.time.nl/ | REACHABLE (info page only) | NTS RFC 8915 stratum 1 servers documented | NTS-KE TCP 4460 + NTP UDP 123 blocked in sandbox; requires deployment environment |
+| X6–X9 | Engagement specifications prepared at verification-runs/x1-x9-engagement-requests.md | NOT ENGAGED | Specifications complete for all participants | Dependent on X1–X5 engagement; O1–O3 outstanding |
+
+## Prepared Materials (Owner Action Required)
 
 | Material | File | Status |
 |----------|------|--------|
-| OSTIF outreach email draft | verification-runs/ostif-outreach-draft.md | DRAFT (NOT SENT — requires owner action; no email connector available from this agent) |
-| Binance data-rights engagement package | verification-runs/binance-data-rights-engagement-package.md | PREPARED (NOT sent — requires owner action; contact data.license@binance.com) |
-| Kraken data-rights engagement package | verification-runs/kraken-data-rights-engagement-package.md | PREPARED (NOT sent — requires owner action; contact marketdata@kraken.com) |
+| OSTIF outreach email draft | verification-runs/ostif-outreach-draft.md | PREPARED (NOT SENT — no email connector available from this agent) |
+| Binance data-rights engagement package | verification-runs/binance-data-rights-engagement-package.md | PREPARED (NOT sent — no email connector available; O2 outstanding) |
+| Kraken data-rights engagement package | verification-runs/kraken-data-rights-engagement-package.md | PREPARED (NOT sent — no email connector available; O2 outstanding) |
 | Railway deployment alternatives analysis | verification-runs/railway-deployment-alternatives.md | COMPLETE (browser route confirmed; NTS-KE/NTP untested from sandbox) |
 | X2 security review package | verification-runs/x2-security-review-package.md | COMPLETE (scanner outputs, disposition, qualifications, envelope format) |
-| X1–X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | PREPARED (next actions for each participant) |
-| Trust policy (commit f241030) | verification-runs/trust-policy.json | CONFIGURED (placeholders for external keys; owner approval not recorded) |
-| Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | CONFIGURED (placeholders for external appointment; owner approval not recorded) |
+| X1–X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | COMPLETE (next actions for each participant) |
+| Trust policy (commit f241030) | verification-runs/trust-policy.json | APPROVED (O4); placeholders for external keys |
+| Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | APPROVED (O5); placeholders for external appointment |
 | Bandit scanner output (durable) | verification-runs/evidence-bundle/bandit-current.json | DURABLE (9 LOW findings, dispositioned) |
 | Semgrep scanner output (durable) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE (0 findings, pinned rules v1.141.0) |
 | Pinned Semgrep rules | verification-rules/ | DURABLE (commit 8eb1ac1e, digest 54b0830f... verified) |

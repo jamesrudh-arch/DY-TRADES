@@ -3,7 +3,7 @@
 **Format:** Every requirement mapped to design, code, test, evidence, and status.  
 **Status values:** PROPOSED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, SANDBOX-VERIFIED, VISUALLY-VERIFIED, BLOCKED, UNVERIFIED, PASS, FAIL, DEFERRED  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 5d1a484dbddcb5af4a7db3fc5b2b00283fb0f7f8  
+**HEAD:** 7b071ebf899e3fac137842e5db984257b4989061  
 **Tested implementation commit:** f241030158eff117c9d438346b1695bf3854aa6d  
 **Deployed:** NOT DEPLOYED — blocked by missing Railway credentials, browser access, and NTS-KE/NTP untested from sandbox
 
@@ -14,7 +14,7 @@
 | Req ID | Requirement | Status | Evidence | Blocker |
 |--------|-------------|--------|----------|---------|
 | regression_browser_restart | Full regression suite passes without skips including actual sandboxed browser | PASS | unittest.log (350 passed, 0 skipped, 0 failures with Chromium 143.0.7499.0) | None |
-| security_scan | Complete security scan; no unresolved high/critical | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW (dispositioned); Semgrep 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e, digest 54b0830f... verified at verification-rules/) | X2 independent adjudication required |
+| security_scan | Complete security scan; no unresolved high/critical | BLOCKED | Bandit 9 LOW (dispositioned); Semgrep 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e, digest 54b0830f... verified at verification-rules/) | X2 independent adjudication required; awaiting X1 appointment via OSTIF |
 | independent_security_review | Independent reviewer assesses application security | BLOCKED | No externally attested reviewer evidence supplied | X1/X2 not engaged; OSTIF outreach drafted (verification-runs/ostif-outreach-draft.md) |
 | provider_observations | Genuine provider observations, data rights, timestamps, freshness, receipts | DATA ACQUIRED — RIGHTS PENDING | Genuine Binance BTCUSDT klines (140+ hourly bars) + Kraken XBTUSDT OHLC (140+ bars) acquired; serverTime 1796708984301ms; rate limits documented; Binance rights clarification from GitHub issue #521 | X4 data-governance authorization needed; O1/O2 pending; no signed rights envelope yet |
 | trusted_time | Authenticated synchronization, clock accuracy, freshness | BLOCKED | TimeNL NTS info page reachable (nts.time.nl) — NTS RFC 8915 stratum 1 servers confirmed operational | X5 not engaged; NTS-KE (TCP 4460) + NTP (UDP 123) blocked in sandbox; Python lacks TLS key exporter; chronyd requires root |
@@ -29,11 +29,11 @@
 
 | Req ID | Requirement | Status | Owner Decision |
 |--------|-------------|--------|----------------|
-| O1 | Provider host selection | PENDING | Binance (api.binance.com) and Kraken (api.kraken.com) both reachable; genuine data acquired from both; owner must confirm contractual access (see verification-runs/provider-terms-analysis.md) |
-| O2 | Data-rights accept/decline | PENDING | Provider data-rights terms obtained from analysis; Binance clarification from GitHub issue #521; X4 (provider governance) not contacted; owner must contact Binance (data.license@binance.com) or Kraken (marketdata@kraken.com) and accept/decline |
-| O3 | Authenticated time source selection | PENDING | TimeNL NTS reachable; Cloudflare HTTP 500; Meta NTS HTTP 403; NTS-KE+NTP blocked in sandbox; owner must select and verify from deployment environment |
-| O4 | Trust-policy format/paths | CONFIGURED — owner approval NOT recorded | verification-runs/trust-policy.json committed, bound to commit f241030; schema dy.external-evidence-policy@1; owner formal approval pending |
-| O5 | Reviewer appointment mechanism | CONFIGURED — owner approval NOT recorded | verification-runs/reviewer-appointment.json committed, bound to commit f241030; schema dy.reviewer-appointment@1; owner formal approval pending |
+| O1 | Provider host selection | OUTSTANDING | Binance (api.binance.com) and Kraken (api.kraken.com) both reachable; genuine data acquired from both; owner must confirm contractual access |
+| O2 | Data-rights accept/decline | OUTSTANDING | Provider data-rights terms obtained from analysis; Binance clarification from GitHub issue #521; X4 (provider governance) not contacted |
+| O3 | Authenticated time source selection | OUTSTANDING | TimeNL NTS reachable; Cloudflare HTTP 500; Meta NTS HTTP 403; NTS-KE+NTP blocked in sandbox; owner must select and verify from deployment environment |
+| O4 | Trust-policy format/paths | APPROVED | verification-runs/trust-policy.json committed, bound to commit f241030; schema dy.external-evidence-policy@1 |
+| O5 | Reviewer appointment mechanism | APPROVED | verification-runs/reviewer-appointment.json committed, bound to commit f241030; schema dy.reviewer-appointment@1 |
 | O6 | Phase B proceed/decline | AUTHORIZED | Owner authorized Phase B external engagement |
 
 ---

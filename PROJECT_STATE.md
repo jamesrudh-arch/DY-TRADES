@@ -2,7 +2,7 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 5d1a484dbddcb5af4a7db3fc5b2b00283fb0f7f8 (matches remote origin)  
+**HEAD:** 7b071ebf899e3fac137842e5db984257b4989061 (matches remote origin)  
 **Tested implementation commit:** f241030158eff117c9d438346b1695bf3854aa6d  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-08 (UTC)  
@@ -14,7 +14,9 @@
 **Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at f241030; NOT deployed — blocked by missing Railway credentials, NTS-KE/NTP untested from sandbox  
 **O6:** AUTHORIZED by owner (Phase B external engagement + spending within project scope)  
 **Deployed URL:** NONE — deployment pending  
-**O4/O5:** Files CONFIGURED (trust-policy.json, reviewer-appointment.json bound to f241030); owner formal approval NOT yet recorded  
+**O4:** APPROVED — trust-policy.json committed, bound to commit f241030
+**O5:** APPROVED — reviewer-appointment.json committed, bound to commit f241030
+**O6:** AUTHORIZED — Phase B external engagement + spending within project scope  
 
 ---
 
@@ -100,16 +102,18 @@
 
 ## PHASE 4B ACCEPTANCE MATRIX
 
+Status legend: PASS = internally verified and accepted; BLOCKED = externally dependent, cannot proceed; UNVERIFIED = not yet assessed.
+
 | Gate | ID | Criterion | Existing Evidence | Missing Evidence | Responsible Party | Resolution | Status |
 |------|-----|-----------|-------------------|------------------|-------------------|------------|--------|
 | Regression/browser restart | regression_browser_restart | Full suite passes without skips, real browser, process restart | 350 passed, 0 skipped, 0 failed (Chromium 143.0.7499.0) | None | Internal | None — PASS | PASS |
-| Security scan | security_scan | No unresolved high/critical; remaining independently adjudicated | Bandit 9 LOW (dispositioned), Semgrep 0 findings | Independent adjudication of LOW findings | X2 reviewer | X2 review package ready; owner sends OSTIF email | INDEPENDENT VERIFICATION REQUIRED |
-| Independent security review | independent_security_review | Independent reviewer assesses security, no unresolved critical/high | X2 review package prepared | Signed security_review envelope | X1 (OSTIF) → X2 | Owner sends outreach; OSTIF appoints X2; X2 signs envelope | BLOCKED |
+| Security scan | security_scan | No unresolved high/critical; remaining independently adjudicated | Bandit 9 LOW (dispositioned), Semgrep 0 findings | Independent adjudication of LOW findings by X2 | X2 reviewer | X2 review package ready; awaiting X1 appointment via OSTIF outreach | BLOCKED |
+| Independent security review | independent_security_review | Independent reviewer assesses security, no unresolved critical/high | X2 review package prepared | Signed security_review envelope bound to f241030 | X1 (OSTIF) → X2 | Owner sends OSTIF outreach; OSTIF appoints X2; X2 signs envelope | BLOCKED |
 | Provider observations | provider_observations | Genuine provider observations, rights, timestamps, freshness, receipts | Genuine Binance + Kraken data acquired (140+ bars each) | Data-rights authorization envelope; TLS receipts from deployment env | X3 provider + X4 governance | Owner selects provider (O1); contacts data-governance (O2); X4 issues rights | BLOCKED |
 | Trusted time | trusted_time | Authenticated sync, source provenance, accuracy, freshness, fail-safe | TimeNL NTS info page reachable | Authenticated time evidence from deployment env (TCP 4460 + UDP 123) | X5 time service | Owner selects source (O3); deploy; test NTS-KE+NTP | BLOCKED |
 | Off-host recovery | off_host_recovery | Recovery point on independent destination, restored on isolated host | Local SQLite backup drill complete | Independent storage, isolated host, key custody, witness | X6–X9 | Owner provisions storage; X6–X9 engaged | BLOCKED |
 | Evidence integrity | evidence_integrity | Evidence binds to exact commit, independent origin review | Trust policy + appointment templates bound to f241030 | Storage + anchor envelopes from external participants | X6 + X9 | X6 provisions storage; X9 witnesses | BLOCKED |
-| Risk/kill switch | risk_kill_switch | Deterministic risk and durable kill-switch protections | Local tests pass | Independent assessment of residual risks | X2 reviewer | X2 review package ready; X2 signs envelope | BLOCKED |
+| Risk/kill switch | risk_kill_switch | Deterministic risk and durable kill-switch protections | Local tests pass | Independent assessment of residual risks by X2 | X2 reviewer | X2 review package ready; awaiting X1 appointment via OSTIF outreach | BLOCKED |
 | Cross-system | cross_system | Acquisition, provenance, time, risk, recovery interoperate | Local cross-component tests pass | Full independent chain complete | All external participants | All external gates must PASS first | BLOCKED |
 | **phase4b_complete** | — | All gates PASS | — | All external gates PASS | Owner + X1–X9 | Execute Phases A–E | false |
 
@@ -124,7 +128,7 @@
 | X3 | Provider host operator | Genuine BTCUSDT/XBTUSDT observations over TLS | Owner selects provider (O1); contractual access | Complete O1; contact provider | NOT AUTHORIZED |
 | X4 | Provider data-governance | Authorizes research use/retention/redistribution | Owner accepts/declines terms (O2) | Contact data.license@binance.com or marketdata@kraken.com | NOT ENGAGED |
 | X5 | Authenticated time service | Supplies authenticated UTC (NTS RFC 8915) | Owner selects source (O3); deployment env with TCP 4460+UDP 123 | Complete O3; deploy and test | NOT ENGAGED |
-| X6 | Independent storage controller | Versioned, encrypted, retention-locked destination | Owner approves O4; storage contract | Complete O4 approval; provision storage | NOT ENGAGED |
+| X6 | Independent storage controller | Versioned, encrypted, retention-locked destination | O4 APPROVED; storage contract | O4 approved; provision storage; owner engages storage provider | NOT ENGAGED |
 | X7 | Recovery key custodian | Holds recovery/decryption keys | X6 established; key distribution | None (awaits X6) | NOT ENGAGED |
 | X8 | Isolated recovery environment | Restore drills on separate host | X6/X7 established; isolated infrastructure | None (awaits X6/X7) | NOT ENGAGED |
 | X9 | Independent restoration witness | Witnesses transfer/restore; signs record | X8 completed; X2 or third-party available | None (awaits X8) | NOT ENGAGED |
