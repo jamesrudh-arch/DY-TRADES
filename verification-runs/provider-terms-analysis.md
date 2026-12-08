@@ -50,11 +50,27 @@ Source: https://www.binance.com/us-to/terms
 - Email: data.license@binance.com (for license discussions)
 - GitHub: binance/binance-public-data issues for clarification requests
 
+### Binance Data Rights Clarification (Verified via GitHub Issue #521)
+
+Source: https://github.com/binance/binance-public-data/issues/521
+
+On Dec 7, 2026, Binance contributor alplabin confirmed on GitHub issue #521:
+
+> "Your proposed use is permitted without an additional licence. Clause 4.3 prohibits licensing, selling, hosting or commercially exploiting the Datasets, or derivative real-time or historical data feeds. It restricts hosting of the Datasets themselves for others, and commercial exploitation. It does not prevent you from making a non-commercial derivative work available to the public, which CC BY-NC-SA 4.0 expressly permits."
+
+**Suggested attribution and licence notice:**
+> "Historical market data sourced from Binance Vision (data.binance.vision), licensed under CC BY-NC-SA 4.0. Charts and derived data on this application are derivative works licensed under CC BY-NC-SA 4.0. This is an independent educational project, not affiliated with, endorsed by or sponsored by Binance."
+
+**Conditions:**
+- No advertising, donations, sponsorship, subscriptions, paid tiers, or affiliate/referral links
+- Non-commercial use only
+- CC BY-NC-SA 4.0 attribution required on derivative works
+
 ### Binance Assessment for O1/O2
 
 **O1 (Provider Selection):** Binance is technically reachable, genuine BTCUSDT data acquired, 140+ hourly bars available. Contractual access must be confirmed by owner.
 
-**O2 (Data Rights):** Binance Vision Dataset Terms permit non-commercial research use under CC BY-NC-SA 4.0. DY-TRADES paper-only trading research appears to fall under section 4.1 permitted uses. However:
+**O2 (Data Rights):** Binance Vision Dataset Terms permit non-commercial research use under CC BY-NC-SA 4.0. A Binance contributor confirmed on GitHub issue #521 that non-commercial educational use is permitted without an additional license. DY-TRADES paper-only trading research appears to fall under section 4.1 permitted uses. However:
 - Section 5 requires written consent for storage, transmission, dissemination, and derivative works
 - Section 3.4 requires separate written enterprise license for commercial use
 - Owner must contact data.license@binance.com to confirm whether paper-trading research requires written consent
