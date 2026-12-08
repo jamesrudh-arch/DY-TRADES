@@ -1,0 +1,172 @@
+{
+  "artifacts_sha256": {
+    "bandit.json": "587520aab08a638f0ca22ac9972d05b00c3d051262c620905ca047ba938c27d4",
+    "bandit.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "phase4b_acceptance.json": "c82ca5b5216168f5d3e327a5a91a93005cd748eed15d608c945f67f738c55fd9",
+    "unittest.log": "748aa56ce9364718d53ada3589d15c39fcc178f07946c9bdc02a1a1974be12c5"
+  },
+  "commit_sha": "8bcbf026e609c5d0949671020b7ae519ef6301fa",
+  "note": "External claims are deliberately not certified from self-reported files or local hashes.",
+  "phase4b_complete": false,
+  "requirements": [
+    {
+      "acceptance_condition": "Complete security scan has no unresolved high or critical findings; remaining findings are independently adjudicated without blanket suppression.",
+      "determination": "9 LOW findings; independent security assessment required",
+      "environment": "Clean checkout plus independent reviewer",
+      "evidence": "Full scanner JSON and attributable review",
+      "evidence_location": "bandit.json and independent reviewer record",
+      "id": "security_scan",
+      "implementation": "Bandit and targeted security regressions",
+      "missing_implementation": "Independent adjudication of remaining findings",
+      "remaining_dependencies": "Reviewer and security tooling",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Run Bandit, check scanner errors and severity, require independent review"
+    },
+    {
+      "acceptance_condition": "Independent reviewer assesses application security and findings, with no unresolved critical or high issues.",
+      "determination": "no reviewer evidence is automatically accepted",
+      "environment": "Independent reviewer",
+      "evidence": "Attributable review bound to evaluated commit",
+      "evidence_location": "Independent review record",
+      "id": "independent_security_review",
+      "implementation": "Local security and browser tests",
+      "missing_implementation": "Independent human review",
+      "remaining_dependencies": "Independent reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Independent reviewer examines source, runtime and findings"
+    },
+    {
+      "acceptance_condition": "Genuine provider observations, endpoint identity, data rights, timestamps, freshness, source receipts, coverage and real-data lifecycle independently validated without treating fixtures as genuine.",
+      "determination": "no local fixture or self-declared source establishes genuine provider origin",
+      "environment": "Authorized provider-accessible host and independent reviewer",
+      "evidence": "Nonempty genuine HTTPS receipts, linked observations and independent review",
+      "evidence_location": "External provider and archive evidence",
+      "id": "provider_observations",
+      "implementation": "Binance backfill, Kraken capture, receipts and archive verification",
+      "missing_implementation": "Independently accepted provider origin and verified-real research path",
+      "remaining_dependencies": "Permitted provider network, rights, trusted time and reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "External acquisition, reopen and lineage verification on genuine data"
+    },
+    {
+      "acceptance_condition": "Authenticated synchronization, source provenance, clock accuracy, disagreement, uncertainty, freshness and fail-safe behavior independently verified.",
+      "determination": "no local wall clock or Date header establishes trusted time",
+      "environment": "Authorized time-source-accessible host and independent reviewer",
+      "evidence": "Authenticated time-source and host synchronization records plus independent assessment",
+      "evidence_location": "External time verification record",
+      "id": "trusted_time",
+      "implementation": "Local wall/monotonic discontinuity detection",
+      "missing_implementation": "Independently verified authenticated time and complete enforcement across paths",
+      "remaining_dependencies": "Authenticated time services and independent review",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Multiple authenticated sources, drift and fault checks, independent review"
+    },
+    {
+      "acceptance_condition": "A valid recovery point is transferred to an independently controlled destination, restored on an isolated host, and integrity, continuity, stop and idempotency are independently verified.",
+      "determination": "local process and filesystem cannot establish independent off-host recovery",
+      "environment": "Independently controlled destination and isolated restore host",
+      "evidence": "Transfer and restore records with hashes, identities, process interruption and reviewer attestation",
+      "evidence_location": "External recovery drill record",
+      "id": "off_host_recovery",
+      "implementation": "Local SQLite backup, archive transfer, paper journal restart and interruption tests",
+      "missing_implementation": "Separately controlled storage, isolated restore host and independent drill",
+      "remaining_dependencies": "Independent storage, isolated host and reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "External transfer, restore, compare and fault injection"
+    },
+    {
+      "acceptance_condition": "Deterministic risk and durable kill-switch protections pass required tests and independent security review.",
+      "determination": "local tests require independent control review",
+      "environment": "Clean checkout and independent reviewer",
+      "evidence": "Relevant test output and independent review",
+      "evidence_location": "unittest.log and independent review record",
+      "id": "risk_kill_switch",
+      "implementation": "Risk gate, durable submission, kill-switch and restart tests",
+      "missing_implementation": "Independent assessment of residual risks",
+      "remaining_dependencies": "Independent reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Full regression and independent review"
+    },
+    {
+      "acceptance_condition": "Acquisition, provenance, time, risk, failure handling and recovery interoperate with verified real observations and independent recovery.",
+      "determination": "external acquisition, time and recovery integration not independently accepted",
+      "environment": "Authorized provider/time host and independent recovery environment",
+      "evidence": "Cross-system integration report linked to external acquisition, time and recovery",
+      "evidence_location": "External cross-system evidence",
+      "id": "cross_system",
+      "implementation": "Local cross-component fixture tests",
+      "missing_implementation": "Verified real-data integration and independent recovery",
+      "remaining_dependencies": "Provider, time, recovery and independent reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Integrated acceptance with independently verified external inputs"
+    },
+    {
+      "acceptance_condition": "Full regression suite passes without skips including actual sandboxed browser and process restart acceptance.",
+      "determination": "full local suite, browser and process restart passed; not independent acceptance",
+      "environment": "Clean checkout with browser dependencies",
+      "evidence": "Current-commit complete test log",
+      "evidence_location": "unittest.log",
+      "id": "regression_browser_restart",
+      "implementation": "Unittest suite, Chromium integration and subprocess recovery tests",
+      "missing_implementation": "None for local execution",
+      "remaining_dependencies": "Browser and local test dependencies",
+      "status": "PASS",
+      "verification_method": "Execute suite directly and inspect test summary and browser assertion output"
+    },
+    {
+      "acceptance_condition": "Evidence binds to exact evaluated commit and passes integrity and independent origin review; no older, fabricated or stale evidence certifies newer code.",
+      "determination": "unsigned local hashes do not attest independent origin",
+      "environment": "Independent reviewer and controlled evidence store",
+      "evidence": "Current commit, independent artifact hashes and review",
+      "evidence_location": "manifest.json and independent evidence record",
+      "id": "evidence_integrity",
+      "implementation": "Commit and artifact SHA-256 local manifest",
+      "missing_implementation": "Independent integrity-protected provenance and review",
+      "remaining_dependencies": "Independent integrity-protected evidence and reviewer",
+      "status": "INDEPENDENT VERIFICATION REQUIRED",
+      "verification_method": "Compare artifact hash and commit, independently validate provenance"
+    }
+  ],
+  "run": {
+    "bandit": {
+      "command": [
+        "/tmp/dy-ci-venv/bin/python",
+        "-m",
+        "bandit",
+        "-r",
+        "nexus_ai",
+        "scripts",
+        "-f",
+        "json",
+        "-o",
+        "/home/user/DY-TRADES/verification-runs/local-8bcbf02/bandit.json",
+        "-q"
+      ],
+      "elapsed_monotonic_seconds": 0.869,
+      "error": null,
+      "exit_code": 1,
+      "started_local_utc": "2026-12-06T11:44:26.222870+00:00"
+    },
+    "generated_local_utc": "2026-12-06T11:44:27.099794+00:00",
+    "id": "b51f502442f14bdf9977fb316213ebfa",
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "python": "3.11.2",
+    "tests": {
+      "command": [
+        "/tmp/dy-ci-venv/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "elapsed_monotonic_seconds": 12.465,
+      "error": null,
+      "exit_code": 0,
+      "started_local_utc": "2026-12-06T11:44:13.757628+00:00"
+    }
+  },
+  "schema": "dy-phase4b-acceptance@1",
+  "scope": "LOCAL_UNATTESTED"
+}

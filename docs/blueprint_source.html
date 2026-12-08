@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS-AI | Build Directive + Master Blueprint</title>
+<style>
+:root{--ink:#17202b;--muted:#5b6877;--line:#dce3ea;--paper:#fff;--bg:#eef2f6;--accent:#173b61;--soft:#eaf1f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{max-width:1050px;margin:30px auto;background:#fff;padding:52px 64px;box-shadow:0 8px 35px #14233414}
+h1,h2,h3{line-height:1.2;color:#132b43}h1{font-size:38px}h2{font-size:26px;margin-top:42px;border-bottom:1px solid var(--line);padding-bottom:10px}h3{margin-top:28px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111d2a;color:#e8f0f7;padding:22px;border-radius:8px;font:13px/1.6 ui-monospace,monospace}
+.callout{background:var(--soft);border-left:4px solid var(--accent);padding:16px 19px;margin:20px 0}
+.small{color:var(--muted);font-size:13px}a{color:#14558a}.section-break{border:0;border-top:5px solid #173b61;margin:60px 0}
+@media(max-width:760px){main{margin:0;padding:25px 18px}h1{font-size:30px}}
+@media print{body{background:#fff}main{box-shadow:none;margin:0;padding:22px}}
+</style></head><body><main>
+<div style="text-transform:uppercase;letter-spacing:2px;color:#9b742b;font-weight:800;font-size:12px">NEXUS-AI · Submission Pack</div>
+<h1>Independent Research, Engineering & Build Directive</h1>
+<p style="font-size:19px;color:#5b6877">One document containing the complete instruction prompt and the NEXUS-AI Master Blueprint. Upload this single HTML file to Arena.ai or Z.ai.</p>
+<div class="callout"><strong>How to use:</strong> Upload this HTML file to the AI platform, then paste the instruction prompt below into the chat. Tell the platform to read both sections of the uploaded document. Submit the same pack separately to Arena.ai and Z.ai so each platform works independently.</div>
+<p class="small">The prompt requires independent research, technical comparison, real implementation, execution, testing and honest reporting. It does not authorise live trading.</p>
+<h2>PART I — COPY-AND-PASTE BUILD PROMPT</h2>
+<pre>
+# NEXUS-AI — INDEPENDENT RESEARCH, ENGINEERING AND BUILD DIRECTIVE
+
+You are being commissioned to independently research, architect, implement, run, test and deliver NEXUS-AI. This is a real software-engineering assignment, not a request to write an impressive proposal, generate a conceptual dashboard, or describe code that has not been built.
+
+The attached document contains the NEXUS-AI Master Blueprint. Read the entire document before doing anything else. Treat it as the starting product specification and set of user requirements, not as unquestionable technical truth. Verify, challenge, correct and improve it through current primary-source research. Preserve its essential requirements unless you identify a concrete technical, legal, security or operational reason they cannot be implemented as stated. Explain any proposed change and its consequences.
+
+## 1. Your mission
+
+Build a serious, modular, multi-asset market-intelligence and trading platform called NEXUS-AI.
+
+It must be designed to research and evaluate multiple supported financial markets, not just forex or stocks. The intended universe includes foreign exchange, equities, indices, ETFs, cryptocurrencies, commodities, energy, futures, options and fixed income, subject to verified data rights, instrument support, broker access and applicable law.
+
+NEXUS-AI is opportunity-driven, not trade-driven:
+
+- It has no minimum trade count, daily quota, activity target or requirement to remain in the market.
+- If an opportunity fails its own predeclared analytical requirements, it does not trade it.
+- If evidence is incomplete, stale, contradictory or unreliable, it returns INSUFFICIENT_EVIDENCE or NO_TRADE.
+- It may remain inactive indefinitely while continuing to monitor, research and evaluate.
+- Never invent an opportunity to make the system appear productive.
+- Never loosen its criteria merely because it has not traded recently.
+
+The user's ambition is 99.9% accuracy. Treat this as a serious performance objective to investigate and measure, not as a result you may promise. Define separate metrics for prediction accuracy, directional accuracy, probability calibration, opportunity-selection precision and coverage, execution correctness, operational reliability and net trading performance. Never conflate them. Report sample sizes, uncertainty, evaluation windows, costs, benchmarks and limitations. Do not optimise a displayed score by suppressing losses, narrowing the denominator without disclosure, or selectively reporting results.
+
+## 2. Work independently and research before choosing technology
+
+Do not assume the blueprint's suggested technologies are automatically the best choices. Conduct a comparative investigation using current primary sources: official documentation, repositories, release notes, API references, licensing terms, technical papers and regulator/exchange documentation where relevant.
+
+Investigate and compare at least:
+
+- Trading engines and event-driven architecture, including NautilusTrader and QuantConnect LEAN, plus other credible alternatives you discover.
+- Historical backtesting, event replay, live-data simulation and broker/exchange paper environments.
+- Market-data providers and genuinely accessible free/open datasets across asset classes.
+- Broker and exchange APIs, sandbox availability, account eligibility and supported order types.
+- Quantitative research, statistical modelling, machine learning, time-series forecasting and probabilistic calibration.
+- News, fundamentals, macroeconomic data and event processing.
+- Storage, streaming, orchestration, model registry, monitoring, deployment and secrets management.
+- Mobile-first control-centre technologies suitable for an iPhone-accessible web/PWA.
+- Security, legal, market-data licensing and operational requirements.
+
+For every shortlisted technology, state what it actually supports, what it does not support, current licence, maturity, integration difficulty, hidden costs and why it fits or does not fit. Distinguish open-source software from free data, free hosting, free inference and free broker access. Do not claim the complete platform can run free unless you have verified every material dependency and limitation.
+
+Cite the sources used and date-sensitive findings. Prefer official sources for product/API claims. Do not fabricate documentation, features, benchmarks, API availability or prices. If a source cannot be verified, label the item unverified.
+
+## 3. Architecture and implementation requirements
+
+Use the attached blueprint as the requirements baseline. At minimum, investigate and implement the following independently testable components:
+
+1. Instrument master and multi-asset market-data gateway.
+2. Data normalisation, validation, timestamp integrity, provenance and historical storage.
+3. Research orchestration and specialist analytical modules.
+4. Hypothesis generation, independent challenge and evidence packets.
+5. Opportunity qualification with explicit NO_TRADE and INSUFFICIENT_EVIDENCE outcomes.
+6. Strategy research laboratory and experiment tracking.
+7. Historical backtesting with leakage-safe validation and realistic costs.
+8. Internal real-time paper-trading engine with virtual accounts and positions.
+9. Broker/exchange sandbox adapters where access is verifiably available.
+10. Independent deterministic risk and portfolio controls.
+11. Execution state machine, idempotency and reconciliation.
+12. Persistent research, prediction, experiment, model and trade ledgers.
+13. Model registry, drift monitoring, controlled promotion and rollback.
+14. Security, monitoring, recovery and audit trail.
+15. Responsive iPhone-accessible control centre.
+
+Do not build a single monolithic script and call it an autonomous platform. Establish clear service boundaries, schemas, interfaces, failure handling and test contracts. Use AI/LLMs for suitable research and synthesis tasks, not as the sole authority for position sizing, risk limits, order-state correctness or execution permissions. Deterministic controls must be independent of AI recommendations.
+
+## 4. Paper engine is a permanent core subsystem
+
+Build an internal paper-trading engine, not merely a dashboard mock-up or dependence on a broker's paper account.
+
+It must consume real-time market data where a lawful, functioning feed is available and maintain virtual accounts, cash, positions, orders, fills, margin and performance. It must model, to the extent supported by available data:
+
+- Bid/ask spread, commissions, exchange fees and funding/borrow costs.
+- Slippage, latency, partial fills, rejected orders and cancellations.
+- Instrument tick size, lot size, contract multiplier, expiry and trading sessions.
+- Liquidity and market-depth assumptions.
+- Futures rolls and other asset-specific mechanics.
+- Reconnection, restart recovery and event replay.
+
+Clearly disclose what cannot be realistically simulated. Never describe bar-only simulation as exact tick-level execution or claim paper fills equal live fills.
+
+Support parallel candidate, challenger, champion, benchmark and retired strategy cohorts. Permit zero paper trades when no opportunity qualifies. Keep historical backtesting, internal real-time paper trading and broker sandbox testing distinct.
+
+## 5. Opportunity decision logic
+
+Implement explicit states and auditable transitions. At minimum:
+
+OBSERVING → RESEARCHING → CHALLENGING → QUALIFIED_FOR_PAPER / REJECTED / INSUFFICIENT_EVIDENCE → PAPER_VALIDATED → LIVE_ELIGIBLE → LIVE_ACTIVE, with SUSPENDED and EXPIRED states where appropriate.
+
+The precise gates must be justified by research and defined per strategy, instrument, horizon and regime. An opportunity must not qualify merely because multiple AI agents agree. Require independent evidence, counter-hypotheses, data quality, model applicability, uncertainty assessment, realistic net execution economics and portfolio/risk checks.
+
+Record why every candidate was rejected, expired or accepted. Preserve dissent between independent reviewers. Never let a language model bypass deterministic risk controls.
+
+## 6. Validation and the 99.9% objective
+
+Build a measurement framework that resists misleading results:
+
+- Point-in-time data and leakage prevention.
+- Chronological train/validation/test splits.
+- Walk-forward evaluation.
+- Purging/embargo where labels overlap.
+- Multiple-testing and backtest-overfitting controls.
+- Out-of-sample testing.
+- Regime, instrument and venue robustness.
+- Stress testing for gaps, spread widening, outages, stale data, rejects and partial fills.
+- Real-time paper evaluation over predeclared windows and evidence requirements.
+- Calibration and confidence intervals.
+- Transparent coverage and zero-trade periods.
+- Monitoring for model drift and strategy decay.
+
+Do not claim 99.9% has been achieved unless a precise metric has been independently evaluated on sufficient, untouched and relevant data. If the evidence does not support the target, report the measured result honestly and identify what would be required to improve it.
+
+## 7. Build, run, test and prove
+
+You must actually implement and execute the project in the environment and tools available to you. Do not stop after writing a plan, architecture diagram, pseudocode, UI mock-up or code snippets.
+
+Before claiming a feature is complete:
+- Create the real source files.
+- Install or configure dependencies where possible.
+- Run the application.
+- Run automated tests.
+- Exercise important workflows.
+- Test failure and recovery cases.
+- Inspect the actual running interface.
+- Fix errors and rerun tests.
+- Report exactly what ran, where it ran, what passed, what failed and what remains blocked.
+
+If your environment cannot access a required exchange, broker, real-time feed, hosting service or device, do not pretend it did. Build a clearly labelled adapter/interface or local test double, explain the limitation, and provide the exact next step needed for real integration. Never fabricate live market connectivity, trades, screenshots, performance or test results.
+
+The project must have a working vertical slice before expanding scope. A suitable first vertical slice is: verified market feed or labelled replay feed → instrument/data validation → one research candidate → independent challenge → NO_TRADE or paper qualification → internal virtual order/fill → ledger → dashboard display → automated tests. Then expand the asset coverage and specialist logic.
+
+## 8. User access and operating constraints
+
+The user primarily works from an iPhone and needs an iPhone-accessible control centre. Prefer a responsive web application/PWA for the first usable interface. The always-on engine should run on suitable server/cloud infrastructure, not depend on the phone app remaining open. Be explicit about hosting, runtime, data, API and inference costs.
+
+Do not assume the user has a desktop computer, Xcode, a local GPU or paid API access. Investigate phone-compatible development and deployment workflows. Do not promise that a phone can perform tasks that require unavailable desktop or server capabilities.
+
+## 9. Live trading safety
+
+Live trading must be disabled by default. Do not connect to a funded account, submit real orders, request withdrawal permissions or use real capital unless the user separately gives explicit authorisation after reviewing the broker, account, instruments, capital mandate, risk limits, strategy versions and operational readiness.
+
+Use separate credentials and environments for market-data read access, paper trading and live execution. Use least privilege, secrets management, encryption, audit logs, idempotency and order reconciliation. Include an accessible emergency stop and a documented policy for existing positions and open orders during system failure.
+
+A paper validation pass does not automatically authorise live trading.
+
+## 10. Required deliverables
+
+Deliver these in order, keeping each artifact complete and usable:
+
+A. Research report:
+- Source-backed technology comparison.
+- Asset-class/data/broker coverage matrix.
+- Free vs paid dependency and operating-cost matrix.
+- Architecture decision records, including rejected alternatives.
+- Security, legal, licensing and operational constraints.
+
+B. Refined technical specification:
+- Corrected architecture and diagrams.
+- Component responsibilities and interfaces.
+- Database/event schemas.
+- State machines.
+- Risk and permission model.
+- Testing and acceptance criteria.
+
+C. Working implementation:
+- Source code and repository/file structure.
+- Reproducible setup and deployment instructions.
+- Environment configuration example without secrets.
+- Automated tests and test output.
+- Working first vertical slice.
+- Actual screenshots or screen recording of the running interface, if your environment supports it.
+
+D. Verification report:
+- What was actually run.
+- Test results and failures.
+- Known limitations and unimplemented features.
+- Data, broker and hosting dependencies.
+- Exact next milestone.
+
+E. Handoff:
+- Clear instructions for the user to open and operate the project from an iPhone.
+- No fake buttons, placeholder analytics presented as real, fabricated market data presented as live, or unimplemented functions presented as complete.
+
+## 11. Execution discipline
+
+Do not ask the user to repeat requirements already specified in the attached blueprint. First inspect the blueprint and produce a concise list of confirmed requirements, conflicts, unknowns and decisions that genuinely block the first implementation.
+
+You may proceed with safe research, local development, synthetic test data and paper-only prototypes while unresolved live-trading decisions remain open. Ask only for the most important missing decision when it blocks a concrete next step.
+
+Work in staged milestones. At the end of each milestone, show the artifact, test evidence, limitations and next milestone. Do not claim the whole platform is finished when only a prototype or vertical slice exists.
+
+Be candid, technically rigorous and specific. The objective is a real, verifiable system, not an impressive-sounding answer.
+
+## FIRST RESPONSE REQUIRED
+
+After reading the attached NEXUS-AI Master Blueprint, do not immediately dump code. Begin with:
+
+1. A requirements extraction showing that you understood the blueprint.
+2. A source-backed research plan and the first findings from current primary sources.
+3. A comparison of the strongest candidate trading engines and architecture options.
+4. A feasibility matrix for each asset class, including data, paper simulation, broker/API and cost realities.
+5. A list of errors, gaps, risky assumptions or claims in the blueprint that need correction.
+6. A proposed first vertical slice with exact acceptance tests.
+7. A clear statement of what you can actually build and run in your present environment.
+
+Then begin the first milestone. Do not stop at the report unless a real blocker prevents implementation.
+</pre>
+<hr class="section-break">
+<div id="blueprint">
+<main>
+<div class="eyebrow">NEXUS-AI · Master System Blueprint · Version 1.0</div>
+<h1>Autonomous, Multi-Asset Market Intelligence & Trading Platform</h1>
+<p class="subtitle">A research-led engineering specification for a system that continuously studies supported markets, qualifies only evidence-backed opportunities, tests its decisions in its own real-time paper environment, and trades live only when separately authorised.</p>
+<p class="meta">Prepared 5 December 2026 · Blueprint, not a claim that the system has been built or validated</p>
+
+<div class="callout"><strong>Foundational operating rule</strong><br>
+NEXUS-AI has no obligation to trade. It does not target a daily trade count, fill a quota, or enter because it has been idle. If the evidence does not satisfy the opportunity's predeclared analytical requirements, the decision is <strong>NO TRADE</strong>. It continues observing and researching. No opportunity is preferable to a fabricated one.</div>
+
+<div class="warning"><strong>About the 99.9% ambition</strong><br>
+The system will pursue the user's 99.9% ambition as a research and measurement objective, but the metric must be defined per task. Prediction accuracy, directional accuracy, probability calibration, order-handling correctness, and profitable-trade rate are not interchangeable. The system must never report a 99.9% result without a stated denominator, sample size, time horizon, market universe, costs, uncertainty interval, and independently held-out evaluation. It must not manufacture trades or suppress losing observations to improve a displayed score.</div>
+
+<h2>Contents</h2>
+<ol class="toc">
+<li><a href="#charter">Mission and non-negotiable principles</a></li>
+<li><a href="#scope">Multi-asset universe and market-specific intelligence</a></li>
+<li><a href="#architecture">Target system architecture</a></li>
+<li><a href="#data">Market-data and knowledge foundation</a></li>
+<li><a href="#research">Research and hypothesis laboratory</a></li>
+<li><a href="#decision">Opportunity qualification and no-trade logic</a></li>
+<li><a href="#paper">Permanent real-time paper-trading engine</a></li>
+<li><a href="#validation">99.9% objective and rigorous validation</a></li>
+<li><a href="#risk">Risk, portfolio and execution safeguards</a></li>
+<li><a href="#memory">Persistent memory and controlled learning</a></li>
+<li><a href="#dashboard">iPhone control centre</a></li>
+<li><a href="#stack">Technology choices and build strategy</a></li>
+<li><a href="#security">Security, operations and governance</a></li>
+<li><a href="#roadmap">Implementation sequence and acceptance tests</a></li>
+<li><a href="#unknowns">Decisions that must be settled before live trading</a></li>
+<li><a href="#sources">Research references</a></li>
+</ol>
+
+<h2 id="charter">1. Mission and non-negotiable principles</h2>
+<p>NEXUS-AI is not a signal generator, a chat interface that happens to place orders, or a forex-only robot. It is a continuously operating research, decision, simulation and execution platform. Its primary job is to identify whether a trade is justified, not to ensure that a trade happens.</p>
+<div class="grid">
+<div class="card"><h3>Opportunity-driven</h3><p>No minimum trade count, daily target, activity quota or forced market participation. “No trade” is a first-class decision with a recorded reason.</p></div>
+<div class="card"><h3>Asset-agnostic foundation</h3><p>One shared platform supports many asset classes, while instrument-specific models, calendars, pricing, contract rules and risk logic remain distinct.</p></div>
+<div class="card"><h3>Evidence before confidence</h3><p>Every decision is traceable to timestamped inputs, model versions, assumptions, uncertainty and a reproducible decision record.</p></div>
+<div class="card"><h3>Simulation before live</h3><p>All strategies enter historical validation and continuous live-data paper trading before live eligibility is considered.</p></div>
+<div class="card"><h3>Independent risk authority</h3><p>AI research components cannot override deterministic pre-trade controls, account permissions, capital limits or emergency shutdowns.</p></div>
+<div class="card"><h3>Controlled learning</h3><p>Models can propose changes and learn from outcomes, but cannot silently rewrite or promote their own live strategy.</p></div>
+</div>
+
+<h3>What “99.9%” means inside the engineering programme</h3>
+<p>The 99.9% target is not one universal score. It becomes a set of separately tracked objectives:</p>
+<ul>
+<li><strong>Operational correctness:</strong> correct state transitions, order reconciliation, duplicate prevention, timestamp integrity and safe failure handling. This is where extremely high reliability is a meaningful engineering target.</li>
+<li><strong>Prediction quality:</strong> evaluated separately for each prediction task, asset class, instrument, horizon and market regime.</li>
+<li><strong>Probability calibration:</strong> when the model says 70%, outcomes assigned that probability should occur at approximately the stated frequency over a sufficiently large, relevant sample.</li>
+<li><strong>Opportunity selection:</strong> measure the precision, coverage and realised net outcomes of opportunities accepted by the system. A very high precision score achieved by taking almost no trades must show its coverage alongside it.</li>
+<li><strong>Profitability:</strong> net returns after realistic fees, spread, slippage, funding, borrow, financing, taxes where applicable and market impact. A high win rate alone does not prove profitability.</li>
+</ul>
+<p>Every metric must show its sample size, confidence interval, evaluation window, benchmark, excluded observations and whether the test data was untouched during development. The system must retain every rejected, accepted, missed and losing candidate in its audit history.</p>
+
+<h2 id="scope">2. Multi-asset universe and market-specific intelligence</h2>
+<p>The platform is designed for broad coverage, not a narrow FX or equities focus. Instrument availability is enabled only after a verified data source, market specification, legal access path, and compatible execution route exist.</p>
+<table>
+<tr><th>Asset family</th><th>In-scope instruments</th><th>Specialist analytical requirements</th></tr>
+<tr><td>Foreign exchange</td><td>Major, minor and eligible emerging-market currency pairs; spot and supported derivatives</td><td>Central-bank policy, rates, carry, macro releases, session liquidity, spreads, rollover and currency exposure aggregation.</td></tr>
+<tr><td>Equities</td><td>Listed shares across supported exchanges</td><td>Company filings, earnings, corporate actions, splits, dividends, sector factors, trading halts and exchange calendars.</td></tr>
+<tr><td>Equity and index options</td><td>Listed calls, puts, spreads and supported strategies</td><td>Option chains, implied volatility surface, Greeks, skew, term structure, expiry, exercise/assignment and liquidity.</td></tr>
+<tr><td>Indices and ETFs</td><td>Cash indices where data is licensed, index futures/options and ETFs</td><td>Constituent concentration, rebalancing, tracking error, creation/redemption and derivative basis.</td></tr>
+<tr><td>Cryptocurrency</td><td>Spot and eligible derivatives across approved venues</td><td>Venue fragmentation, exchange-specific books, funding, basis, liquidation events, custody/venue risk and 24/7 operations.</td></tr>
+<tr><td>Futures</td><td>Financial, equity-index, rates, energy, metal and agricultural contracts</td><td>Contract multipliers, tick values, expiry, rolls, delivery rules, margin, term structure and continuous-contract adjustment.</td></tr>
+<tr><td>Commodities and energy</td><td>Metals, agriculture, crude, refined products, natural gas and eligible contracts</td><td>Inventories, seasonality, storage, curve structure, weather, supply disruptions and physical-market reports.</td></tr>
+<tr><td>Fixed income</td><td>Government bonds, rates futures, ETFs and other accessible instruments</td><td>Yield curves, duration, convexity, credit spreads, auction calendars and rate sensitivity.</td></tr>
+<tr><td>Other eligible markets</td><td>Additional exchange-traded products only after formal integration review</td><td>Product-specific mechanics, liquidity, settlement, legal eligibility and market-data rights.</td></tr>
+</table>
+<div class="callout"><strong>Important architecture rule:</strong> “Multi-asset” does not mean applying one model to every market. It means a common platform with asset-specific adapters, feature definitions, calendars, trading rules, pricing models, simulation mechanics and risk policies. A model trained for one instrument or market regime must not automatically be treated as valid elsewhere.</div>
+
+<h2 id="architecture">3. Target system architecture</h2>
+<p>Use a modular, event-driven architecture. Separate the research/control plane from the deterministic trading and execution plane. Language models may research, summarise, explain and propose hypotheses; they should not be the sole authority that sizes positions or routes orders.</p>
+<pre>
+                  ┌──────────────────────────────────────────┐
+                  │          iPhone Web / PWA Console          │
+                  │ Status · Research · Paper · Risk · Audit   │
+                  └───────────────────┬──────────────────────┘
+                                      │ authenticated API
+┌─────────────────────────────────────▼──────────────────────────────────┐
+│                       CONTROL & ORCHESTRATION                          │
+│ Scheduler · Workflow engine · Permissions · Alerts · Kill switch       │
+└──────────────┬──────────────────────────┬───────────────────────────────┘
+               │                          │
+┌──────────────▼─────────────┐  ┌─────────▼─────────────────────────────┐
+│ MARKET DATA PLANE          │  │ RESEARCH & INTELLIGENCE PLANE          │
+│ Venue adapters             │  │ Macro / fundamental / quantitative    │
+│ Normalisation              │  │ Technical / microstructure / news      │
+│ Quality & clock checks     │  │ Regime / cross-asset / event analysis  │
+│ Historical + streaming     │  │ Hypothesis generation and challenge   │
+└──────────────┬─────────────┘  └─────────┬─────────────────────────────┘
+               │                          │
+               └─────────────┬────────────┘
+                             ▼
+                ┌─────────────────────────────┐
+                │ FEATURE & KNOWLEDGE LAYER   │
+                │ Point-in-time features      │
+                │ Provenance / lineage        │
+                │ Research and event store    │
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ OPPORTUNITY DECISION LAYER  │
+                │ Hypothesis → evidence       │
+                │ independent challenge      │
+                │ uncertainty / calibration  │
+                │ qualify or NO TRADE        │
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ STRATEGY & MODEL LAB        │
+                │ Backtest / walk-forward     │
+                │ robust validation           │
+                │ model registry / champion   │
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ PERMANENT PAPER ENGINE      │
+                │ Live market feed            │
+                │ simulated orders and fills  │
+                │ virtual cash / positions    │
+                │ shadow-vs-live comparison   │
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ INDEPENDENT RISK GATE       │
+                │ Capital / exposure / margin │
+                │ instrument / account rules │
+                │ stale data / duplicate check│
+                │ authorization / kill switch │
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ EXECUTION ADAPTERS          │
+                │ Broker / exchange / FIX     │
+                │ order state / reconciliation│
+                └──────────────┬──────────────┘
+                               ▼
+                ┌─────────────────────────────┐
+                │ AUDIT, MONITORING & LEARNING│
+                │ immutable decision trail   │
+                │ outcomes / drift / review  │
+                └─────────────────────────────┘
+</pre>
+
+<h3>Core services and their boundaries</h3>
+<table>
+<tr><th>Service</th><th>Responsibility</th><th>Must not do</th></tr>
+<tr><td>Instrument master</td><td>Canonical instrument identity, venue, currency, tick/lot size, contract multiplier, trading hours, expiry and corporate-action metadata.</td><td>Guess instrument properties from symbol strings.</td></tr>
+<tr><td>Market-data gateway</td><td>Connect feeds, timestamp, normalise, sequence and publish events.</td><td>Silently repair or discard bad data without recording it.</td></tr>
+<tr><td>Research orchestrator</td><td>Assign independent research tasks and assemble evidence packets.</td><td>Place orders or override risk gates.</td></tr>
+<tr><td>Feature service</td><td>Build point-in-time features with reproducible definitions.</td><td>Use future information or overwrite historical feature values.</td></tr>
+<tr><td>Decision service</td><td>Apply opportunity-specific acceptance criteria and issue qualify/reject/insufficient-evidence decisions.</td><td>Force a trade to meet a frequency target.</td></tr>
+<tr><td>Strategy lab</td><td>Run experiments, validation, comparisons and versioning.</td><td>Promote an unvalidated model directly to live.</td></tr>
+<tr><td>Paper engine</td><td>Operate independent virtual accounts on real-time feeds with simulated execution.</td><td>Claim simulated fills are equivalent to live fills.</td></tr>
+<tr><td>Risk service</td><td>Enforce deterministic pre-trade, portfolio and operational controls.</td><td>Accept an AI override.</td></tr>
+<tr><td>Execution gateway</td><td>Translate approved intent into venue-specific orders and reconcile acknowledgements/fills.</td><td>Infer order success from a timeout or missing response.</td></tr>
+<tr><td>Model registry</td><td>Store model artifacts, versions, training data lineage, validation reports and deployment status.</td><td>Allow mutable, untraceable model versions.</td></tr>
+</table>
+
+<h2 id="data">4. Market-data and knowledge foundation</h2>
+<p>Market intelligence is only as trustworthy as its data. NEXUS-AI needs a data platform that handles historical and streaming data separately but consistently, with point-in-time correctness.</p>
+<h3>Data domains</h3>
+<ul>
+<li><strong>Market data:</strong> trades, bid/ask quotes, depth/order books where licensed, bars, auctions, open interest, funding, implied volatility and venue status.</li>
+<li><strong>Reference data:</strong> instrument definitions, tick sizes, multipliers, currencies, sessions, expiries, holidays, corporate actions and contract rolls.</li>
+<li><strong>Fundamentals:</strong> financial statements, earnings, estimates, filings, dividends, economic releases, rates and central-bank decisions.</li>
+<li><strong>News and events:</strong> source, publication timestamp, event timestamp, ingestion timestamp, entities, event classification and confidence.</li>
+<li><strong>Alternative data:</strong> only where lawful, licensed, methodologically defensible and documented. No unlicensed scraping or assumed free commercial data rights.</li>
+<li><strong>Execution data:</strong> broker acknowledgements, order updates, fills, fees, funding, margin, rejects and reconciliation differences.</li>
+</ul>
+<h3>Data quality contract</h3>
+<p>Every feed must pass checks for timestamp freshness, clock skew, sequence gaps, duplicate events, crossed or impossible quotes, outliers, missing intervals, symbol mapping, corporate-action consistency and venue status. If a critical feed becomes stale or contradictory, affected instruments become ineligible until repaired or explicitly approved under a documented degraded-data policy.</p>
+<p>Store raw source events immutably. Store normalised events and derived features with lineage to the raw records, transformation version and event-time cutoff. Distinguish exchange time, vendor time, receive time and processing time. All services use synchronised clocks and UTC internally.</p>
+<h3>Data access reality</h3>
+<p>“Free software” does not imply free institutional-quality market data. Real-time exchange data, historical tick/order-book data, corporate actions, fundamentals, options chains and news can require subscriptions, exchange agreements or professional-use licences. The data plan must be built per asset class and region. Never promise complete global coverage before provider rights and latency have been tested.</p>
+
+<h2 id="research">5. Research and hypothesis laboratory</h2>
+<p>Research should be diverse in method, not merely a group of language-model personas repeating the same chart interpretation. Each component should have a defined input, output, evidence standard and failure mode.</p>
+<table>
+<tr><th>Research discipline</th><th>Primary question</th><th>Typical methods</th></tr>
+<tr><td>Quantitative/statistical</td><td>Is there a measurable relationship or conditional distribution?</td><td>Regression, robust statistics, time-series models, hypothesis tests, bootstrap and multiple-testing correction.</td></tr>
+<tr><td>Technical/price behaviour</td><td>What structure is present in price, volume and volatility?</td><td>Trend/mean-reversion features, volatility, market profile, pattern statistics and multi-timeframe context.</td></tr>
+<tr><td>Fundamental/macro</td><td>What economic or issuer facts could alter valuation or supply/demand?</td><td>Financial statement analysis, macro releases, rates, policy paths, commodity balances and event studies.</td></tr>
+<tr><td>Microstructure/execution</td><td>Can the proposed position realistically be entered and exited?</td><td>Spread, depth, order imbalance, volume, queue assumptions, market impact and venue-specific mechanics.</td></tr>
+<tr><td>News/event intelligence</td><td>What changed, when, and how reliable is the source?</td><td>Entity extraction, event classification, source ranking, duplicate detection and timestamp-aware impact analysis.</td></tr>
+<tr><td>Cross-asset/macro relationships</td><td>Does this opportunity depend on correlated instruments or shared risk factors?</td><td>Correlation and dependence analysis, factor exposures, basis, rates/FX/commodity links and stress scenarios.</td></tr>
+<tr><td>Regime/anomaly research</td><td>Is the current market unlike the conditions where the model worked?</td><td>Change-point detection, clustering, volatility regimes, anomaly detection and drift monitoring.</td></tr>
+<tr><td>Adversarial reviewer</td><td>What would make this thesis wrong?</td><td>Counter-hypotheses, alternative explanations, evidence gaps, sensitivity and falsification tests.</td></tr>
+</table>
+<h3>Research packet contract</h3>
+<p>Every proposed opportunity must produce a structured packet, not just a natural-language answer:</p>
+<pre>{
+  "candidate_id": "immutable-id",
+  "instrument_id": "canonical-instrument",
+  "venue": "venue-id",
+  "as_of_utc": "timestamp",
+  "horizon": "declared-horizon",
+  "hypothesis": "testable statement",
+  "expected_edge": "defined target and unit",
+  "evidence": [
+    {"source": "source-id", "event_time": "...",
+     "ingest_time": "...", "claim": "...",
+     "reliability": "...", "data_lineage": "..."}
+  ],
+  "supporting_tests": [],
+  "counter_evidence": [],
+  "alternative_explanations": [],
+  "model_versions": [],
+  "uncertainty": {},
+  "execution_assumptions": {},
+  "invalidation_conditions": [],
+  "decision": "QUALIFY | REJECT | INSUFFICIENT_EVIDENCE"
+}</pre>
+<h3>Independence is engineered</h3>
+<p>Independent reviewers should not all receive the same model-generated conclusion as their starting point. Give them separately prepared data/evidence views, require independent initial assessments, hide other reviewers' conclusions until their first pass is recorded, and log dissent. Use deterministic statistical tests and market data checks alongside AI reasoning. Agreement is not proof; disagreement triggers investigation, not an automatic majority vote.</p>
+
+<h2 id="decision">6. Opportunity qualification and no-trade logic</h2>
+<p>The system has no global “confidence score” that automatically turns into an order. Qualification is strategy-, instrument-, horizon- and regime-specific. Thresholds are evidence gates, not trade quotas.</p>
+<h3>Decision states</h3>
+<table>
+<tr><th>State</th><th>Meaning</th><th>Next action</th></tr>
+<tr><td>OBSERVING</td><td>No sufficiently defined candidate yet.</td><td>Continue monitoring; do not create an order.</td></tr>
+<tr><td>RESEARCHING</td><td>A candidate exists but evidence is incomplete.</td><td>Gather and validate evidence.</td></tr>
+<tr><td>CHALLENGING</td><td>Independent review and falsification are underway.</td><td>Resolve material contradictions or reject.</td></tr>
+<tr><td>REJECTED</td><td>One or more required conditions failed.</td><td>Record exact reason; no trade.</td></tr>
+<tr><td>INSUFFICIENT_EVIDENCE</td><td>Evidence is unavailable, stale, conflicting or too weak.</td><td>Wait, investigate or expire candidate.</td></tr>
+<tr><td>QUALIFIED_FOR_PAPER</td><td>All research gates pass.</td><td>Simulate; still no live order.</td></tr>
+<tr><td>PAPER_VALIDATED</td><td>Strategy meets its predeclared live-data simulation criteria.</td><td>Submit to formal review; not automatic live permission.</td></tr>
+<tr><td>LIVE_ELIGIBLE</td><td>Research, paper, operational and risk criteria passed.</td><td>Await explicit live authorisation and risk gate.</td></tr>
+<tr><td>LIVE_ACTIVE</td><td>An authorised live position/order exists.</td><td>Monitor, reconcile and manage within approved mandate.</td></tr>
+<tr><td>SUSPENDED</td><td>Data, model, venue, risk or operational fault.</td><td>Block new exposure; reconcile existing orders/positions.</td></tr>
+</table>
+<h3>Qualification sequence</h3>
+<ol>
+<li><strong>Instrument eligibility:</strong> correct contract, tradable venue, valid market hours, access rights, sufficient data and no known restriction.</li>
+<li><strong>Data integrity:</strong> fresh, complete and internally consistent data for the required decision horizon.</li>
+<li><strong>Market context:</strong> identify regime, event risk, liquidity, volatility and relevant cross-asset exposures.</li>
+<li><strong>Testable thesis:</strong> define direction or structure, horizon, expected edge, invalidation, and what outcome would disprove it.</li>
+<li><strong>Independent challenge:</strong> require a separate review, counter-case and evidence review; unresolved material contradiction means no trade.</li>
+<li><strong>Statistical validity:</strong> ensure the model is applicable to this market/regime and its evidence is not contaminated by leakage or repeated tuning.</li>
+<li><strong>Net execution economics:</strong> estimated edge must remain meaningful after spread, fees, slippage, funding/borrow, impact and uncertainty.</li>
+<li><strong>Portfolio fit:</strong> examine existing positions, concentration, correlated exposures, margin and stress scenarios.</li>
+<li><strong>Risk gate:</strong> deterministic rules approve or reject size and order intent.</li>
+<li><strong>Paper first:</strong> eligible strategies and new strategy versions run through the paper environment; live activation is a separate approval process.</li>
+</ol>
+<div class="callout"><strong>No-trade outcomes are explicit:</strong> weak edge, conflicting evidence, stale data, unsuitable regime, poor liquidity, excessive spread, event uncertainty, unmodelled instrument mechanics, portfolio concentration, unacceptable tail risk, unknown broker state, or missing authorisation. The system records which condition failed and does not try to “find another reason” to enter.</div>
+
+<h2 id="paper">7. Permanent real-time paper-trading engine</h2>
+<p>This is a core NEXUS-AI subsystem, not a temporary demo and not merely a broker paper account. It operates continuously on live incoming market data while maintaining virtual accounts, virtual orders, positions, cash, margin, fees and performance records. It must be able to run multiple strategies and model versions in parallel.</p>
+<h3>Three simulation layers</h3>
+<div class="grid">
+<div class="card"><h3>A. Historical laboratory</h3><p>Replays historical data to test hypotheses, parameter stability, stress periods and unseen time windows. Supports tick/quote/bar/depth fidelity according to available data.</p></div>
+<div class="card"><h3>B. Internal real-time paper engine</h3><p>Consumes live feeds, uses internal virtual capital and venue-aware simulated execution. It is always on when the platform is operational and tracks all qualified paper candidates.</p></div>
+<div class="card"><h3>C. Broker/exchange sandbox</h3><p>Tests authentication, API behaviour, order lifecycle, account data and venue-specific semantics using the provider's sandbox or paper environment where available.</p></div>
+</div>
+<h3>Paper engine responsibilities</h3>
+<ul>
+<li>Separate virtual accounts by strategy, model version, asset class, risk mandate and test cohort.</li>
+<li>Record a decision timestamp and the exact data available at that moment.</li>
+<li>Simulate market, limit, stop, stop-limit and supported advanced order types according to venue rules.</li>
+<li>Model spread, commissions, exchange fees, funding, borrow, rollover, financing, latency, slippage, partial fills, rejects, cancellations and market impact where data supports it.</li>
+<li>Use level-one or depth data appropriately; do not pretend bar-only data can reconstruct queue position or exact intrabar order.</li>
+<li>Track cash, buying power, margin, realised/unrealised P&amp;L, open exposure, fees and currency conversion.</li>
+<li>Maintain independent paper ledgers so one strategy cannot accidentally consume another strategy's virtual capital.</li>
+<li>Compare expected order/fill outcomes with actual live broker fills later, to calibrate the simulation.</li>
+<li>Persist all events so a paper account can recover state after process or machine restart.</li>
+</ul>
+<h3>Simulation honesty</h3>
+<p>Historical market data does not reveal how a hypothetical order would have interacted with all other participants. Fill models therefore require explicit assumptions. NautilusTrader documents configurable fill, slippage, liquidity-consumption and queue-position behaviour; its documentation also warns that backtest and live environments differ in venue, transport, timing, persistence and reconciliation. These limitations must be visible in NEXUS-AI's paper reports, not hidden behind a single profit number.</p>
+<h3>Always-on strategy cohorts</h3>
+<table>
+<tr><th>Cohort</th><th>Purpose</th></tr>
+<tr><td>Candidate</td><td>New idea under observation; small, clearly labelled test allocation; no live permission.</td></tr>
+<tr><td>Challenger</td><td>Alternative model/parameter set competing against the current champion.</td></tr>
+<tr><td>Champion</td><td>Best currently validated paper strategy for its exact market/horizon mandate.</td></tr>
+<tr><td>Control / benchmark</td><td>Passive, naive or simple baseline used to determine whether complexity adds value.</td></tr>
+<tr><td>Retired / quarantined</td><td>Failed, drifted or suspended strategy retained for audit and future research, never silently erased.</td></tr>
+</table>
+<p>Paper trading does not have to stop when no strategy qualifies. The market observer and research system continue. The paper engine may maintain zero positions while remaining operational. A strategy's paper account should not be given a forced activity target.</p>
+
+<h2 id="validation">8. The 99.9% objective and rigorous validation</h2>
+<p>High performance must be earned through evaluation. A single backtest, a high win rate, or a language model's confidence is not evidence of a durable edge.</p>
+<h3>Validation stack</h3>
+<ol>
+<li><strong>Data audit:</strong> survivorship bias, delisted instruments, corporate actions, futures rolls, timezone/session alignment, missing values, stale quotes and source revisions.</li>
+<li><strong>Leakage prevention:</strong> point-in-time data, label horizon discipline, no future-derived features, no training on post-decision information, and strict separation of research and evaluation data.</li>
+<li><strong>Chronological testing:</strong> train on past data and evaluate on later unseen periods; use rolling/expanding walk-forward analysis.</li>
+<li><strong>Purging and embargo:</strong> where labels overlap in time, remove contaminated observations around fold boundaries. Consider purged cross-validation and combinatorial purged cross-validation where appropriate.</li>
+<li><strong>Multiple-testing correction:</strong> account for the number of strategies and parameter combinations tried. Track experiment count; do not report only the winning backtest.</li>
+<li><strong>Robustness:</strong> test across regimes, instruments, venues, volatility conditions, liquidity states and cost assumptions.</li>
+<li><strong>Stress tests:</strong> spread widening, gaps, outages, delayed data, missing depth, rejected orders, partial fills, extreme volatility and correlated shocks.</li>
+<li><strong>Real-time paper:</strong> observe live data and simulated execution over a predeclared evaluation period and minimum evidence requirement.</li>
+<li><strong>Shadow/live comparison:</strong> when separately authorised, compare paper assumptions with actual fills and outcomes without allowing paper results to conceal live differences.</li>
+<li><strong>Ongoing monitoring:</strong> detect drift, performance deterioration, calibration error, regime change and operational faults; suspend or roll back when criteria are breached.</li>
+</ol>
+<h3>Required performance report</h3>
+<table>
+<tr><th>Metric family</th><th>Required reporting</th></tr>
+<tr><td>Prediction</td><td>Task definition, horizon, accuracy, precision/recall where relevant, Brier/log loss, calibration curve, sample count and confidence interval.</td></tr>
+<tr><td>Trading outcome</td><td>Net P&amp;L, expectancy, win/loss distribution, profit factor, drawdown, tail loss, turnover, exposure and holding time.</td></tr>
+<tr><td>Risk-adjusted</td><td>Sharpe/Sortino with caveats, drawdown duration, expected shortfall, volatility, leverage and concentration.</td></tr>
+<tr><td>Execution</td><td>Fill ratio, slippage vs arrival price, fees, rejects, partial fills, latency distribution and reconciliation exceptions.</td></tr>
+<tr><td>Reliability</td><td>Feed uptime, stale-data blocks, service uptime, recovery time, duplicate-order incidents and control test results.</td></tr>
+<tr><td>Coverage</td><td>Number of candidates, qualified, rejected, expired, paper traded and live eligible. Report zero-trade periods transparently.</td></tr>
+</table>
+<div class="warning"><strong>Do not optimise the system to display 99.9%.</strong> Optimising a score can create selection bias: the system may take fewer observations, redefine the target, or select a narrow period. Keep a locked evaluation set, publish coverage beside precision, and retain every outcome. A 99.9% target can guide the ambition; only independently validated evidence can establish whether any particular metric approaches it.</div>
+
+<h2 id="risk">9. Risk, portfolio and execution safeguards</h2>
+<p>Opportunity qualification and capital protection are separate. The user does not want arbitrary limits forcing inactivity or activity; nevertheless, real capital requires explicit maximum loss, exposure, leverage, liquidity and operational controls. These controls prevent unacceptable harm. They do not create a trade quota.</p>
+<h3>Independent deterministic risk gate</h3>
+<ul>
+<li>Account and instrument permissions, trading restrictions and market status.</li>
+<li>Maximum order notional, position size, leverage, margin use and aggregate exposure.</li>
+<li>Concentration by instrument, issuer, sector, currency, asset class, venue and common risk factor.</li>
+<li>Correlation and stress exposure across the entire portfolio, not just each individual trade.</li>
+<li>Price collars, fat-finger detection, duplicate-order detection and order-rate controls.</li>
+<li>Liquidity and participation constraints, including the effect of the proposed order on the market.</li>
+<li>Daily/weekly drawdown and catastrophic-loss policies defined by the account owner before live trading.</li>
+<li>Kill switch, cancel-open-orders procedure and explicit policy for existing positions during a fault.</li>
+<li>Independent reconciliation between internal order/position state and broker/exchange records.</li>
+</ul>
+<p>Risk settings must be explicit, versioned and visible. An AI model may recommend a smaller position or reject a trade, but it cannot increase its own permitted capital, leverage or risk budget.</p>
+<h3>Order lifecycle</h3>
+<p>Use an explicit state machine: <code>CREATED → RISK_APPROVED → SUBMITTED → ACKNOWLEDGED → PARTIALLY_FILLED / FILLED → CANCEL_PENDING / CANCELLED / REJECTED / EXPIRED</code>. Unknown outcomes after network timeouts must enter an <code>UNKNOWN_REQUIRES_RECONCILIATION</code> state. Never blindly resubmit an order whose venue status is uncertain. Use idempotency keys, client order IDs, broker order IDs and event-based reconciliation.</p>
+<h3>Live authorisation</h3>
+<p>Live mode is disabled by default. It requires the account owner to authorise a defined broker/account, instrument universe, capital mandate, risk policy, strategy/model versions and activation window. Paper approval is not live approval. New model versions return to paper validation. Emergency shutdown must be accessible from the dashboard and secured against accidental taps.</p>
+
+<h2 id="memory">10. Persistent memory and controlled learning</h2>
+<p>NEXUS-AI needs a durable knowledge system, not a chat transcript that is treated as memory. Its records must be queryable, versioned and linked to source data.</p>
+<table>
+<tr><th>Record</th><th>What is retained</th></tr>
+<tr><td>Research memory</td><td>Hypotheses, evidence, citations/source IDs, counterarguments, assumptions and conclusions.</td></tr>
+<tr><td>Experiment memory</td><td>All tested strategies, parameter sets, code commits, data versions, metrics and failed experiments.</td></tr>
+<tr><td>Prediction ledger</td><td>Prediction made, probability, target, horizon, timestamp, available evidence and eventual outcome.</td></tr>
+<tr><td>Trade ledger</td><td>Decision packet, orders, fills, fees, position lifecycle, risk checks and final result.</td></tr>
+<tr><td>Market-regime memory</td><td>Regime labels, transitions, feature distributions, stability and model performance by regime.</td></tr>
+<tr><td>Model registry</td><td>Artifact, version, training data lineage, validation report, approval state, deployment history and rollback target.</td></tr>
+<tr><td>Operational incidents</td><td>Feed faults, broker disconnects, rejected orders, reconciliation breaks, recoveries and root-cause analysis.</td></tr>
+</table>
+<h3>Learning loop</h3>
+<p>Observe → record → evaluate → diagnose → propose change → run controlled experiment → validate out of sample → paper test → review → approve or reject. Do not let a model train on its own paper outcomes and immediately trade the resulting model. Prevent feedback loops, survivorship bias and strategy-selection bias. Preserve the previous champion and a reproducible rollback path.</p>
+
+<h2 id="dashboard">11. iPhone control centre</h2>
+<p>The iPhone is the command and monitoring interface, not the machine that must run every market feed and strategy continuously. The execution and research services should run on a reliable hosted Linux environment. The iPhone dashboard should remain usable without keeping the app open.</p>
+<h3>Primary screens</h3>
+<ul>
+<li><strong>Command overview:</strong> system state, data health, active research, paper accounts, live mode status, alerts and last successful reconciliation.</li>
+<li><strong>Global opportunity map:</strong> asset-class coverage, instruments being observed, candidates under review and reasons for no-trade decisions.</li>
+<li><strong>Research dossier:</strong> evidence timeline, supporting/counter evidence, reviewer disagreement, model versions and decision rationale.</li>
+<li><strong>Paper laboratory:</strong> virtual equity curves, open paper positions, simulated orders, fees, slippage assumptions, strategy cohorts and comparisons.</li>
+<li><strong>Performance centre:</strong> accuracy/calibration, coverage, returns, drawdown, risk, execution quality and validation status, with filters by asset/strategy/horizon.</li>
+<li><strong>Risk and exposure:</strong> portfolio concentration, margin, stress scenarios, account permissions and control status.</li>
+<li><strong>Model registry:</strong> champion/challenger versions, validation reports, drift, approval and rollback status.</li>
+<li><strong>Live execution:</strong> disabled/armed/active status, broker connectivity, order states and reconciliation.</li>
+<li><strong>Audit and incidents:</strong> searchable immutable event history, alerts, system logs and incident reports.</li>
+</ul>
+<p>Use a responsive web application/PWA first so it can be built and operated from an iPhone. Secure authentication, device session management, optional passkeys/2FA, role-based permissions and a deliberate confirmation step for live activation are mandatory. The dashboard must never expose API secrets.</p>
+
+<h2 id="stack">12. Technology choices and build strategy</h2>
+<p>The stack below is a shortlist for controlled engineering evaluation, not a claim that one library solves the entire platform. The first implementation milestone is a comparative technical spike, with acceptance tests, before committing to a foundation.</p>
+<table>
+<tr><th>Area</th><th>Candidate direction</th><th>Why investigate it / caution</th></tr>
+<tr><td>Trading engine</td><td><a href="https://nautilustrader.io/docs/latest/concepts/overview/">NautilusTrader</a></td><td>Rust-native, event-driven, multi-asset; shares a core across research, deterministic simulation and live execution. Validate supported venues/instruments and custom adapters.</td></tr>
+<tr><td>Alternative engine</td><td><a href="https://www.quantconnect.com/docs/v2/lean-engine/getting-started">QuantConnect LEAN</a></td><td>Open-source C# engine with Python/C# algorithms, modular environments and broad brokerage/asset-class ecosystem. Compare local operation, data entitlements, brokerage coverage and deployment costs.</td></tr>
+<tr><td>Research analytics</td><td>Python, NumPy, pandas/Polars, SciPy, statsmodels, scikit-learn</td><td>Useful quantitative and data-science foundation; use reproducible environments and strict typing/contracts around production services.</td></tr>
+<tr><td>Fast vector research</td><td><a href="https://vectorbt.dev/">VectorBT</a> or equivalent</td><td>Useful for rapid portfolio experiments and parameter exploration; do not treat vectorised signal backtests as a substitute for event-level execution simulation.</td></tr>
+<tr><td>Model lifecycle</td><td><a href="https://mlflow.org/docs/latest/ml/model-registry/">MLflow</a></td><td>Tracks experiments, model versions, lineage, aliases and annotations. Add approval policy and immutable artifacts.</td></tr>
+<tr><td>Storage</td><td>PostgreSQL for transactional state; time-series extension or partitioned tables; object storage for raw market files</td><td>Choose after estimating tick/depth volume, retention, query patterns, recovery and hosting costs. Do not put every high-volume event in one unpartitioned table.</td></tr>
+<tr><td>Event transport</td><td>Start with a durable message broker appropriate to expected throughput; evaluate Kafka-compatible streaming only when justified</td><td>Message ordering, replay, retention, backpressure and delivery semantics matter more than fashionable infrastructure.</td></tr>
+<tr><td>Workflow orchestration</td><td>Durable job/workflow scheduler; event-driven services for market-time processing</td><td>Separate long-running research workflows from latency-sensitive order and market-data paths.</td></tr>
+<tr><td>API and dashboard</td><td>Python/FastAPI or equivalent backend; responsive TypeScript web/PWA frontend</td><td>Keep dashboard read models separate from order services; require authenticated, audited commands.</td></tr>
+<tr><td>Deployment</td><td>Containerised Linux services, monitoring, backups and staged environments</td><td>Cloud/VPS costs, data fees and exchange connectivity are not automatically free. Phone-only development does not mean phone-only runtime.</td></tr>
+</table>
+<h3>Architecture choice: run a proof-of-fit before selecting the engine</h3>
+<p>Test NautilusTrader and LEAN against the same short list: instrument modelling, multiple asset classes, historical replay, real-time paper mode, order types, partial fills, fees, funding, futures rolls, options support, broker adapters, state persistence, restart recovery, custom data, Python integration and operational complexity. Pick one primary engine only after documenting the result. Avoid maintaining two full trading engines in production unless a demonstrated requirement justifies it.</p>
+<h3>Free-first does not mean cost-free</h3>
+<ul>
+<li>Open-source software can reduce licence costs.</li>
+<li>Cloud compute, storage, backups, domain, monitoring and reliable network access may cost money.</li>
+<li>Real-time market data and historical tick/depth data may be paid or restricted by exchange licence.</li>
+<li>Broker accounts, exchange fees, commissions, funding and currency conversion remain separate costs.</li>
+<li>AI inference may be free only within limited local hardware or free tiers; dependable always-on use can require paid compute or APIs.</li>
+</ul>
+
+<h2 id="security">13. Security, operations and governance</h2>
+<ul>
+<li>Store credentials in a managed secrets store or encrypted environment; never in source code, dashboard bundles, logs or model prompts.</li>
+<li>Use separate API credentials for read-only market data, paper trading and live execution. Live keys should have withdrawals disabled where the venue supports that option.</li>
+<li>Apply least privilege, IP restrictions where available, key rotation, encrypted transport and encrypted backups.</li>
+<li>Separate development, test, paper and live environments, databases, keys and permissions.</li>
+<li>Use signed/reproducible deployments, dependency pinning, vulnerability scanning and change logs.</li>
+<li>Monitor feed delay, event lag, service health, CPU/memory, queue depth, broker connectivity, reconciliation, model drift and alert delivery.</li>
+<li>Test process crash, server restart, network loss, vendor outage, clock drift, database recovery, duplicate event and unknown order outcome.</li>
+<li>Keep an immutable audit record for every research decision, model deployment, configuration change, permission change and order lifecycle.</li>
+<li>Review broker terms, market-data licences, tax implications and applicable legal/regulatory requirements for the user's residence, target markets and service providers before live operation.</li>
+</ul>
+
+<h2 id="roadmap">14. Implementation sequence and acceptance tests</h2>
+<p>Build in controlled stages. Do not build a glossy dashboard first and pretend the intelligence exists. Each phase must produce a running, testable artifact and evidence that it works.</p>
+<table>
+<tr><th>Phase</th><th>Deliverable</th><th>Acceptance evidence</th></tr>
+<tr><td>0. Feasibility and requirements</td><td>Market universe, user mandate, asset-class coverage matrix, data-provider matrix, broker/legal constraints, budget and architecture comparison.</td><td>Documented source-backed decisions; no unsupported “global all-market” promise.</td></tr>
+<tr><td>1. Core data foundation</td><td>Instrument master, canonical market-data schema, one historical source and one streaming source in a test environment.</td><td>Replayable data; timestamp/sequence/duplicate/staleness tests; traceable raw-to-normalised lineage.</td></tr>
+<tr><td>2. Trading-engine proof</td><td>Engine comparison and a small instrument set spanning materially different asset mechanics.</td><td>Same strategy replays deterministically; order states and positions reconcile; limitations documented.</td></tr>
+<tr><td>3. Historical research lab</td><td>Experiment tracking, baseline strategies, leakage-safe evaluation and reports.</td><td>Walk-forward and held-out tests; costs included; all experiments logged; no look-ahead leakage in tests.</td></tr>
+<tr><td>4. Opportunity intelligence</td><td>Research packet, independent challenge, explicit qualify/reject/insufficient-evidence logic.</td><td>Test cases show weak, contradictory, stale or incomplete evidence always results in no trade.</td></tr>
+<tr><td>5. Permanent paper engine</td><td>Virtual accounts consuming live feeds, simulated execution, cohort comparison and recovery.</td><td>Runs continuously through reconnect/restart; records every event; models fees/spread/slippage; zero-trade operation works.</td></tr>
+<tr><td>6. Risk and portfolio controls</td><td>Independent deterministic risk service and portfolio exposure model.</td><td>Rejected oversized/duplicate/stale/unauthorised orders; correlated exposure and stress cases tested; kill switch verified.</td></tr>
+<tr><td>7. Memory and model governance</td><td>Prediction ledger, research store, model registry, drift and rollback workflow.</td><td>Every model maps to data/code/validation; failed versions cannot be promoted; rollback test passes.</td></tr>
+<tr><td>8. iPhone control centre</td><td>Responsive PWA with monitoring, research, paper, performance, risk and audit views.</td><td>Tested on iPhone viewport; live activation requires deliberate confirmation; secrets never reach client.</td></tr>
+<tr><td>9. Broker sandbox</td><td>One broker/exchange adapter with test account and reconciliation.</td><td>Authentication, rejects, partial fills, cancel/replace, disconnect recovery and order identity tested.</td></tr>
+<tr><td>10. Live-readiness review</td><td>Independent sign-off package; live remains disabled until approval.</td><td>Paper evidence meets predeclared mandate; operational controls pass; legal/data/broker access verified; explicit owner authorisation recorded.</td></tr>
+</table>
+<h3>Minimum first technical proof</h3>
+<p>Before building the full platform, demonstrate one complete path with deliberately different instrument mechanics: for example, one liquid FX pair, one listed equity, one cryptocurrency spot instrument and one futures contract if data and sandbox access are available. The point is not to trade these immediately. It is to prove that the common event/data/portfolio framework can represent their distinct sessions, ticks, contract values, fees and execution rules without forcing them into one generic model.</p>
+<h3>Definition of done for every component</h3>
+<ul>
+<li>Source code and reproducible setup instructions.</li>
+<li>Automated unit, integration and failure-mode tests.</li>
+<li>Observed runtime output, not just a claim that code was written.</li>
+<li>Known limitations and unimplemented items stated clearly.</li>
+<li>Versioned configuration, schema and deployment instructions.</li>
+<li>Security review appropriate to the component.</li>
+<li>Evidence that it integrates with the previous phase without breaking it.</li>
+</ul>
+
+<h2 id="unknowns">15. Decisions that must be settled before live trading</h2>
+<p>These are not assumptions to quietly fill in. The architecture can be researched and much of the platform can be prototyped before they are finalised, but live trading cannot safely be configured without them.</p>
+<ol>
+<li><strong>Legal access and residence:</strong> which jurisdictions and venues are available to the account owner, and what local requirements apply?</li>
+<li><strong>Broker/exchange access:</strong> which providers accept the account owner and support the desired instruments, APIs, paper accounts and order types?</li>
+<li><strong>Initial asset universe:</strong> which instrument families should be integrated first for engineering validation? This does not narrow the eventual architecture.</li>
+<li><strong>Trading horizons:</strong> seconds/minutes, intraday, swing, position or a combination? This materially changes data resolution, infrastructure and execution costs.</li>
+<li><strong>Capital mandate:</strong> paper capital first; later, what live capital and maximum acceptable loss are explicitly authorised?</li>
+<li><strong>Live authority:</strong> fully manual approval per trade, approval per strategy, or a separately defined delegated mandate? Default is no live authority.</li>
+<li><strong>Data budget:</strong> which paid data is acceptable, if any, after free/open sources are tested?</li>
+<li><strong>Deployment budget:</strong> what recurring cloud/hosting budget is acceptable for a reliable always-on system?</li>
+</ol>
+<div class="callout"><strong>Recommended default while these are unresolved:</strong> build and test in historical and real-time paper modes only. Keep all live execution adapters disabled. Do not connect a funded account until the user has reviewed and approved the complete live mandate.</div>
+
+<h2 id="sources">16. Research references and evidence base</h2>
+<p>The following sources informed the architecture choices and constraints. They are starting points for implementation research, not endorsements or proof that NEXUS-AI will achieve any performance target.</p>
+<ol>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/overview/">NautilusTrader overview</a> — describes its Rust-native, event-driven, multi-asset engine and shared research/simulation/live architecture.</li>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/architecture/">NautilusTrader architecture</a> — components, event flow, risk engine, portfolio state and environment contexts.</li>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/backtesting/">NautilusTrader backtesting</a> — historical replay using core trading components.</li>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/backtesting/fill-models/">NautilusTrader fill models</a> — fill assumptions and probabilistic behaviour.</li>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/backtesting/fill-prices-and-matching/">NautilusTrader fill prices and matching</a> — book data, liquidity consumption and fill price assumptions.</li>
+<li><a href="https://nautilustrader.io/docs/latest/concepts/live/">NautilusTrader live trading</a> — differences between simulation and live execution, including venue, transport, timing and reconciliation.</li>
+<li><a href="https://www.quantconnect.com/docs/v2/lean-engine/getting-started">QuantConnect LEAN engine documentation</a> — open-source modular research, backtest and live engine.</li>
+<li><a href="https://www.quantconnect.com/brokerages">QuantConnect brokerage and asset-class matrix</a> — illustrates that asset support depends on broker and instrument coverage, not merely engine capability.</li>
+<li><a href="https://vectorbt.dev/api/portfolio/base/">VectorBT portfolio API</a> — portfolio simulation and performance analysis.</li>
+<li><a href="https://mlflow.org/docs/latest/ml/model-registry/">MLflow Model Registry</a> — model versioning, lineage, aliases and lifecycle tracking.</li>
+<li><a href="https://www.federalreserve.gov/frrs/guidance/supervisory-guidance-on-model-risk-management.htm">Federal Reserve model-risk guidance</a> — independent validation, outcome analysis, ongoing monitoring and governance principles.</li>
+<li><a href="https://www.govinfo.gov/content/pkg/CFR-2025-title17-vol4/xhtml/CFR-2025-title17-vol4-sec240-15c3-5.html">17 CFR 240.15c3-5</a> — U.S. broker-dealer market-access risk controls, including capital thresholds and erroneous-order prevention. Applicability depends on the regulated entity and jurisdiction.</li>
+</ol>
+<p class="small">Research note: product capabilities, supported integrations, documentation and regulations change. Before implementation, verify current release versions, licence terms, provider coverage, exchange permissions and applicable law. Do not treat a framework's feature list as proof that a particular broker, instrument or account is available to the user.</p>
+
+<div class="footer">
+<strong>NEXUS-AI blueprint status:</strong> architecture specification for research, prototyping and staged validation. It is not executable trading software, a broker recommendation, a promise of 99.9% predictive accuracy, or authorisation to trade real funds. The next engineering deliverable should be a source-verified feasibility matrix and engine proof-of-fit, not a live trading bot.
+</div>
+</main>
+</div>
+</main></body></html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1c2c">
+<title>NEXUS-AI Control Centre</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+:root{--ink:#17202b;--muted:#5b6877;--line:#dce3ea;--bg:#eef2f6;--accent:#173b61;--gold:#9b742b;--red:#b3261e;--green:#137333}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{background:#0b1c2c;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:2}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#bcd0e4;font-size:13px}
+main{max-width:900px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.card h2{margin:0 0 8px;font-size:17px;color:#132b43}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eaf1f8;color:var(--accent)}
+.badge.warn{background:#fdeeda;color:#7a4a00}.badge.bad{background:#fde8e8;color:var(--red)}.badge.ok{background:#e6f4ea;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:650;min-height:48px;cursor:pointer}
+button.secondary{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+button.danger{background:var(--red)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.small{color:var(--muted);font-size:13px}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-word}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px}
+label{font-size:13px;font-weight:650;color:var(--muted)}
+.card div[id]{white-space:pre-wrap;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;background:#111d2a;color:#e8f0f7;padding:12px;border-radius:8px;font-size:12px;max-height:300px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>NEXUS-AI Control Centre</h1>
+  <p id="sysline">Loading…</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Local access</h2>
+    <p class="small">Local use only. Enter a reader or operator token from your private token file. It is kept only in this page's memory until locked or closed. The server enforces the actual role; this selector only controls the interface. Never use this page through an untrusted proxy.</p>
+    <label>Token <input id="accessToken" type="password" autocomplete="off" spellcheck="false"></label>
+    <label>Interface role <select id="accessRole"><option value="reader">Reader</option><option value="operator">Operator</option></select></label>
+    <div class="row"><button id="unlock">Use token</button><button id="lock" class="secondary">Lock / clear</button></div>
+    <p id="accessState" class="small">Locked. No protected requests are sent.</p>
+  </section>
+
+  <section class="card">
+    <h2>System state</h2>
+    <div id="badges"></div>
+    <p class="small" id="feednote"></p>
+    <div class="row">
+      <button id="btnCycle">Run evaluation cycle</button>
+      <button id="btnBacktest" class="secondary">Run backtest (EURUSD)</button>
+      <button id="btnRefresh" class="secondary">Refresh</button>
+    </div>
+    <p class="small">A cycle may correctly produce <strong>NO_TRADE</strong> with zero paper orders. That is the system working, not failing.</p>
+  </section>
+
+  <section class="card">
+    <h2>Execution safety</h2>
+    <p class="small">Phase 4 is paper-only. Live authorisation and submission are disabled.</p>
+  </section>
+
+  <section class="card">
+    <h2>Risk &amp; emergency stop</h2>
+    <div id="riskBadges"></div>
+    <p class="small">Emergency stop blocks NEW orders immediately. Existing positions are not auto-closed — follow your broker/platform procedure for open positions.</p>
+    <div class="row">
+      <button id="btnKill" class="danger">EMERGENCY STOP</button>
+      <button id="btnKillOff" class="secondary">Reset stop (type CONFIRM)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Paper accounts (internal virtual)</h2>
+    <div id="accounts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Instruments &amp; synthetic replay marks</h2>
+    <div id="instruments"></div>
+    <p class="small">Marks are from the labelled SYNTHETIC_REPLAY test feed in this environment — not live prices.</p>
+  </section>
+
+  <section class="card">
+    <h2>Recent decisions (NO_TRADE reasons preserved)</h2>
+    <div id="decisions"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 2 — Advanced research cycle (11-gate verification)</h2>
+    <p class="small">8 independent disciplines → adversarial review → portfolio fit → risk gate. Disagreements are preserved, not averaged away.</p>
+    <label>Instrument
+      <select id="v2Instrument"></select>
+    </label>
+    <div class="row">
+      <button id="btnCycleV2">Run verification cycle</button>
+      <button id="btnResolve" class="secondary">Resolve predictions</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Market Explorer</h2>
+    <div class="row">
+      <button id="btnMarkets" class="secondary">Load markets &amp; eligibility</button>
+    </div>
+    <div id="markets"></div>
+  </section>
+
+  <section class="card">
+    <h2>Portfolio intelligence</h2>
+    <div class="row"><button id="btnPortfolio" class="secondary">Load portfolio (exposure · correlations · stress)</button></div>
+    <div id="portfolio"></div>
+  </section>
+
+  <section class="card">
+    <h2>Prediction tracker</h2>
+    <div class="row"><button id="btnPredictions" class="secondary">Load predictions &amp; outcomes</button></div>
+    <div id="predictions"></div>
+  </section>
+
+  <section class="card">
+    <h2>Data centre (provider health)</h2>
+    <div class="row">
+      <button id="btnDataHealth" class="secondary">Load provider health</button>
+      <button id="btnDataReset" class="secondary">Reset circuit breakers</button>
+    </div>
+    <div id="datahealth"></div>
+  </section>
+
+  <section class="card">
+    <h2>Strategy lab</h2>
+    <div class="row"><button id="btnLab" class="secondary">Run lab (sensitivity · regimes · stress · drift)</button></div>
+    <div id="lab"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Live data monitoring</h2>
+    <p class="small">Exact source, label (LIVE / DELAYED / HISTORICAL / CACHED / SYNTHETIC_REPLAY), timestamp and latency for recent observations. Synthetic is never hidden.</p>
+    <div class="row"><button id="btnObs" class="secondary">Load observations</button></div>
+    <div id="observations"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Research intelligence &amp; regimes</h2>
+    <div class="row"><button id="btnResearch3" class="secondary">Run discipline research</button></div>
+    <div id="research3"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Model performance &amp; calibration</h2>
+    <div class="row"><button id="btnModelPerf" class="secondary">Load model performance</button></div>
+    <div id="modelperf"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Portfolio risk (advanced)</h2>
+    <div class="row"><button id="btnAdvPort" class="secondary">Load tail / liquidity / margin stress</button></div>
+    <div id="advport"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 3 — Strategy discovery</h2>
+    <div class="row"><button id="btnDiscovery" class="secondary">Run discovery (hypotheses incl. failures)</button></div>
+    <div id="discovery"></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase 4 — Data and research</h2>
+    <p class="small">Research reports below may use synthetic replay and do not establish real market evidence.</p>
+    <div class="row"><button id="p4Inventory" class="secondary">Dataset inventory</button><button id="p4Reliability" class="secondary">Provider reliability</button><button id="p4Research" class="secondary">Cross-asset &amp; research</button><button id="p4Stress" class="secondary">Portfolio stress</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Archive prediction accountability</h2>
+    <p class="small">Forecasts use stored, closed bars only. Source identity is unverified; synthetic tests are never market performance. A derived quote cannot generate an order. Unsupported calendars and gaps remain unresolved.</p>
+    <label>Archive source <input id="archiveSource" value="SYNTHETIC_REPLAY" autocapitalize="off"></label>
+    <div class="row"><button id="archiveCycle" class="secondary">Research from archive</button><button id="archiveResolve" class="secondary">Resolve archived predictions</button><button id="archiveReport" class="secondary">Backlog &amp; performance</button></div>
+    <pre id="archivePredictionResult">Not loaded. Select an instrument above and enter its exact stored source.</pre>
+  </section>
+
+  <section class="card">
+    <h2>Historical acquisition status</h2>
+    <p class="small">A readable archive or recent attempt does not prove worker liveness, provider connectivity, provenance or market skill. Status includes provider capabilities, unavailable instruments, recent jobs, coverage estimates and conflicts; historical labels remain unverified.</p>
+    <button id="p4bArchive" class="secondary">Load archive status</button>
+    <pre id="p4bArchiveResult">Not loaded.</pre>
+  </section>
+
+  <section class="card">
+    <h2>Result</h2>
+    <pre id="output">No action yet. Tap “Run evaluation cycle”.</pre>
+  </section>
+</main>
+<script src="/dashboard.js" defer></script>
+</body>
+</html>

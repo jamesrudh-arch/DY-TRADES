@@ -1,0 +1,46 @@
+{
+  "schema": "dy.external-evidence-policy@1",
+  "commit": "5624c91dd9f3095aca996e416e80e7789194d021",
+  "signers": {
+    "<PENDING-signer-id>": {
+      "public_key": "<PENDING-base64-encoded-Ed25519-public-key>",
+      "categories": ["<PENDING-category>"],
+      "independent_of": "<PENDING-organization-or-relationship>",
+      "appointed_by": "<PENDING-appointing-authority>"
+    }
+  },
+  "trusted_time": [
+    {
+      "id": "<PENDING-source-id>",
+      "type": "nts",
+      "host": "<PENDING-hostname>",
+      "max_offset_seconds": "<PENDING-positive-integer-seconds>"
+    }
+  ],
+  "providers": [
+    {
+      "host": "<PENDING-hostname>",
+      "endpoint": "<PENDING-URL-path>",
+      "instrument": "<PENDING-symbol>",
+      "rights_authorized_by": "<PENDING-data-governance-authority>"
+    }
+  ],
+  "trusted_anchors": [
+    {
+      "id": "<PENDING-anchor-id>",
+      "type": "ed25519-key",
+      "value": "<PENDING-base64-encoded-value>",
+      "distribution": "<PENDING-how-the-anchor-is-distributed>"
+    }
+  ],
+  "independent_storage": {
+    "controller": "<PENDING-storage-controller-identity>",
+    "location": "<PENDING-storage-endpoint>",
+    "encryption_required": true
+  },
+  "recovery": {
+    "isolated_host": "<PENDING-isolated-recovery-environment-identity>",
+    "key_custody_separation_required": true
+  },
+  "evidence_max_age_seconds": "<PENDING-positive-integer-seconds>"
+}

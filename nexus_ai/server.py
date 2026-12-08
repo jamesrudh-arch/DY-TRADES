@@ -1,0 +1,411 @@
+"""HTTP API + iPhone PWA dashboard server (stdlib only).
+
+Loopback-only server. Reader/operator tokens are required on protected routes.
+The staging profile restricts routes further; no public deployment is supported.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+import ipaddress
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+
+from .brokers import BrokerConfig
+from .engine import NexusEngine
+from .execution import LiveAuthorisation, LiveNotArmed
+from .store import Store
+from .staging_security import environment, validate_staging, role_for, READ_PATHS, WRITE_PATHS
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = ROOT / "static"
+if environment() == "staging":
+    validate_staging()  # before opening/creating the persistent ledger
+ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
+
+
+def _open_configured_history(*, readonly=False):
+    """Never create an archive implicitly through an HTTP request."""
+    from .history_store import HistoryStore
+    path = os.environ.get("NEXUS_HISTORY_DB")
+    if not path or path == ":memory:" or not Path(path).is_file():
+        raise ValueError("persistent archive not configured or not found")
+    return HistoryStore(path, readonly=readonly)
+
+
+class RateLimiter:
+    """Simple per-IP token bucket (Phase 2 security): 120 req/min default."""
+    def __init__(self, limit_per_min: int = 120):
+        self.limit = limit_per_min
+        self._hits: dict = {}
+        self._lock = threading.Lock()
+
+    def allow(self, ip: str) -> bool:
+        import time as _t
+        now = _t.time()
+        with self._lock:
+            window = [t for t in self._hits.get(ip, []) if now - t < 60]
+            window.append(now)
+            self._hits[ip] = window
+            return len(window) <= self.limit
+
+
+LIMITER = RateLimiter(int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "120")))
+
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "DY-TRADES"
+    sys_version = ""
+
+    def log_message(self, *a):  # keep logs clean; audit trail lives in Store
+        pass
+
+    def _rate_ok(self):
+        if not LIMITER.allow(self.client_address[0]):
+            self._json({"error": "rate limit exceeded (120/min)"}, 429)
+            return False
+        return True
+
+    def _json(self, obj, status=200):
+        body = json.dumps(obj, default=str).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _static(self, name, ctype):
+        p = STATIC / name
+        if not p.exists():
+            return self._json({"error": f"static file not found: {name}"}, 404)
+        data = p.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _staging_authorized(self, method, path):
+        staging = environment() == "staging"
+        try:
+            local = ipaddress.ip_address(self.connection.getsockname()[0]).is_loopback
+            client = ipaddress.ip_address(self.client_address[0]).is_loopback
+        except ValueError:
+            local = client = False
+        if not local or not client:
+            self._json({"error": "forbidden"}, 403)
+            return False
+        if not staging and method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js", "/api/health"):
+            return True
+        try:
+            role = role_for(self.headers.get("X-Api-Token", ""))
+        except (ValueError, OSError, UnicodeError):
+            role = None
+        allowed_paths = READ_PATHS if method == "GET" else WRITE_PATHS
+        safe_path = path if path in READ_PATHS or path in WRITE_PATHS else "OTHER"
+        blocked_live = path in ("/api/live/connect", "/api/live/authorise", "/api/live/order")
+        mutating_get = method == "GET" and path in ("/api/lab", "/api/discovery")
+        status = 401 if role is None else 403 if blocked_live or (staging and path not in allowed_paths) or ((method != "GET" or mutating_get) and role != "operator") else 200
+        try:
+            # Never log token, body, query string or arbitrary path text.
+            ENGINE.store.log("staging_access", {"method": method, "path": safe_path,
+                                               "role": role or "unauthenticated", "decision": status})
+        except Exception:
+            self._json({"error": "audit unavailable"}, 503)
+            return False
+        if status != 200:
+            self._json({"error": "unauthorized" if status == 401 else "forbidden"}, status)
+            return False
+        return True
+
+    def _staging_body(self, path):
+        if self.headers.get("Transfer-Encoding"):
+            raise ValueError("transfer encoding unsupported")
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or not lengths[0].isdigit():
+            raise ValueError("one content length required")
+        length = int(lengths[0])
+        if length > 16384:
+            raise ValueError("body too large")
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("application/json required")
+        result = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("JSON object required")
+        if path == "/api/predictions/archive/cycle":
+            if set(result) != {"instrument_id", "source"} or any(
+                not isinstance(result[key], str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", result[key])
+                for key in ("instrument_id", "source")):
+                raise ValueError("invalid cycle request")
+        elif path == "/api/predictions/archive/resolve":
+            if set(result) - {"after_rowid"} or ("after_rowid" in result and
+                (type(result["after_rowid"]) is not int or result["after_rowid"] < 0)):
+                raise ValueError("invalid scan request")
+        else:
+            schemas = {
+                "/api/cycle": {"instrument_id"},
+                "/api/cycle-v2": {"instrument_id", "context"},
+                "/api/research/run": {"instrument_id", "context"},
+                "/api/discovery/run": set(), "/api/predictions/resolve": set(),
+                "/api/data/reset-health": set(), "/api/lab": {"instrument_id"},
+                "/api/backtest": {"instrument_id"}, "/api/kill-switch": {"active", "confirm"},
+                "/api/live/disarm": set(), "/api/live/disconnect": set(), "/api/live/reconcile": set(),
+            }
+            if path not in schemas or set(result) - schemas[path]:
+                raise ValueError("unknown route or fields")
+            if "instrument_id" in result and (not isinstance(result["instrument_id"], str) or
+                    not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", result["instrument_id"])):
+                raise ValueError("invalid instrument")
+            if "context" in result and not isinstance(result["context"], dict):
+                raise ValueError("invalid context")
+            if "active" in result and type(result["active"]) is not bool:
+                raise ValueError("invalid switch")
+            if "confirm" in result and (not isinstance(result["confirm"], str) or len(result["confirm"]) > 80):
+                raise ValueError("invalid confirmation")
+        return result
+
+    def do_OPTIONS(self):
+        return self._json({"error": "cross-origin requests disabled"}, 403)
+
+    def do_GET(self):
+        try:
+            return self._do_GET()
+        except Exception:
+            return self._json({"error": "request failed"}, 400)
+
+    def _do_GET(self):
+        if not self._rate_ok():
+            return
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if not self._staging_authorized("GET", path):
+            return
+        qs = parse_qs(parsed.query)
+        if path == "/":
+            return self._static("index.html", "text/html; charset=utf-8")
+        if path == "/dashboard.js":
+            return self._static("dashboard.js", "text/javascript; charset=utf-8")
+        if path == "/manifest.webmanifest":
+            return self._static("manifest.webmanifest", "application/manifest+json")
+        if path == "/sw.js":
+            return self._static("sw.js", "application/javascript")
+        if path == "/api/health":
+            return self._json({"ok": True, "service": "nexus-ai",
+                               "feed": "SYNTHETIC_REPLAY",
+                               "live": {"live_available": not ENGINE.live.paper_only,
+                                        "paper_only": ENGINE.live.paper_only}})
+        if path == "/api/state":
+            return self._json(ENGINE.dashboard_state())
+        if path == "/api/decisions":
+            return self._json({"decisions": ENGINE.store.recent_decisions(50)})
+        if path == "/api/audit":
+            return self._json({"audit": ENGINE.store.recent_audit(50)})
+        if path == "/api/live/status":
+            return self._json(ENGINE.live.state_dict())
+        if path == "/api/markets":
+            from . import instruments as _inst
+            sources = {"BINANCE_PUBLIC", "STOOQ", "FRED", "SEC_EDGAR", "CBOE_DELAYED", "SYNTHETIC_REPLAY"}
+            ac = (qs.get("asset_class") or [None])[0]
+            items = _inst.all_instruments()
+            if ac:
+                items = [i for i in items if i.asset_class == ac.upper()]
+            return self._json({"instruments": [i.to_dict() for i in items],
+                               "eligibility": [_inst.eligibility(i, sources) for i in items],
+                               "asset_classes": _inst.asset_classes()})
+        if path == "/api/portfolio":
+            return self._json({"portfolio": ENGINE.portfolio_snapshot(persist=False)})
+        if path in ("/api/predictions/archive", "/api/predictions/archive/performance"):
+            try:
+                from .accountability import PredictionLedger
+                history = _open_configured_history(readonly=True)
+                try:
+                    ledger = PredictionLedger(history, initialize=False)
+                    if path.endswith("/performance"):
+                        from .archive_reporting import prediction_report
+                        return self._json(prediction_report(ledger))
+                    return self._json({"predictions": ledger.list(), "note": "Archive ledger only; legacy records remain separate."})
+                finally:
+                    history.close()
+            except (ValueError, OSError, sqlite3.Error):
+                return self._json({"error": "archive unavailable or unreadable", "status": "ARCHIVE_UNAVAILABLE"}, 409)
+        if path == "/api/predictions":
+            return self._json({"predictions": ENGINE.store.list_predictions(100)})
+        if path == "/api/phase4/research":
+            return self._json(ENGINE.phase4_research_report())
+        if path == "/api/phase4/portfolio-stress":
+            return self._json(ENGINE.phase4_portfolio_stress())
+        if path == "/api/data/archive-status":
+            from .archive_status import archive_status
+            return self._json(archive_status(os.environ.get("NEXUS_HISTORY_DB")))
+        if path == "/api/data/inventory":
+            return self._json(ENGINE.dataset_inventory())
+        if path == "/api/data/reliability":
+            return self._json(ENGINE.provider_reliability())
+        if path == "/api/data/health":
+            return self._json({"data_centre": ENGINE.data_health()})
+        if path == "/api/lab":
+            return self._json({"error": "use POST for experiment"}, 405)
+        if path == "/api/data/observations":
+            return self._json(ENGINE.data_observations(int((qs.get("limit") or ["50"])[0])))
+        if path == "/api/models/performance":
+            return self._json({"model_performance": ENGINE.model_performance()})
+        if path == "/api/portfolio/advanced":
+            return self._json({"portfolio": ENGINE.advanced_portfolio(persist=False)})
+        if path == "/api/discovery":
+            return self._json({"error": "use POST for experiment"}, 405)
+        if path == "/api/research":
+            iid = (qs.get("instrument_id") or ["EURUSD.SPOT"])[0]
+            return self._json({"research": ENGINE.research_run(iid)})
+        if path == "/api/regimes":
+            return self._json({"regimes": ENGINE.store.recent_regimes(50),
+                               "incidents": ENGINE.store.recent_incidents(20)})
+        return self._json({"error": "not found", "path": path}, 404)
+
+    def do_POST(self):
+        if not self._rate_ok():
+            return
+        path = urlparse(self.path).path
+        if not self._staging_authorized("POST", path):
+            return
+        try:
+            body = self._staging_body(path)
+        except (ValueError, UnicodeError):
+            return self._json({"error": "invalid request body"}, 400)
+        try:
+            if path == "/api/cycle":
+                iid = body.get("instrument_id")
+                if iid:
+                    return self._json({"result": ENGINE.run_cycle(iid)})
+                return self._json({"results": ENGINE.run_all_cycles()})
+            if path == "/api/cycle-v2":
+                iid = body.get("instrument_id")
+                ctx = body.get("context") or {}
+                if iid:
+                    return self._json({"result": ENGINE.run_cycle_v2(iid, context=ctx)})
+                return self._json({"results": ENGINE.run_all_cycles_v2()})
+            if path == "/api/research/run":
+                return self._json({"research": ENGINE.research_run(
+                    body.get("instrument_id", "EURUSD.SPOT"), context=body.get("context") or {})})
+            if path == "/api/discovery/run":
+                return self._json({"discovery": ENGINE.discovery_run()})
+            if path in ("/api/predictions/archive/cycle", "/api/predictions/archive/resolve"):
+                from .accountability import PredictionLedger
+                from datetime import datetime, timezone
+                history = _open_configured_history()
+                try:
+                    if path.endswith("/cycle"):
+                        from .archive_workflow import archive_cycle
+                        return self._json({"result": archive_cycle(history, body.get("instrument_id", ""), body.get("source", ""))})
+                    return self._json({"resolution": PredictionLedger(history).resolve_pending(now=datetime.now(timezone.utc),
+                        after_rowid=int(body.get("after_rowid", 0)))})
+                finally:
+                    history.close()
+            if path == "/api/predictions/resolve":
+                # Preserve the legacy response while resolving the separate
+                # archive ledger when explicitly configured.
+                result = {"resolution": ENGINE.resolve_predictions()}
+                if os.environ.get("NEXUS_HISTORY_DB"):
+                    from .accountability import PredictionLedger
+                    from datetime import datetime, timezone
+                    try:
+                        history = _open_configured_history()
+                        try:
+                            result["archive_resolution"] = PredictionLedger(history).resolve_pending(now=datetime.now(timezone.utc))
+                        finally:
+                            history.close()
+                    except (ValueError, OSError, sqlite3.Error):
+                        # Legacy work already occurred: report its result, not an
+                        # ambiguous error suggesting the whole request failed.
+                        result["archive_resolution"] = {"status": "ARCHIVE_UNAVAILABLE"}
+                return self._json(result)
+            if path == "/api/data/reset-health":
+                ENGINE.data_feed.reset_health()
+                return self._json({"data_centre": ENGINE.data_health()})
+            if path == "/api/lab":
+                return self._json({"lab": ENGINE.lab_run(body.get("instrument_id", "EURUSD.SPOT"))})
+            if path == "/api/backtest":
+                iid = body.get("instrument_id", "EURUSD.SPOT")
+                return self._json({"report": ENGINE.run_backtest(iid)})
+            if path == "/api/kill-switch":
+                if body.get("active") is True:
+                    ENGINE.set_kill_switch(True)
+                    return self._json({"kill_switch_active": True})
+                ENGINE.set_kill_switch(False, body.get("confirm", ""))
+                return self._json({"kill_switch_active": False})
+            if path == "/api/live/connect":
+                platform = str(body.get("platform", "MT5")).upper()
+                cfg = BrokerConfig(
+                    platform=platform,
+                    login=str(body.get("login", "")),
+                    password=str(body.get("password", "")),
+                    server=str(body.get("server", "")),
+                    terminal_path=str(body.get("terminal_path", "")),
+                    host=str(body.get("host", "127.0.0.1")),
+                    port=int(body.get("port", 9050)),
+                    symbol_map=body.get("symbol_map") or {})
+                status = ENGINE.live.connect(platform, cfg)
+                ENGINE.store.log("live_connect_attempt",
+                                 {"platform": platform, "status": status.status})
+                return self._json({"connection": status.to_dict(),
+                                   "live": ENGINE.live.state_dict()})
+            if path == "/api/live/authorise":
+                auth = LiveAuthorisation(
+                    authorised_by=str(body.get("authorised_by", "owner")),
+                    capital_mandate=float(body.get("capital_mandate", 0)),
+                    max_daily_loss=float(body.get("max_daily_loss", 0)),
+                    instruments=list(body.get("instruments", [])),
+                    confirm=str(body.get("confirm", "")))
+                state = ENGINE.live.authorise(auth)
+                ENGINE.store.log("live_authorised", {"instruments": auth.instruments})
+                return self._json({"live": state})
+            if path == "/api/live/disarm":
+                ENGINE.live.disarm()
+                ENGINE.store.log("live_disarmed", {})
+                return self._json({"live": ENGINE.live.state_dict()})
+            if path == "/api/live/disconnect":
+                ENGINE.live.disconnect()
+                ENGINE.store.log("live_disconnected", {})
+                return self._json({"live": ENGINE.live.state_dict()})
+            if path == "/api/live/reconcile":
+                return self._json({"reconciliation": ENGINE.live.reconcile()})
+            if path == "/api/live/order":
+                result = ENGINE.live_submit_if_armed(
+                    body.get("instrument_id", "EURUSD.SPOT"),
+                    body.get("side", "BUY"), float(body.get("qty", 1000)))
+                return self._json({"result": result})
+        except LiveNotArmed:
+            return self._json({"error": "paper-only"}, 403)
+        except Exception:
+            return self._json({"error": "request failed"}, 400)
+        return self._json({"error": "not found", "path": path}, 404)
+
+
+def main():
+    port = int(os.environ.get("PORT", "8000"))
+    staging = environment() == "staging"
+    if staging:
+        validate_staging()
+    host = os.environ.get("NEXUS_BIND_HOST", "127.0.0.1")
+    if host != "127.0.0.1":
+        raise ValueError("only 127.0.0.1 binding is supported")
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"NEXUS-AI listening on {host}:{port} (paper-only; live execution disabled)")
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

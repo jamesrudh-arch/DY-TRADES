@@ -1,0 +1,166 @@
+name: Phase 4B verification
+
+# Branch-scoped public-repository standard runners only. This workflow does not
+# call market/time providers or upload artifacts; external acceptance remains
+# independently gated. Logs include the exact commit and local evidence.
+on:
+  push:
+    branches:
+      - arena/74bfeb06-dy-trades
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-acceptance:
+    name: Local checks on GitHub-hosted runner (external gates remain open)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Semgrep rules
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: semgrep/semgrep-rules
+          ref: 8eb1ac1eaf0926a8b0434a68552f74edcda40db4
+          path: verification-runs/semgrep-rules
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.14.0'
+      - name: Install pinned test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/requirements.txt
+          python -m venv .venv/semgrep
+          .venv/semgrep/bin/python -m pip install --only-binary=:all: --require-hashes -r tests/ci/semgrep-requirements.txt
+          ln -s "$(command -v node)" .venv/bin/node
+          mkdir -p .venv/browser
+          ln -s /usr/bin/google-chrome .venv/browser/chromium
+          npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
+      - name: Check Python and static browser assets
+        run: make check PYTHON=.venv/bin/python
+      - name: Audit browser test dependencies
+        run: npm audit --prefix tests/ci --omit=dev --audit-level=low
+      - name: Record untrusted clock diagnostics
+        shell: bash
+        run: |
+          set +e
+          python scripts/clock_diagnostics.py > "$RUNNER_TEMP/clock-diagnostics.json"
+          diagnostic_exit=$?
+          cat "$RUNNER_TEMP/clock-diagnostics.json"
+          if command -v chronyc >/dev/null; then
+            chronyc -n tracking
+            chronyc -n sources
+            chronyc -n authdata
+          else
+            echo 'chronyc unavailable'
+          fi
+          echo "::notice title=Untrusted clock diagnostics::exit=$diagnostic_exit; HTTPS dates do not establish trusted time"
+      - name: Run checks and preserve unsigned evidence in workflow log
+        shell: bash
+        env:
+          DY_SEMGREP_RULES: ${{ github.workspace }}/verification-runs/semgrep-rules
+        run: |
+          set +e
+          echo "RUN_ID=$GITHUB_RUN_ID ATTEMPT=$GITHUB_RUN_ATTEMPT COMMIT=$GITHUB_SHA RUNNER_OS=$RUNNER_OS ARCH=$RUNNER_ARCH"
+          .venv/bin/python scripts/phase4b_acceptance.py --output verification-runs/ci > "$RUNNER_TEMP/acceptance.json"
+          result=$?
+          python - <<'PY'
+          import json, os
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'acceptance.json')) as f:
+              report = json.load(f)
+          rows = {row['id']: row['status'] for row in report.get('requirements', [])}
+          run = report.get('run', {})
+          print('::notice title=Phase 4B evaluated commit::' + str(report.get('commit_sha', 'UNAVAILABLE')))
+          print('::notice title=Phase 4B regression::' + str(rows.get('regression_browser_restart', 'NOT RUN')) + ' tests_exit=' + str(run.get('tests', {}).get('exit_code')))
+          print('::notice title=Phase 4B scan::' + str(rows.get('security_scan', 'NOT RUN')) + ' bandit_exit=' + str(run.get('bandit', {}).get('exit_code')) + ' semgrep_exit=' + str(run.get('semgrep', {}).get('exit_code')))
+          print('::notice title=Phase 4B external gates::' + ', '.join(k + '=' + rows.get(k, 'NOT RUN') for k in ('independent_security_review', 'provider_observations', 'trusted_time', 'off_host_recovery', 'cross_system', 'evidence_integrity')))
+          print('::notice title=Phase 4B evidence hashes::' + json.dumps(report.get('artifacts_sha256', {}), sort_keys=True))
+          PY
+          echo '=== acceptance report ==='
+          cat "$RUNNER_TEMP/acceptance.json"
+          echo '=== complete unit test output ==='
+          cat verification-runs/ci/unittest.log
+          echo '=== Bandit report ==='
+          cat verification-runs/ci/bandit.json
+          echo '=== Semgrep log ==='
+          cat verification-runs/ci/semgrep.log
+          echo '=== Semgrep report ==='
+          if test -f verification-runs/ci/semgrep.json; then cat verification-runs/ci/semgrep.json; fi
+          echo "ACCEPTANCE_EXIT=$result"
+          exit "$result"
+  isolated-recovery-fixtures:
+    name: Isolated runner recovery fixtures (not off-host acceptance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11.13'
+      - name: Exercise synthetic recovery fault injection
+        run: |
+          echo "RUN_ID=$GITHUB_RUN_ID COMMIT=$GITHUB_SHA RUNNER_OS=$RUNNER_OS ARCH=$RUNNER_ARCH"
+          python -m unittest discover -s tests -p 'test_paper_recovery_tool.py' -v
+          python -m unittest discover -s tests -p 'test_phase4bi4r_recovery.py' -v
+  synthetic-snapshot:
+    name: Create synthetic recovery fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      fixture: ${{ steps.snapshot.outputs.fixture }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11.13'
+      - name: Build non-sensitive synthetic SQLite snapshot
+        id: snapshot
+        shell: bash
+        run: |
+          python tests/cross_runner_fixture.py create > "$RUNNER_TEMP/fixture.json"
+          python - <<'PY'
+          import json, os
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'fixture.json')) as f:
+              data = json.load(f)
+          if data['fixture'] != 'SYNTHETIC_ONLY' or len(data['archive']) > 100000:
+              raise ValueError('unexpected fixture')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('fixture=' + json.dumps(data, separators=(',', ':')) + '\n')
+          print('::notice title=Synthetic source snapshot::sha256=' + data['sha256'] + ' sequence=' + str(data['sequence']))
+          PY
+  synthetic-restore:
+    name: Restore synthetic fixture on a separate GitHub runner
+    needs: synthetic-snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11.13'
+      - name: Restore and verify paper snapshot
+        env:
+          DY_SYNTHETIC_FIXTURE: ${{ needs.synthetic-snapshot.outputs.fixture }}
+        run: |
+          python tests/cross_runner_fixture.py recover > "$RUNNER_TEMP/restore.json"
+          python - <<'PY'
+          import json, os
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'restore.json')) as f:
+              result=json.load(f)
+          if result['status'] != 'SYNTHETIC_RECOVERY_VERIFIED': raise ValueError('recovery failed')
+          print('::notice title=Synthetic separate-runner restore::sha256=' + result['sha256'] + ' sequence=' + str(result['sequence']) + ' kill_switch_restored=' + str(result['kill_switch_restored']) + ' duplicate_unchanged=' + str(result['duplicate_unchanged']))
+          PY

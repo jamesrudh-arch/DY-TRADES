@@ -1,0 +1,25 @@
+__pycache__/
+node_modules/
+*.pyc
+*.db
+.env
+.venv/
+.env.*
+!.env.example
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+backups/
+*.pem
+*.key
+# Local acceptance output may contain environment details; never commit it by default.
+verification-runs/
+
+# Narrow exception: track only the two O4/O5 configuration skeletons
+!verification-runs/
+verification-runs/*
+!verification-runs/trust-policy.json
+!verification-runs/reviewer-appointment.json

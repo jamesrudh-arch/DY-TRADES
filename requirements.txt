@@ -1,0 +1,3 @@
+# DY-TRADES / NEXUS-AI application dependencies
+# Python standard library only; no third-party runtime dependencies required.
+# Test and security tooling are in tests/ci/requirements.txt.
