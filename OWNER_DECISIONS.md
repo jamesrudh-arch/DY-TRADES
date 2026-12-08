@@ -22,7 +22,7 @@
 **Status:** AUTHORIZED for infrastructure spending (Railway, Supabase, Vercel) within approved project scope.  
 **Blocker:** Account credentials not available in this environment. Owner stated accounts are established but credentials were not provided.  
 **Required from owner:** Railway API token or browser-based deployment access.  
-**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD dd14fe4. Verified locally (server starts, proxy forwards, paper-only enforced). Ready to deploy when credentials are provided.
+**Deployment configuration:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at HEAD 63fa696. Verified locally (server starts, proxy forwards, paper-only enforced). Ready to deploy when credentials are provided.
 
 ---
 

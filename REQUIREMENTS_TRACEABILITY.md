@@ -3,7 +3,7 @@
 **Format:** Every requirement mapped to design, code, test, evidence, and status.  
 **Status values:** PROPOSED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, SANDBOX-VERIFIED, VISUALLY-VERIFIED, BLOCKED, UNVERIFIED, PASS, FAIL, DEFERRED  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42  
+**HEAD:** 63fa6967a88b0bad17d793261907147f4af0692a  
 **Deployed:** NOT DEPLOYED — blocked by missing infrastructure credentials and sandbox egress restrictions
 
 ---
@@ -12,15 +12,15 @@
 
 | Req ID | Requirement | Status | Evidence | Blocker |
 |--------|-------------|--------|----------|---------|
-| regression_browser_restart | Full regression suite passes without skips including actual sandboxed browser | PASS | unittest.log (350 passed, 1 skipped without Chromium; 350 passed, 0 skipped with Chromium) | None |
-| security_scan | Complete security scan; no unresolved high/critical | FAIL | Bandit 9 LOW (dispositioned); Semgrep unavailable in sandbox | X2 not engaged; sandbox egress blocked |
+| regression_browser_restart | Full regression suite passes without skips including actual sandboxed browser | PASS | unittest.log (350 passed, 0 skipped, 0 failures with Chromium 143.0.7499.0) | None |
+| security_scan | Complete security scan; no unresolved high/critical | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW (dispositioned); Semgrep 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e) | X2 independent adjudication required |
 | independent_security_review | Independent reviewer assesses application security | BLOCKED | No externally attested reviewer evidence supplied | X2 not appointed; O6 authorized but reviewer not engaged |
 | provider_observations | Genuine provider observations, data rights, timestamps, freshness, receipts | BLOCKED | No externally attested provider evidence supplied | O1 not confirmed; X3 not engaged; sandbox egress blocked |
 | trusted_time | Authenticated synchronization, clock accuracy, freshness | BLOCKED | No authenticated time evidence supplied | O3 not verified; X5 not engaged; sandbox egress blocked |
 | off_host_recovery | Recovery point on independent destination, restored on isolated host | BLOCKED | Local SQLite backup drill complete (integrity ok, isolated restore readable) | X6–X9 not engaged; independent storage not provisioned |
 | risk_kill_switch | Deterministic risk and durable kill-switch protections | BLOCKED | unittest.log (all kill-switch tests pass locally) | X2 independent assessment required |
 | cross_system | Acquisition, provenance, time, risk, failure handling interoperate | BLOCKED | Cross-system integration tests pass locally | All external gates must pass first |
-| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit dd14fe4, artifact SHA-256 manifest | X6 trust anchor not established |
+| evidence_integrity | Evidence binds to exact evaluated commit; independent origin review | BLOCKED | Commit 63fa696, artifact SHA-256 manifest | X6 trust anchor not established |
 
 ---
 
@@ -33,7 +33,7 @@
 | O3 | Authenticated time source selection | BLOCKED | Owner: Cloudflare + Netnod conditional |
 | O4 | Trust-policy format/paths | PASS | Owner: APPROVED |
 | O5 | Reviewer appointment mechanism | PASS | Owner: APPROVED |
-| O6 | Phase B proceed/decline | AUTHORIZED | Owner: AUTHORIZED (this directive) |
+| O6 | Phase B proceed/decline | AUTHORIZED | Owner: AUTHORIZED |
 
 ---
 
@@ -54,15 +54,15 @@
 
 | Check | Tool | Result | Status | Evidence Location |
 |-------|------|--------|--------|-------------------|
-| Unit tests | unittest | 350 passed, 1 skipped, 0 failures (no Chromium) | PASS | /tmp/acceptance-run/unittest.log |
-| Unit tests (with Chromium) | unittest | 350 passed, 0 skipped, 0 failures | PASS | — |
+| Unit tests | unittest | 350 passed, 0 skipped, 0 failures (with Chromium 143.0.7499.0) | PASS | /tmp/acceptance-final2/unittest.log |
 | Post-fill safety tests | unittest | 10 passed, 0 failed | PASS | tests/test_paper_post_fill_safety.py |
-| Security scan | Bandit | 9 LOW findings, all dispositioned, unsuppressed | FAIL | /tmp/acceptance-run/bandit.json |
+| Security scan | Bandit | 9 LOW findings, all dispositioned, unsuppressed | INDEPENDENT VERIFICATION REQUIRED | /tmp/acceptance-final2/bandit.json |
+| Security scan | Semgrep | 0 findings (pinned rules v1.141.0, semgrep-rules@8eb1ac1e) | PASS | /tmp/semgrep-run/semgrep-fixed4.json |
 | Dependency scan | npm audit | 0 vulnerabilities | PASS | — |
 | Code validation | make check | compileall, node --check, json.tool PASS | PASS | — |
 | Paper-only enforcement | Source inspection + runtime verification | paper_only=True, LiveNotArmed, live_trading_enabled=False; verified against running server | PASS | nexus_ai/execution.py, nexus_ai/risk.py, nexus_ai/paper_journal.py; runtime test on PORT=9992 |
 | Deploy proxy | Runtime verification | 0.0.0.0:$PORT → 127.0.0.1:8000 forwarding verified | PASS | deploy_proxy.py; runtime test on PORT=9991 |
-| Deployment config | Dockerfile, Procfile, deploy_proxy.py, requirements.txt | Committed to HEAD dd14fe4 | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
+| Deployment config | Dockerfile, Procfile, deploy_proxy.py, requirements.txt | Committed to HEAD 63fa696 | PASS | Dockerfile, Procfile, deploy_proxy.py, requirements.txt |
 | Off-host recovery drill | SQLite backup/restore | Integrity ok; isolated restore readable; SHA-256: d0743b3f6a659fe1e55d4dc2362eaa6a1c7443ded6966dfbc3c6064bb0737c03 | PASS | Local drill at /home/user/nexus_deploy2/recovery/ |
 
 ---
@@ -90,8 +90,7 @@
 | Outbound HTTPS | Restricted; Binance and Kraken return TLS EOF before HTTP | X3 cannot acquire genuine observations from sandbox |
 | NTS-KE (TCP 4460) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
 | NTP (UDP 123) | Outside sandbox allowlist | X5 cannot be verified from sandbox |
-| Semgrep rule download | TLS EOF to semgrep.dev | Security scan cannot complete in sandbox |
-| GitHub releases | Certificate error on railway-cli download | Railway CLI cannot be installed |
+| GitHub releases | TLS certificate error on railway-cli binary download | Railway CLI cannot be installed |
 | Docker | Not installed | Container image cannot be built locally |
 | No CLI tools | railway, supabase, vercel CLIs not installed | Cannot deploy without credentials + CLI installation |
 | No connected apps | No GitHub, Railway, or other connectors | Cannot use browser-based deployment integration |

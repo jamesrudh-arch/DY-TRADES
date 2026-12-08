@@ -2,7 +2,7 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42 (matches remote origin)  
+**HEAD:** 63fa6967a88b0bad17d793261907147f4af0692a (matches remote origin)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-08 (UTC)  
 **Working tree:** Clean  
@@ -10,7 +10,7 @@
 **Phase 4B:** 1 of 9 gates PASS, 8 externally blocked  
 **Phase 5:** Paper-only engineering AUTHORIZED (six safety defects remediated); live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)  
-**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed  
+**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed; NOT deployed — blocked by missing Railway credentials and CLI  
 **O6:** AUTHORIZED by owner (Phase B external engagement + spending within scope)  
 **Deployed URL:** NONE — deployment blocked (see blockers below)
 
@@ -39,7 +39,7 @@
 | Gate | ID | Status | Blocker |
 |------|-----|--------|---------|
 | Regression/browser restart | regression_browser_restart | PASS | None |
-| Security scan | security_scan | FAIL | Bandit 9 LOW dispositioned; Semgrep unavailable (sandbox egress) |
+| Security scan | security_scan | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW + Semgrep 0 findings verified locally; independent adjudication needed |
 | Independent security review | independent_security_review | BLOCKED | X2 not engaged; O6 authorized but reviewer not appointed |
 | Provider observations | provider_observations | BLOCKED | O1 not confirmed; X3 not engaged; sandbox egress blocked |
 | Trusted time | trusted_time | BLOCKED | O3 not verified; X5 not engaged; sandbox egress blocked |
@@ -54,7 +54,7 @@
 
 | Blocker | Detail | Required Action |
 |---------|--------|-----------------|
-| Railway CLI not installed | No `railway` binary; not on PyPI; GitHub release download blocked by sandbox egress (certificate error) | Owner must install Railway CLI externally or provide deployment credentials for browser-based deployment |
+| Railway CLI not installable | GitHub releases domain blocked by TLS error; codeload serves source not binary; no Rust compiler available | Owner must install Railway CLI externally or provide deployment credentials |
 | No deployment credentials | Railway/Supabase/Vercel accounts established per owner, but no API tokens or credentials available in environment | Owner must provide Railway API token or authorize browser-based deployment |
 | Docker not available | `docker` command not found; cannot build/push container image | Owner must deploy via Railway CLI or web dashboard externally |
 | Sandbox egress blocked | TLS EOF to api.binance.com, time.cloudflare.com, semgrep.dev, github.com releases | Owner must perform external steps from a non-restricted network |

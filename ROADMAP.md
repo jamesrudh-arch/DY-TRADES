@@ -2,12 +2,12 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** dd14fe480dfe085e7d42e5343cb21fb6a3cf1d42 (pushed to origin, remote matches)  
+**HEAD:** 63fa6967a88b0bad17d793261907147f4af0692a (pushed to origin, remote matches)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  
 **O6:** AUTHORIZED (Phase B external engagement + spending within scope)  
-**Deployed:** NOT DEPLOYED — blocked by missing infrastructure credentials and sandbox egress restrictions
+**Deployed:** NOT DEPLOYED — blocked by missing Railway credentials and CLI
 
 ---
 
@@ -15,12 +15,12 @@
 
 Phase 4B is a governance closure gate, not a documentation milestone. All nine acceptance gates must PASS with genuine external evidence before PR #1 may be merged and Phase 5 may begin.
 
-### Current Status: 1 PASS, 8 BLOCKED
+### Current Status: 1 PASS, 1 INDEPENDENT VERIFICATION REQUIRED, 7 BLOCKED
 
 | Gate | ID | Status | Evidence Required | Blocker |
 |------|-----|--------|-------------------|---------|
-| Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 0 skipped (Chromium); verified | None |
-| Security scan | security_scan | FAIL | Bandit 9 LOW dispositioned; Semgrep rules unavailable in sandbox | X2 not engaged; sandbox egress blocked |
+| Regression/browser restart | regression_browser_restart | PASS | 350 tests pass, 0 skipped (Chromium 143.0.7499.0); verified | None |
+| Security scan | security_scan | INDEPENDENT VERIFICATION REQUIRED | Bandit 9 LOW dispositioned; Semgrep 0 findings (pinned rules v1.141.0) verified locally | X2 independent adjudication needed |
 | Independent security review | independent_security_review | BLOCKED | X2 signed attestation bound to evaluated commit | X2 not engaged |
 | Provider observations | provider_observations | BLOCKED | X3 genuine observations (>=140 contiguous hourly BTCUSDT bars, TLS verified, receipts) | O1 not confirmed; X3 not engaged; sandbox egress blocked |
 | Trusted time | trusted_time | BLOCKED | X5 authenticated UTC from NTS sources (Cloudflare, Netnod) | O3 not verified; X5 not engaged; sandbox egress blocked |
@@ -51,12 +51,12 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | Backend | Python 3.11 stdlib HTTP server (`nexus_ai.server`) | API, paper trading engine, journal | Configured |
 | Deployment proxy | `deploy_proxy.py` | Binds 0.0.0.0:$PORT → 127.0.0.1:8000 | Verified locally |
 | Frontend | Static PWA (`static/index.html`, `dashboard.js`) | Dashboard UI | Committed |
-| Platform | Railway | Backend hosting | Config ready; credentials needed |
+| Platform | Railway | Backend hosting | Config ready; CLI not installable; credentials needed |
 | Database | SQLite file on Railway persistent volume | Paper ledger | Config ready |
 | Auth | Staging token files (reader/operator) | API access control | Configured |
 | CI/CD | GitHub Actions (`.github/workflows/phase4b-verification.yml`) | Automated checks | Configured |
 
-**Deployment blocker:** Railway CLI not installable (sandbox egress), no credentials available, Docker not available. Owner must provide Railway API token or authorize browser-based deployment.
+**Deployment blocker:** Railway CLI cannot be installed from sandbox (GitHub releases blocked by TLS error; codeload serves source not binary; no Rust compiler). No credentials available. Owner must provide Railway API token or authorize browser-based deployment.
 
 ---
 
@@ -69,7 +69,7 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | O3 | Authenticated time source selection | PENDING | Owner + X5 | Verified NTS operation from deployment environment |
 | O4 | Trust-policy format/paths | APPROVED | Owner | Committed at HEAD 1f411416 |
 | O5 | Reviewer appointment mechanism | APPROVED | Owner | Committed at HEAD 1f411416 |
-| O6 | Phase B proceed/decline | AUTHORIZED | Owner | Authorized (this directive) |
+| O6 | Phase B proceed/decline | AUTHORIZED | Owner | Authorized |
 
 ---
 
@@ -81,7 +81,7 @@ Phase 4B is a governance closure gate, not a documentation milestone. All nine a
 | R8 | Broker/exchange sandbox integrations | Blocked by O1/O3 |
 | R9 | iPhone control centre | Not started — visual evidence blocked (no device/browser) |
 | R10 | Full-system integration | Not started |
-| R11 | Security, resilience, operations | Partially complete (Bandit done) |
+| R11 | Security, resilience, operations | Partially complete (Bandit done, Semgrep done) |
 | R12 | Final release and handover | Not started |
 
 **Shortest path to Phase 4B closure:**
