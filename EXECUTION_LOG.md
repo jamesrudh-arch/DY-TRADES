@@ -41,8 +41,32 @@
 - Verified PR #1: OPEN, MERGEABLE, UNSTABLE, 0 reviews
 - Verified Phase 5: no code exists, prohibited
 
+### 23:25–23:40 — Persistent project memory files created and committed (master mandate section 21)
+- Created PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, RISK_REGISTER.md, DEPENDENCIES.md, TEST_EVIDENCE_INDEX.md, VISUAL_EVIDENCE_INDEX.md, CHANGELOG.md, EXECUTION_LOG.md
+- All files committed at HEAD eaff9b39f0cbc7313b0605958f584d8574d8a7cb
+- Pushed to origin
+
+### 23:40–23:50 — Six Phase 5 safety defects verified as fixed (master mandate section 18)
+- Located canonical defect descriptions in docs/32 (paper safety followup)
+- Verified each fix in code: nexus_ai/paper_journal.py (_validate_filled_state, set_kill_switch, submit_checked)
+- Verified regression test coverage in tests/test_paper_post_fill_safety.py and tests/test_paper_journal.py
+- Ran full test suite: 347 passed, 1 skipped
+- Updated TEST_EVIDENCE_INDEX.md with six-defect verification evidence
+- Updated PROJECT_STATE.md, OWNER_DECISIONS.md with current state
+- Committed all project memory files at HEAD eaff9b39f0cbc7313b0605958f584d8574d8a7cb
+- Pushed to origin
+
 ---
 
 ## Next Executable Action
 
-None internally. All internal work complete. Project waits on owner authorization for O6 and supporting evidence for O1–O3.
+None internally without O6 authorization. All internal work including Phase 5 six-safety-defect remediation is complete and tested. The project waits on owner authorization for O6 and supporting evidence for O1–O3.
+
+## Active Blockers
+
+| ID | Blocker | Responsible | Evidence Required |
+|----|---------|-------------|-------------------|
+| O1 | Binance BTCUSDT contractual access | Owner | Authorized access evidence for api.binance.com BTCUSDT |
+| O2 | Data-rights accept/decline | X4 + Owner | Actual provider rights terms; accept or decline |
+| O3 | Authenticated NTS sources | Owner + X5 | NTS operation verified from deployment environment |
+| O6 | Phase B proceed/decline | Owner | Authorization for external engagement + spending |
