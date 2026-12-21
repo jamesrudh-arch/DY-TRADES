@@ -88,7 +88,7 @@
     <span class="tag alert" id="backendTag">BACKEND OFFLINE — STATIC PREVIEW</span>
     <span id="sysline" class="tag">Loading…</span>
   </div>
-  <p style="margin:6px 0 0;color:#94a3b8;font-size:12px">DY-TRADES Phase 4B — Paper trading system. Live trading disabled. No real money.</p>
+  <p style="margin:6px 0 0;color:#94a3b8;font-size:12px">DY-TRADES Phase 4B — paper-only trading system. Live trading disabled. No real money.</p>
 </header>
 
 <main>
@@ -188,6 +188,41 @@
       <button id="btnBacktest" class="secondary" style="width:100%">Run Backtest (EURUSD)</button>
     </div>
     <div id="cycleOutput" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="meDot"></span>Market Explorer</h2>
+    <div class="row">
+      <button id="btnMarkets" class="secondary">Load markets &amp; eligibility</button>
+    </div>
+    <div id="markets"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="slDot"></span>Strategy lab</h2>
+    <div class="row">
+      <button id="btnBacktest" class="secondary">Run Backtest (EURUSD)</button>
+    </div>
+    <div id="lab"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="ldmDot"></span>Live data monitoring</h2>
+    <p class="small">Exact source, label (LIVE / DELAYED / HISTORICAL / CACHED / SYNTHETIC_REPLAY), timestamp and latency for recent observations. Synthetic is never hidden.</p>
+    <div class="row"><button id="btnObs" class="secondary">Load observations</button></div>
+    <div id="observations"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="mpDot"></span>Model performance</h2>
+    <div class="row"><button id="btnModelPerf" class="secondary">Load performance</button></div>
+    <div id="modelPerformance"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="sdDot"></span>Strategy discovery</h2>
+    <div class="row"><button id="btnStrategy" class="secondary">Run discovery</button></div>
+    <div id="strategyDiscovery"></div>
   </section>
 
   <section class="card" id="accessSection">

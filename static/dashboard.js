@@ -2,6 +2,8 @@
    Works both against the local Python backend (127.0.0.1:8000) and as a
    standalone GitHub Pages static preview. Backend-dependent sections show
    honest "backend unavailable" status when the Python server is not running.
+
+   Security: textContent only — no dynamic HTML sinks. No browser storage APIs.
 */
 (() => {
   'use strict';
@@ -12,11 +14,9 @@
   let session = 0;
   let backendAvailable = null;
 
-  const operatorButtons = ['btnCycle','btnBacktest'];
-  const readerButtons = ['btnRefresh','btnDataHealth'];
   const protectedOutputs = ['output','sysStatus','sysSub','ksStatus','ksSub',
     'mdSource','mdLabel','acctCash','acctEquity','pnlTotal','pnlUnrealised','pnlRealised',
-    'positionsList','ordersList','riskList','errorsList','cycleOutput'];
+    'positionsList','ordersList','riskList','errorsList','cycleOutput','markets','observations','lab','modelPerformance','strategyDiscovery'];
 
   function setDot(id, kind) {
     const el = $(id + 'Dot');
@@ -31,19 +31,33 @@
     el.className = 'kpi ' + (kind || '');
   }
 
-  function htmlEscape(text) {
-    const d = document.createElement('div');
-    d.textContent = text;
-    return d.innerHTML;
+  function clearChildren(el) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+
+  function appendText(el, text) {
+    el.appendChild(document.createTextNode(text));
   }
 
   function renderList(id, items, emptyMsg, rowFn) {
     const el = $(id);
+    clearChildren(el);
     if (!items || items.length === 0) {
-      el.innerHTML = '<div class="empty">' + htmlEscape(emptyMsg) + '</div>';
+      const div = document.createElement('div');
+      div.className = 'empty';
+      appendText(div, emptyMsg);
+      el.appendChild(div);
       return;
     }
-    el.innerHTML = items.map(rowFn).join('');
+    const table = document.createElement('table');
+    const tbody = document.createElement('tbody');
+    items.forEach(item => {
+      const tr = document.createElement('tr');
+      rowFn(tr, item);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    el.appendChild(table);
   }
 
   function fmtMoney(v) {
@@ -131,11 +145,24 @@
   function show(targetId, path) {
     const el = $(targetId);
     if (!el) return;
-    el.innerHTML = '<div style="color:var(--muted);font-size:12.5px">Loading…</div>';
+    clearChildren(el);
+    const div = document.createElement('div');
+    div.style.color = 'var(--muted)';
+    div.style.fontSize = '12.5px';
+    appendText(div, 'Loading…');
+    el.appendChild(div);
     request(path).then(data => {
-      el.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+      clearChildren(el);
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(data, null, 2);
+      el.appendChild(pre);
     }).catch(error => {
-      el.innerHTML = '<div class="empty" style="color:var(--red)">' + htmlEscape(error.message) + '</div>';
+      clearChildren(el);
+      const div2 = document.createElement('div');
+      div2.className = 'empty';
+      div2.style.color = 'var(--red)';
+      appendText(div2, error.message);
+      el.appendChild(div2);
     });
   }
 
@@ -143,25 +170,38 @@
     request(path, 'POST', body).then(data => {
       display('output', data);
     }).catch(error => {
-      display('output', 'Request failed: ' + htmlEscape(error.message));
+      display('output', 'Request failed: ' + error.message);
     });
   }
 
   function display(id, value) {
     const el = $(id);
     if (!el) return;
-    if (typeof value === 'string') el.textContent = value;
-    else if (value && typeof value === 'object') el.innerHTML = '<pre>' + JSON.stringify(value, null, 2) + '</pre>';
-    else el.textContent = String(value);
+    clearChildren(el);
+    if (typeof value === 'string') {
+      appendText(el, value);
+    } else if (value && typeof value === 'object') {
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(value, null, 2);
+      el.appendChild(pre);
+    } else {
+      appendText(el, String(value));
+    }
   }
 
   function clearViews() {
     for (const id of protectedOutputs) {
       const el = $(id);
-      if (el) el.innerHTML = '';
+      if (el) clearChildren(el);
     }
     const sys = $('sysStatus');
     if (sys) sys.textContent = '—';
+  }
+
+  function td(text) {
+    const cell = document.createElement('td');
+    appendText(cell, text);
+    return cell;
   }
 
   async function refresh() {
@@ -196,23 +236,25 @@
       setKpi('pnlRealised', (realised >= 0 ? '+' : '–') + '$' + Math.abs(realised).toLocaleString(undefined, { minimumFractionDigits: 2 }), realised >= 0 ? 'ok' : 'bad');
 
       const positions = acct.positions || [];
-      renderList('positionsList', positions, 'No open positions', p => {
+      renderList('positionsList', positions, 'No open positions', (tr, p) => {
         const pnl = typeof p.unrealised_pnl === 'number' ? p.unrealised_pnl : 0;
         const kind = pnl >= 0 ? 'ok' : 'bad';
-        return '<tr><td>' + htmlEscape(p.instrument_id) + '</td>' +
-               '<td>' + fmtNum(p.qty, 4) + '</td>' +
-               '<td>$' + fmtNum(p.avg_cost, 4) + '</td>' +
-               '<td class="kpi ' + kind + '">' + fmtMoney(pnl) + '</td></tr>';
+        const pnlCell = td(fmtMoney(pnl));
+        pnlCell.className = 'kpi ' + kind;
+        tr.appendChild(td(p.instrument_id));
+        tr.appendChild(td(fmtNum(p.qty, 4)));
+        tr.appendChild(td('$' + fmtNum(p.avg_cost, 4)));
+        tr.appendChild(pnlCell);
       });
 
       const orders = s.recent_orders || [];
-      renderList('ordersList', orders, 'No recent orders', o => {
+      renderList('ordersList', orders, 'No recent orders', (tr, o) => {
         const payload = typeof o.payload === 'string' ? JSON.parse(o.payload) : o.payload;
-        return '<tr><td>' + htmlEscape(o.ts) + '</td>' +
-               '<td>' + htmlEscape(payload.client_order_id || '') + '</td>' +
-               '<td>' + htmlEscape(payload.state || '') + '</td>' +
-               '<td>' + htmlEscape(payload.side || '') + ' ' + fmtNum(payload.qty || 0, 4) + '</td>' +
-               '<td>' + fmtNum(payload.filled_qty || 0, 4) + '</td></tr>';
+        tr.appendChild(td(o.ts));
+        tr.appendChild(td(payload.client_order_id || ''));
+        tr.appendChild(td(payload.state || ''));
+        tr.appendChild(td((payload.side || '') + ' ' + fmtNum(payload.qty || 0, 4)));
+        tr.appendChild(td(fmtNum(payload.filled_qty || 0, 4)));
       });
 
       const rp = s.risk_policy || {};
@@ -222,18 +264,21 @@
         { label: 'Max gross exposure', value: '$' + (rp.max_gross_exposure || 0).toLocaleString() },
         { label: 'Kill switch', value: rp.kill_switch_active ? 'ACTIVE' : 'OFF' },
         { label: 'Live trading', value: rp.live_trading_enabled ? 'ENABLED' : 'DISABLED' }
-      ], 'No risk data', r => '<tr><td>' + htmlEscape(r.label) + '</td><td>' + htmlEscape(r.value) + '</td></tr>');
+      ], 'No risk data', (tr, r) => {
+        tr.appendChild(td(r.label));
+        tr.appendChild(td(r.value));
+      });
 
       const incidents = s.recent_audit || [];
       const errorItems = incidents.filter(i => {
         const p = typeof i.payload === 'string' ? JSON.parse(i.payload) : i.payload;
         return p && (p.state === 'REJECTED' || p.kind === 'incident');
       });
-      renderList('errorsList', errorItems, 'No errors or incidents', i => {
+      renderList('errorsList', errorItems, 'No errors or incidents', (tr, i) => {
         const p = typeof i.payload === 'string' ? JSON.parse(i.payload) : i.payload;
-        return '<tr><td>' + htmlEscape(i.ts) + '</td>' +
-               '<td>' + htmlEscape(i.kind || '') + '</td>' +
-               '<td>' + htmlEscape(String(p.reason || p.kind || '')) + '</td></tr>';
+        tr.appendChild(td(i.ts));
+        tr.appendChild(td(i.kind || ''));
+        tr.appendChild(td(String(p.reason || p.kind || '')));
       });
 
       const opPanel = $('operatorPanel');
@@ -253,7 +298,7 @@
       display('output', 'Refreshed at ' + new Date().toLocaleTimeString());
     } catch (e) {
       showStaticState();
-      display('output', 'Refresh failed: ' + htmlEscape(e.message));
+      display('output', 'Refresh failed: ' + e.message);
     }
   }
 
@@ -311,6 +356,10 @@
 
   act('btnRefresh', refresh);
   act('btnDataHealth', () => show('output', '/api/data/health'));
+  act('btnMarkets', () => show('markets', '/api/markets'));
+  act('btnObs', () => show('observations', '/api/data/observations?limit=15'));
+  act('btnModelPerf', () => show('modelPerformance', '/api/performance?instrument_id=EURUSD.SPOT'));
+  act('btnStrategy', () => show('strategyDiscovery', '/api/research?instrument_id=EURUSD.SPOT'));
   act('btnKill', () => window.confirm('Emergency stop: block all new orders?') ? post('/api/kill-switch', { active: true }) : null);
   act('btnKillOff', () => window.prompt('Type CONFIRM to reset the emergency stop:') === 'CONFIRM' ? post('/api/kill-switch', { active: false, confirm: 'CONFIRM' }) : null);
   act('btnCycle', () => post('/api/cycle', {}));
