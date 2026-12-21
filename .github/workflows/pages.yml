@@ -1,0 +1,68 @@
+name: Deploy DY-TRADES dashboard to GitHub Pages
+
+# Deploys the static dashboard frontend to GitHub Pages.
+# The Python trading engine (nexus_ai.server) is NOT deployed — it runs
+# locally only (loopback 127.0.0.1:8000). GitHub Pages serves the static
+# frontend only, which clearly indicates backend unavailability.
+
+on:
+  push:
+    branches: [ arena/74bfeb06-dy-trades ]
+    paths: [ 'static/**', '.github/workflows/pages.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Validate static assets
+        run: |
+          set -e
+          for f in static/index.html static/dashboard.js static/manifest.webmanifest static/sw.js; do
+            if [ ! -f "$f" ]; then echo "MISSING: $f"; exit 1; fi
+          done
+          echo "All static assets present."
+
+      - name: Check HTML validity
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          class Checker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.open = []
+              def handle_starttag(self, tag, attrs):
+                  void = {'meta','link','br','hr','img','input','area','base','col','embed','param','source','track','wbr'}
+                  if tag not in void:
+                      self.open.append(tag)
+              def handle_endtag(self, tag):
+                  if self.open and self.open[-1] == tag:
+                      self.open.pop()
+          with open('static/index.html') as f:
+              c = Checker(); c.feed(f.read())
+          if c.open:
+              print('UN CLOSED TAGS:', c.open)
+              raise SystemExit(1)
+          print('HTML structure OK')
+          PY
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@4fd91e9b1b59ec9f76cfd32507298d66808e9235 # v4
