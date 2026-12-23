@@ -113,6 +113,12 @@
 <!-- Login overlay (shown when not authenticated in production) -->
 <section id="loginOverlay" class="hidden">
   <div class="card" style="max-width:340px;margin:40px auto">
+    <div id="setupPrompt" class="hidden">
+      <h2>One-time setup</h2>
+      <p class="small">No owner is configured yet. Complete the one-time setup to create the owner account — no shell required.</p>
+      <a id="setupLink" class="primary" href="/setup" style="display:block;text-align:center;text-decoration:none">Open setup page</a>
+    </div>
+    <div id="loginFormWrap">
     <h2>Owner login</h2>
     <form id="loginForm">
       <label>Email <input id="loginEmail" type="email" autocomplete="email" required></label>
@@ -125,6 +131,7 @@
       <button id="btnTotp" type="submit" class="primary">Verify code</button>
     </form>
     <p id="loginError" class="small" style="color:var(--down);margin-top:8px"></p>
+    </div>
   </div>
 </section>
 
