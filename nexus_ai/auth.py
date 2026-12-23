@@ -26,7 +26,20 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 # ---------------------------------------------------------------------------
 # Configuration (read from Railway variables at startup)
 # ---------------------------------------------------------------------------
+#
+# Railway variables carry the REAL configuration:
+#   DY_OWNER_EMAIL           -- the owner's email
+#   DY_OWNER_PASSWORD_HASH   -- PBKDF2-HMAC-SHA256 hash (never the password)
+#   DY_OWNER_TOTP_SECRET     -- optional base32 TOTP secret
+#
+# Direct env-var values take precedence over the legacy file-path fallbacks
+# (DY_OWNER_EMAIL_FILE, DY_OWNER_PASSWORD_HASH_FILE, DY_OWNER_TOTP_SECRET_FILE).
+# Secrets are never logged. The password is never stored or logged anywhere --
+# only its hash travels.
 
+OWNER_EMAIL_VAR = os.environ.get("DY_OWNER_EMAIL", "").strip()
+OWNER_PASSWORD_HASH_VAR = os.environ.get("DY_OWNER_PASSWORD_HASH", "").strip()
+OWNER_TOTP_SECRET_VAR = os.environ.get("DY_OWNER_TOTP_SECRET", "").strip()
 OWNER_EMAIL_FILE = os.environ.get("DY_OWNER_EMAIL_FILE", "")
 OWNER_PASSWORD_HASH_FILE = os.environ.get("DY_OWNER_PASSWORD_HASH_FILE", "")
 OWNER_TOTP_SECRET_FILE = os.environ.get("DY_OWNER_TOTP_SECRET_FILE", "")
@@ -43,6 +56,13 @@ def _read_owner_file(path_env: str, must_exist: bool = False) -> Optional[str]:
             raise ValueError(f"owner secret file not configured: {path_env}")
         return None
     return p.read_text(encoding="ascii").strip()
+
+
+def _resolved(env_value: str, file_path: str, *, must_exist: bool = False) -> Optional[str]:
+    """Resolve a credential: env var first, then legacy private file."""
+    if env_value:
+        return env_value
+    return _read_owner_file(file_path, must_exist=must_exist)
 
 
 # ---------------------------------------------------------------------------
@@ -101,6 +121,11 @@ def _totp_digits(secret_b32: str, t: Optional[int] = None) -> str:
     return f"{truncated % 1_000_000:06d}"
 
 
+def generate_totp_secret() -> str:
+    """Generate a fresh base32 TOTP secret (20 bytes)."""
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
 def verify_totp(secret_b32: str, token: str, window: int = 1) -> bool:
     """Verify a 6-digit TOTP token against the base32 secret."""
     if not token.isdigit() or len(token) != 6:
@@ -132,13 +157,15 @@ OWNER = OwnerConfig()
 
 
 def load_owner_config() -> None:
-    """Load owner credentials from private files (Railway variables point to them)."""
-    global OWNER
-    OWNER = OwnerConfig(
-        email=_read_owner_file(OWNER_EMAIL_FILE),
-        password_hash=_read_owner_file(OWNER_PASSWORD_HASH_FILE, must_exist=True),
-        totp_secret=_read_owner_file(OWNER_TOTP_SECRET_FILE),
-    )
+    """Load owner credentials from Railway variables (preferred) or files.
+
+    Mutates the module-level OWNER in place so all importers (server, tests)
+    observe the same object.
+    """
+    pw_hash = _resolved(OWNER_PASSWORD_HASH_VAR, OWNER_PASSWORD_HASH_FILE, must_exist=True)
+    OWNER.email = _resolved(OWNER_EMAIL_VAR, OWNER_EMAIL_FILE)
+    OWNER.password_hash = pw_hash
+    OWNER.totp_secret = _resolved(OWNER_TOTP_SECRET_VAR, OWNER_TOTP_SECRET_FILE)
     OWNER.totp_required = bool(OWNER.totp_secret)
 
 

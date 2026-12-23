@@ -17,7 +17,7 @@ from urllib.parse import urlparse, parse_qs
 
 from .auth import (
     OWNER, auth_required_for_production, create_session, delete_session,
-    hash_password, load_owner_config, owner_configured,
+    generate_totp_secret, hash_password, load_owner_config, owner_configured,
     require_totp, verify_password, verify_totp_session, validate_session,
 )
 from .brokers import BrokerConfig
@@ -30,10 +30,23 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 if environment() == "staging":
     validate_staging()  # before opening/creating the persistent ledger
+
+# Run core-schema migrations before opening the ledger, so the paper database
+# is complete and versioned on first deploy (fail closed: any migration error
+# stops startup rather than serving an unmigrated schema).
+from .migrations import apply_migrations as _apply_migrations
+
+_apply_migrations(log=lambda msg: print(msg, flush=True))
+
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
 
-# Load owner credentials if configured (production). Files are private and
-# owned by the service user; never committed to the repository.
+# Setup token used to authorise the one-time owner setup page. Fails closed:
+# the setup endpoint is disabled unless this exact token is provided.
+# DY_SETUP_TOKEN is a Railway variable, never committed.
+SETUP_TOKEN = os.environ.get("DY_SETUP_TOKEN", "").strip()
+
+# Load owner credentials if configured (production). Railway variables
+# (DY_OWNER_EMAIL / DY_OWNER_PASSWORD_HASH) take precedence over files.
 load_owner_config()
 
 
@@ -81,14 +94,22 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _production_auth_ok(self, method: str, path: str) -> bool:
-        """Enforce owner login in production. Public routes (health, static,
-        login) are always allowed. Everything else requires a valid session."""
-        if not auth_required_for_production():
+        """Owner-login enforcement for production.
+
+        Public routes (health, static, login, setup) are always allowed.
+        Everything else requires a valid owner session — or fails closed.
+        """
+        if environment() != "production":
             return True
         public = ("/api/health", "/api/login", "/api/login/totp", "/api/logout",
-                  "/", "/dashboard.js", "/manifest.webmanifest", "/sw.js")
+                  "/", "/dashboard.js", "/manifest.webmanifest", "/sw.js",
+                  "/setup", "/setup.js", "/api/setup")
         if path in public:
             return True
+        if not owner_configured():
+            # Fail closed until the owner completes one-time setup.
+            self._json({"error": "owner not configured; complete one-time setup"}, 401)
+            return False
         token = self.headers.get("X-Session-Token", "")
         session = validate_session(token)
         if session is None:
@@ -149,6 +170,66 @@ class Handler(BaseHTTPRequestHandler):
             delete_session(token)
         return self._json({"ok": True})
 
+    # -- one-time owner setup (no shell required) --------------------------
+
+    def _handle_setup(self, body: dict):
+        """Create owner credentials at first deploy.
+
+        Body: {"token": "...", "email": "...", "password": "...", "totp": bool}
+        Returns: {"ok": true, "email": "...", "password_hash": "...", "totp_secret": "..."?}
+
+        The password is never logged, stored or echoed back. Only its hash
+        (and an optional TOTP secret for the owner to copy into Railway)
+        travels. The page shows these one-time; the owner pastes them into
+        Railway Variables and redeploys. Afterwards the setup page disables
+        itself (owner already configured -> 410).
+        """
+        import hmac as _hmac
+
+        # Fail closed: setup disables itself once the owner exists.
+        if owner_configured():
+            return self._json({"error": "owner already configured; setup disabled"}, 410)
+
+        # Fail closed: no setup token configured -> setup disabled.
+        if not SETUP_TOKEN:
+            return self._json({"error": "setup disabled (DY_SETUP_TOKEN not configured)"}, 403)
+
+        # The token is a one-time secret. Never log it.
+        token = body.get("token", "")
+        if not _hmac.compare_digest(token, SETUP_TOKEN):
+            return self._json({"error": "invalid setup token"}, 403)
+
+        # Password is used exactly once: hashed, then discarded. Never logged.
+        password = body.get("password", "")
+        email = body.get("email", "")
+        totp = bool(body.get("totp", False))
+
+        password_hash = hash_password(password)
+        totp_secret = generate_totp_secret() if totp else None
+
+        # Refresh owner config in place so health reports owner_configured
+        # immediately (Railway env vars take precedence at the next restart).
+        try:
+            from . import auth as _auth
+            _auth.OWNER.email = email
+            _auth.OWNER.password_hash = password_hash
+            _auth.OWNER.totp_secret = totp_secret
+            _auth.OWNER.totp_required = bool(totp_secret)
+        except Exception:
+            pass
+
+        # Audit the event WITHOUT the password or the token.
+        try:
+            ENGINE.store.log("owner_setup_completed",
+                             {"email": email, "totp": totp})
+        except Exception:
+            pass
+
+        resp = {"ok": True, "email": email, "password_hash": password_hash}
+        if totp_secret:
+            resp["totp_secret"] = totp_secret
+        return self._json(resp, 201)
+
     def _json(self, obj, status=200):
         body = json.dumps(obj, default=str).encode()
         self.send_response(status)
@@ -185,9 +266,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "forbidden"}, 403)
             return False
         if not staging:
-            if method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js", "/api/health"):
+            if method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js",
+                                            "/api/health", "/setup", "/setup.js"):
                 return True
-            if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout"):
+            if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout", "/api/setup"):
                 return True
         try:
             role = role_for(self.headers.get("X-Api-Token", ""))
@@ -234,6 +316,41 @@ class Handler(BaseHTTPRequestHandler):
                 (type(result["after_rowid"]) is not int or result["after_rowid"] < 0)):
                 raise ValueError("invalid scan request")
         else:
+            if path == "/api/setup":
+                if set(result) - {"token", "email", "password", "totp"}:
+                    raise ValueError("unknown fields")
+                if not isinstance(result.get("token"), str) or not (16 <= len(result.get("token")) <= 256):
+                    raise ValueError("invalid token")
+                if not isinstance(result.get("email"), str) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", result.get("email", "")):
+                    raise ValueError("invalid email")
+                pw = result.get("password")
+                if not isinstance(pw, str) or not (12 <= len(pw) <= 256):
+                    raise ValueError("invalid password")
+                if "totp" in result and type(result["totp"]) is not bool:
+                    raise ValueError("invalid totp flag")
+                return result
+            if path == "/api/login":
+                if set(result) - {"email", "password"}:
+                    raise ValueError("unknown fields")
+                if not isinstance(result.get("email"), str) or len(result.get("email", "")) > 254:
+                    raise ValueError("invalid email")
+                pw = result.get("password")
+                if not isinstance(pw, str) or not (1 <= len(pw) <= 256):
+                    raise ValueError("invalid password")
+                return result
+            if path == "/api/login/totp":
+                if set(result) - {"session_token", "totp_code"}:
+                    raise ValueError("unknown fields")
+                if not isinstance(result.get("session_token"), str) or not (12 <= len(result.get("session_token", "")) <= 256):
+                    raise ValueError("invalid session token")
+                code = result.get("totp_code")
+                if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
+                    raise ValueError("invalid totp code")
+                return result
+            if path == "/api/logout":
+                if set(result):
+                    raise ValueError("unknown fields")
+                return result
             schemas = {
                 "/api/cycle": {"instrument_id"},
                 "/api/cycle-v2": {"instrument_id", "context"},
@@ -270,10 +387,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
-        if not self._staging_authorized("GET", path):
-            return
-        if not self._production_auth_ok("GET", path):
-            return
+        if environment() == "production":
+            if not self._production_auth_ok("GET", path):
+                return
+        else:
+            if not self._staging_authorized("GET", path):
+                return
         qs = parse_qs(parsed.query)
         if path == "/":
             return self._static("index.html", "text/html; charset=utf-8")
@@ -285,6 +404,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("sw.js", "application/javascript")
         if path == "/api/health":
             return self._json(_health_status())
+        if path == "/setup":
+            return self._static("setup.html", "text/html; charset=utf-8")
+        if path == "/setup.js":
+            return self._static("setup.js", "text/javascript; charset=utf-8")
 
 
         if path == "/api/state":
@@ -358,10 +481,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._rate_ok():
             return
         path = urlparse(self.path).path
-        if not self._staging_authorized("POST", path):
-            return
-        if not self._production_auth_ok("POST", path):
-            return
+        if environment() == "production":
+            if not self._production_auth_ok("POST", path):
+                return
+        else:
+            if not self._staging_authorized("POST", path):
+                return
+        if path == "/api/logout":
+            # Logout needs no body (session comes from the X-Session-Token header).
+            return self._handle_logout()
         try:
             body = self._staging_body(path)
         except (ValueError, UnicodeError):
@@ -474,6 +602,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._handle_totp(body)
             if path == "/api/logout":
                 return self._handle_logout()
+            if path == "/api/setup":
+                return self._handle_setup(body)
         except LiveNotArmed:
             return self._json({"error": "paper-only"}, 403)
         except Exception:
@@ -496,6 +626,7 @@ def _health_status() -> dict:
         feed = _production_feed_status()
         return {"ok": feed["ok"], "service": "dy-trades", "feed": feed["feed"],
                 "feed_status": feed.get("status", ""),
+                "provider": feed.get("provider", ""),
                 "owner_configured": owner_configured(),
                 "live": live}
 
@@ -505,49 +636,53 @@ def _health_status() -> dict:
             "live": live}
 
 
-def _production_feed_status() -> dict:
-    """Check whether a real data feed is available in production.
+# ---------------------------------------------------------------------------
+# Production feed: live public data for BTC and ETH.
+#
+# Per docs/DY_TRADES_MASTER.md (section A5, section 41): production never runs
+# synthetic replay. Kraken public data is used FIRST, Binance second — both
+# need no API keys, so prices are live from the first deploy. The probe is
+# cached briefly so the healthcheck and the dashboard do not hammer the APIs.
+# ---------------------------------------------------------------------------
 
-    Returns a dict with ``ok`` (bool), ``feed`` (label) and optional
-    ``status`` (human-readable reason). Never fabricates a live feed.
-    """
-    # Check which real provider API keys are configured.
-    keys = {
-        "alpaca": bool(os.environ.get("ALPACA_KEY")),
-        "finnhub": bool(os.environ.get("FINNHUB_KEY")),
-        "twelvedata": bool(os.environ.get("TWELVEDATA_KEY")),
-        "binance": bool(os.environ.get("BINANCE_API_KEY")),
-    }
-    configured = [name for name, present in keys.items() if present]
+_PRODUCTION_PROBE_TTL_SECONDS = 20.0
+_PRODUCTION_PROBE_CACHE = {"at": 0.0, "value": None}
 
-    if not configured:
-        return {"ok": False, "feed": "UNAVAILABLE",
-                "status": "no real data provider configured; set ALPACA_KEY, "
-                          "FINNHUB_KEY, TWELVEDATA_KEY or BINANCE_API_KEY in Railway"}
 
-    # Attempt a lightweight connectivity check against each configured provider.
-    # Failures are reported honestly — never masked as synthetic.
-    try:
-        health = ENGINE.data_health()
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "feed": "UNAVAILABLE",
-                "status": "feed health check failed: " + type(exc).__name__}
+def _probe_live_feed() -> dict:
+    """Probe Kraken then Binance for BTC and ETH. Never fabricates LIVE."""
+    import time as _time
+    from .real_data import KrakenFeed, BinanceRestFeed
 
-    # Determine if any provider reports healthy.
-    healthy = False
-    if isinstance(health, dict):
-        for provider, info in health.items():
-            if isinstance(info, dict) and info.get("healthy"):
-                healthy = True
-                break
-            if isinstance(info, str) and info.lower() in ("up", "healthy", "ok"):
-                healthy = True
-                break
+    instruments = ("BTCUSDT.SPOT", "ETHUSDT.SPOT")
 
-    if healthy:
-        return {"ok": True, "feed": "LIVE", "status": "real data provider connected"}
+    for provider_cls, label in ((KrakenFeed, "KRAKEN_PUBLIC"), (BinanceRestFeed, "BINANCE_PUBLIC")):
+        try:
+            feed = provider_cls()
+            for iid in instruments:
+                quote = feed.latest_quote(iid)
+                if not quote or not (quote.bid and quote.ask):
+                    raise ValueError("empty quote")
+            return {"ok": True, "feed": "LIVE", "provider": label,
+                    "status": f"{label} connected (BTC and ETH)"}
+        except Exception:
+            continue
+
     return {"ok": False, "feed": "UNAVAILABLE",
-            "status": "real data providers configured but none reachable"}
+            "status": "Kraken and Binance both unreachable; no prices will be shown"}
+
+
+def _production_feed_status() -> dict:
+    """Liveness of the production feed. Never reports synthetic data."""
+    import time as _time
+    now = _time.time()
+    cached = _PRODUCTION_PROBE_CACHE.get("value")
+    if cached and now - _PRODUCTION_PROBE_CACHE["at"] < _PRODUCTION_PROBE_TTL_SECONDS:
+        return cached
+    result = _probe_live_feed()
+    _PRODUCTION_PROBE_CACHE["at"] = now
+    _PRODUCTION_PROBE_CACHE["value"] = result
+    return result
 
 
 def main():

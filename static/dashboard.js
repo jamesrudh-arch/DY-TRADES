@@ -229,7 +229,7 @@
       if (banner) {
         banner.style.display = 'flex';
         bannerTitle.textContent = 'Feed unavailable';
-        bannerMsg.textContent = data && data.status ? data.status : 'Real data provider not connected.';
+        bannerMsg.textContent = data && (data.feed_status || data.status) ? (data.feed_status || data.status) : 'Real data provider not connected.';
       }
     }
   }
