@@ -494,13 +494,13 @@ def _health_status() -> dict:
 
     if env == "production":
         feed = _production_feed_status()
-        return {"ok": feed["ok"], "service": "nexus-ai", "feed": feed["feed"],
+        return {"ok": feed["ok"], "service": "dy-trades", "feed": feed["feed"],
                 "feed_status": feed.get("status", ""),
                 "owner_configured": owner_configured(),
                 "live": live}
 
     # Development / staging: labelled synthetic replay is permitted.
-    return {"ok": True, "service": "nexus-ai", "feed": "SYNTHETIC_REPLAY",
+    return {"ok": True, "service": "dy-trades", "feed": "SYNTHETIC_REPLAY",
             "feed_status": "labelled_development_feed",
             "live": live}
 
@@ -559,7 +559,7 @@ def main():
     if host != "127.0.0.1":
         raise ValueError("only 127.0.0.1 binding is supported")
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"NEXUS-AI listening on {host}:{port} (paper-only; live execution disabled)")
+    print(f"DY-TRADES listening on {host}:{port} (paper-only; live execution disabled)")
     try:
         server.serve_forever()
     finally:
