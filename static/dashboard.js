@@ -512,6 +512,18 @@
   // Otherwise (development/staging without owner config), go straight to app.
   probeBackend().then(data => {
     const ownerConfigured = data && data.owner_configured;
+    if (!ownerConfigured) {
+      // Fresh deploy: owner has not been set up yet — point them to the one-time setup.
+      showLogin();
+      setAuthUI(false, false);
+      const sp = $('setupPrompt'); const lw = $('loginFormWrap');
+      if (sp) sp.classList.remove('hidden');
+      if (lw) lw.classList.add('hidden');
+      return;
+    }
+    const lw2 = $('loginFormWrap'); const sp2 = $('setupPrompt');
+    if (lw2) lw2.classList.remove('hidden');
+    if (sp2) sp2.classList.add('hidden');
     if (ownerConfigured && !sessionToken) {
       showLogin();
       setAuthUI(false, totpRequired);
