@@ -164,13 +164,13 @@ class NexusEngine:
     # -- Phase 2: real-data failover + advanced research -------------------
     @property
     def data_feed(self):
-        """Shared FailoverFeed (Binance public → Stooq → labelled replay)."""
+        """Shared FailoverFeed (Kraken → Binance → Stooq → labelled replay)."""
         if getattr(self, "_failover", None) is None:
             from .real_data import BinanceRestFeed, FailoverFeed, KrakenFeed, StooqFeed
-            self._binance = BinanceRestFeed()
             self._kraken = KrakenFeed()
+            self._binance = BinanceRestFeed()
             self._stooq = StooqFeed()
-            self._failover = FailoverFeed([self._binance, self._kraken, self._stooq],
+            self._failover = FailoverFeed([self._kraken, self._binance, self._stooq],
                                           replay=self.feed, allow_synthetic_fallback=True)
         return self._failover
 

@@ -1,9 +1,9 @@
 {
-  "name": "NEXUS-AI Control Centre",
-  "short_name": "NEXUS-AI",
+  "name": "DY-TRADES",
+  "short_name": "DY-TRADES",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1c2c",
-  "theme_color": "#0b1c2c",
+  "background_color": "#0B0E11",
+  "theme_color": "#0B0E11",
   "icons": []
 }

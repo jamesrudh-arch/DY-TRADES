@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E11">
+<title>DY-TRADES — Owner setup</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E11; --surface:#0F1317; --card:#12161B; --border:#23282E; --border-strong:#2E343C;
+    --text:#E8E6E1; --text-secondary:#9BA1A9; --accent:#E0A526; --accent-dim:#8a6715;
+    --ok:#5CB874; --warn:#E0A526; --bad:#E06B5A; --info:#6FA3E0;
+    --mono-font:'IBM Plex Mono',ui-monospace,SFMono-Regular,monospace;
+    --ui-font:'IBM Plex Sans',system-ui,-apple-system,sans-serif;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--ui-font)}
+  body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 40px}
+  header{width:100%;max-width:560px;text-align:center;margin:10px 0 26px}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0}
+  .tag{display:inline-block;font-family:var(--mono-font);font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--accent-dim);color:var(--accent);background:rgba(224,165,38,.08);margin-top:12px}
+  main{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+  .card h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary);margin:0 0 12px;font-weight:600;font-family:var(--mono-font)}
+  label{display:block;font-size:12px;color:var(--text-secondary);margin:10px 0 6px}
+  input[type=text],input[type=email],input[type=password]{width:100%;background:var(--bg);border:1px solid var(--border-strong);border-radius:10px;color:var(--text);padding:12px;font-size:15px;font-family:var(--ui-font);outline:none}
+  input:focus{border-color:var(--accent)}
+  .checkbox{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:var(--text)}
+  .checkbox input{width:18px;height:18px;accent-color:var(--accent)}
+  button{width:100%;margin-top:16px;background:var(--accent);color:#1b1a13;border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .error{display:none;background:rgba(224,107,90,.1);border:1px solid rgba(224,107,90,.4);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+  .done{display:none;background:rgba(92,184,116,.1);border:1px solid rgba(92,184,116,.4);color:var(--ok);border-radius:10px;padding:12px;font-size:14px;margin-top:12px;white-space:pre-wrap}
+  pre{background:var(--bg);border:1px solid var(--border-strong);border-radius:8px;padding:10px;font-family:var(--mono-font);font-size:12px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+  .hint{font-size:12px;color:var(--text-secondary);line-height:1.5;margin-top:10px}
+  .mono{font-family:var(--mono-font)}
+  .small{font-size:11px;color:var(--text-secondary);line-height:1.6}
+  a{color:var(--accent);text-decoration:none}
+  .locked{text-align:center;color:var(--text-secondary);font-size:14px;line-height:1.6}
+  .hidden{display:none !important}
+  @media (max-width:420px){ h1{font-size:18px} main{gap:12px} .card{padding:14px} }
+</style>
+</head>
+<body>
+  <header>
+    <h1>DY-TRADES — owner setup</h1>
+    <div class="tag">One-time · two-step optional</div>
+  </header>
+
+  <main>
+    <!-- Already configured state (shown by JS) -->
+    <div class="card locked" id="completeCard">
+      <h2>Setup complete</h2>
+      <p>This server already has an owner configured. No further setup is possible.</p>
+      <p class="small">The one-time setup page disables itself once the owner exists. Visit <a href="/">/</a> for the dashboard.</p>
+    </div>
+
+    <!-- Setup form — hidden until /api/health confirms unconfigured -->
+    <form class="card" id="setupForm" autocomplete="off">
+      <h2>Owner setup</h2>
+      <label for="token">Setup token</label>
+      <input type="password" id="token" name="token" placeholder="DY_SETUP_TOKEN from Railway variables" required autocomplete="off" minlength="16">
+      <label for="email">Owner email</label>
+      <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="off">
+      <label for="password">Password (never stored or logged)</label>
+      <input type="password" id="password" name="password" placeholder="At least 12 characters" required autocomplete="new-password" minlength="12">
+      <label class="checkbox"><input type="checkbox" id="totp" name="totp" checked> Two-step verification (authenticator app)</label>
+      <button type="submit" id="submitBtn">Create owner credentials</button>
+      <div class="error" id="error" role="alert"></div>
+      <div class="hint">No shell is needed. The password you type is never transmitted back, logged, or stored — only its hash is.</div>
+    </form>
+
+    <!-- Result state -->
+    <div class="card hidden" id="resultCard">
+      <h2>Credentials ready</h2>
+      <p class="small">Paste these into Railway variables (no shell needed), then redeploy:</p>
+      <ol class="small" style="margin:6px 0 0 18px;padding:0;line-height:1.7">
+        <li>Railway project → service → <b>Variables</b></li>
+        <li>Set <code>DY_OWNER_EMAIL</code> and <code>DY_OWNER_PASSWORD_HASH</code> (and <code>DY_OWNER_TOTP_SECRET</code> if you used two-step)</li>
+        <li>Redeploy</li>
+        <li>Delete <code>DY_SETUP_TOKEN</code> from Railway variables afterwards</li>
+      </ol>
+      <label for="outEmail">DY_OWNER_EMAIL</label>
+      <pre id="outEmail"></pre>
+      <label for="outHash">DY_OWNER_PASSWORD_HASH</label>
+      <pre id="outHash"></pre>
+      <span id="totpSection" class="hidden">
+        <label for="outTotp">DY_OWNER_TOTP_SECRET</label>
+        <pre id="outTotp"></pre>
+        <p class="hint">In your authenticator app, add a new entry using the DY_OWNER_TOTP_SECRET value (key type).</p>
+      </span>
+      <button type="button" id="copyBtn">Copy all values</button>
+      <div class="done" id="copiedMsg"></div>
+      <input type="hidden" id="outTotpHidden">
+      <div class="small" style="margin-top:14px">Do not share these values in chat or commit them anywhere. They belong only in Railway variables.</div>
+    </div>
+  </main>
+
+  <script src="/setup.js" type="module"></script>
+</body>
+</html>

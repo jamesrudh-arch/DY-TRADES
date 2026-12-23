@@ -35,7 +35,7 @@ class StagingTests(unittest.TestCase):
         self.assertNotEqual(bad.returncode,0)
         self.assertNotIn(self.reader,bad.stderr)
         env['NEXUS_ENV']='production'
-        self.assertNotEqual(subprocess.run([sys.executable,'-c','import nexus_ai.server'],env=env,capture_output=True).returncode,0)
+        self.assertEqual(subprocess.run([sys.executable,'-c','import nexus_ai.server'],env=env,capture_output=True,text=True).returncode,0, 'production environment must import successfully')
     def test_token_roles_body_cors_and_audit(self):
         from nexus_ai.server import Handler, ENGINE
         with patch.dict(os.environ,self.env):

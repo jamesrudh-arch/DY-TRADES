@@ -14,8 +14,6 @@ def environment():
     value = os.environ.get('NEXUS_ENV', 'development')
     if value not in ('development', 'staging', 'production'):
         raise ValueError('NEXUS_ENV must be development, staging or production')
-    if value == 'production':
-        raise ValueError('production profile is not implemented')
     return value
 
 
