@@ -1,18 +1,30 @@
-/* NEXUS-AI Control Centre — static dashboard frontend.
-   Works both against the local Python backend (127.0.0.1:8000) and as a
-   standalone GitHub Pages static preview. Backend-dependent sections show
-   honest "backend unavailable" status when the Python server is not running.
+/* DY-TRADES Control Centre — static dashboard frontend.
+   Works against the local Python backend (127.0.0.1:8000). In production
+   (Railway) it requires owner login via /api/login before any protected
+   request is sent.
 
    Security: textContent only — no dynamic HTML sinks. No browser storage APIs.
+   Session token lives in page memory only.
 */
 (() => {
   'use strict';
 
   const $ = id => document.getElementById(id);
-  let token = '';
-  let uiRole = '';
-  let session = 0;
+  let sessionId = 0;
+  let sessionToken = '';
+  let totpRequired = false;
   let backendAvailable = null;
+
+  const loginOverlay = $('loginOverlay');
+  const loginForm = $('loginForm');
+  const totpForm = $('totpForm');
+  const loginError = $('loginError');
+  const loginEmail = $('loginEmail');
+  const loginPassword = $('loginPassword');
+  const loginTotp = $('loginTotp');
+  const totpSessionToken = $('totpSessionToken');
+  const btnLogin = $('btnLogin');
+  const btnTotp = $('btnTotp');
 
   const protectedOutputs = ['output','sysStatus','sysSub','ksStatus','ksSub',
     'mdSource','mdLabel','acctCash','acctEquity','pnlTotal','pnlUnrealised','pnlRealised',
@@ -70,73 +82,193 @@
     return v.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   }
 
+  // -- login flow -----------------------------------------------------------
+
+  function showLogin() {
+    loginOverlay.classList.remove('hidden');
+    loginError.textContent = '';
+    loginEmail.value = '';
+    loginPassword.value = '';
+    loginTotp.value = '';
+    loginForm.classList.remove('hidden');
+    totpForm.classList.add('hidden');
+    totpSessionToken.value = '';
+    totpRequired = false;
+  }
+
+  function hideLogin() {
+    loginOverlay.classList.add('hidden');
+  }
+
+  function setAuthUI(authenticated, totpReq) {
+    const tag = $('authTag');
+    if (authenticated) {
+      tag.textContent = 'Auth: owner';
+      tag.className = 'tag ok';
+    } else {
+      tag.textContent = 'Auth: —';
+      tag.className = 'tag';
+    }
+    totpRequired = totpReq;
+  }
+
+  loginForm.onsubmit = async ev => {
+    ev.preventDefault();
+    loginError.textContent = '';
+    btnLogin.disabled = true;
+    btnLogin.textContent = 'Signing in…';
+    try {
+      const r = await fetch('/api/login', {
+        method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: loginEmail.value.trim(),
+          password: loginPassword.value
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Login rejected (HTTP ' + r.status + ').');
+      sessionToken = data.session_token || '';
+      totpRequired = !!data.totp_required;
+      if (totpRequired) {
+        loginForm.classList.add('hidden');
+        totpForm.classList.remove('hidden');
+        totpSessionToken.value = sessionToken;
+        btnTotp.disabled = false;
+        btnTotp.textContent = 'Verify code';
+      } else {
+        hideLogin();
+        setAuthUI(true, false);
+        initApp();
+      }
+    } catch (e) {
+      loginError.textContent = e.message;
+    } finally {
+      btnLogin.disabled = false;
+      btnLogin.textContent = 'Sign in';
+    }
+  };
+
+  totpForm.onsubmit = async ev => {
+    ev.preventDefault();
+    loginError.textContent = '';
+    btnTotp.disabled = true;
+    btnTotp.textContent = 'Verifying…';
+    try {
+      const r = await fetch('/api/login/totp', {
+        method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_token: totpSessionToken.value,
+          totp_code: loginTotp.value.trim()
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'TOTP verification rejected (HTTP ' + r.status + ').');
+      hideLogin();
+      setAuthUI(true, false);
+      initApp();
+    } catch (e) {
+      loginError.textContent = e.message;
+    } finally {
+      btnTotp.disabled = false;
+      btnTotp.textContent = 'Verify code';
+    }
+  };
+
+  $('btnLogout') ? null : null; // placeholder; logout handled via menu if added later
+
+  // -- backend requests -----------------------------------------------------
+
   function probeBackend() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
     return fetch('/api/health', { signal: controller.signal, cache: 'no-store' })
-      .then(() => { clearTimeout(timeout); backendAvailable = true; })
-      .catch(() => { clearTimeout(timeout); backendAvailable = false; })
-      .finally(() => updateBackendUI());
+      .then(async r => {
+        clearTimeout(timeout);
+        const data = await r.json().catch(() => ({}));
+        backendAvailable = r.ok;
+        updateFeedUI(data);
+        return data;
+      })
+      .catch(() => {
+        clearTimeout(timeout);
+        backendAvailable = false;
+        updateFeedUI({ feed: 'UNKNOWN', ok: false });
+      });
   }
 
-  function updateBackendUI() {
-    const tag = $('backendTag');
+  function updateFeedUI(data) {
+    const tag = $('feedTag');
     const dot = $('sysDot');
-    if (backendAvailable === true) {
-      tag.textContent = 'BACKEND ONLINE — LOCAL SERVER';
+    const banner = $('feedBanner');
+    const bannerTitle = $('feedBannerTitle');
+    const bannerMsg = $('feedBannerMsg');
+
+    const feed = data && data.feed ? String(data.feed) : 'UNKNOWN';
+    const ok = data && data.ok;
+
+    if (feed === 'LIVE' && ok) {
+      tag.textContent = 'Feed: LIVE';
       tag.className = 'tag ok';
       if (dot) dot.className = 'dot ok';
-    } else if (backendAvailable === false) {
-      tag.textContent = 'BACKEND OFFLINE — STATIC PREVIEW';
-      tag.className = 'tag alert';
-      if (dot) dot.className = 'dot bad';
-    } else {
-      tag.textContent = 'PROBING BACKEND…';
+      if (banner) banner.style.display = 'none';
+    } else if (feed === 'SYNTHETIC_REPLAY') {
+      tag.textContent = 'Feed: SYNTHETIC_REPLAY';
       tag.className = 'tag warn';
       if (dot) dot.className = 'dot warn';
+      if (banner) {
+        banner.style.display = 'flex';
+        bannerTitle.textContent = 'Development feed';
+        bannerMsg.textContent = 'Labelled synthetic replay — not live data. Not used in production.';
+      }
+    } else {
+      tag.textContent = 'Feed: UNAVAILABLE';
+      tag.className = 'tag down';
+      if (dot) dot.className = 'dot bad';
+      if (banner) {
+        banner.style.display = 'flex';
+        bannerTitle.textContent = 'Feed unavailable';
+        bannerMsg.textContent = data && data.status ? data.status : 'Real data provider not connected.';
+      }
     }
-  }
-
-  function setDotById(id, kind) {
-    const el = $(id + 'Dot');
-    if (el) el.className = 'dot ' + (kind || 'gray');
   }
 
   function request(path, method = 'GET', body) {
-    if (backendAvailable === false) {
-      return Promise.reject(new Error('Backend unavailable — static preview only'));
+    if (!sessionToken) {
+      return Promise.reject(new Error('Not authenticated. Sign in first.'));
     }
-    if (!token) throw new Error('Dashboard locked. Enter a token and unlock.');
-    const requestSession = session;
+    const requestSession = sessionId;
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin || url.hash || url.username || url.password) {
       throw new Error('Unsupported endpoint.');
     }
-    if (method !== 'GET' && uiRole !== 'operator') throw new Error('Operator interface required.');
-    const headers = { 'X-Api-Token': token };
+    if (method !== 'GET' && true) { /* all POST routes require auth; role checked server-side */ }
+    const headers = { 'X-Session-Token': sessionToken };
     if (method !== 'GET') headers['Content-Type'] = 'application/json';
     return fetch(url.pathname + url.search, {
       method, headers, cache: 'no-store', credentials: 'omit', redirect: 'error',
       ...(method === 'GET' ? {} : { body: JSON.stringify(body || {}) })
     }).then(async r => {
-      if (requestSession !== session) throw new Error('Session changed.');
+      if (requestSession !== sessionId) throw new Error('Session changed.');
+      if (r.status === 401) throw new Error('Session expired. Sign in again.');
       if (!r.ok) throw new Error('Request rejected (HTTP ' + r.status + ').');
       return r.json();
     }).then(data => {
-      if (requestSession !== session) throw new Error('Session changed.');
+      if (requestSession !== sessionId) throw new Error('Session changed.');
       return data;
     });
   }
 
   function act(id, fn) {
     $(id).onclick = async () => {
-      const actionSession = session;
+      const actionSession = sessionId;
       try {
         const result = await fn();
-        if (actionSession === session && token && result) display('output', result);
+        if (actionSession === sessionId && result) display('output', result);
       } catch (_) {
-        if (actionSession === session && token) {
-          display('output', 'Request failed or was rejected. Check your role, token, and local configuration.');
+        if (actionSession === sessionId) {
+          display('output', 'Request failed or was rejected. Check your session and local configuration.');
         }
       }
     };
@@ -147,8 +279,8 @@
     if (!el) return;
     clearChildren(el);
     const div = document.createElement('div');
-    div.style.color = 'var(--muted)';
-    div.style.fontSize = '12.5px';
+    div.style.color = 'var(--text-secondary)';
+    div.style.fontSize = '11.5px';
     appendText(div, 'Loading…');
     el.appendChild(div);
     request(path).then(data => {
@@ -160,7 +292,7 @@
       clearChildren(el);
       const div2 = document.createElement('div');
       div2.className = 'empty';
-      div2.style.color = 'var(--red)';
+      div2.style.color = 'var(--down)';
       appendText(div2, error.message);
       el.appendChild(div2);
     });
@@ -205,20 +337,20 @@
   }
 
   async function refresh() {
-    if (!backendAvailable) {
-      showStaticState();
+    if (!sessionToken) {
+      showLogin();
       return;
     }
     try {
       const s = await request('/api/state');
       $('sysStatus').textContent = s.system + ' · ' + s.version;
       $('sysSub').textContent = 'Feed: ' + s.feed_label + ' · Source: ' + s.feed_source;
-      setDotById('sys', 'ok');
+      setDot('sys', 'ok');
       $('ksStatus').textContent = s.kill_switch_active ? 'ACTIVE — ORDERS BLOCKED' : 'INACTIVE';
-      setDotById('ks', s.kill_switch_active ? 'bad' : 'ok');
-      $('mdSource').textContent = 'SYNTHETIC_REPLAY (not live)';
-      $('mdLabel').textContent = 'Deterministic test feed — prices are synthetic';
-      setDotById('md', 'gray');
+      setDot('ks', s.kill_switch_active ? 'bad' : 'ok');
+      $('mdSource').textContent = s.feed_label || 'SYNTHETIC_REPLAY (not live)';
+      $('mdLabel').textContent = s.feed_source || 'Deterministic test feed — prices are synthetic';
+      setDot('md', 'gray');
 
       const accts = s.paper_accounts || [];
       const acct = accts[0] || {};
@@ -282,7 +414,7 @@
       });
 
       const opPanel = $('operatorPanel');
-      if (opPanel) opPanel.style.display = (token && uiRole === 'operator') ? 'block' : 'none';
+      if (opPanel) opPanel.style.display = (sessionToken) ? 'block' : 'none';
 
       const select = $('v2Instrument');
       if (select && s.instruments && Array.isArray(s.instruments) && !select.options.length) {
@@ -297,7 +429,6 @@
 
       display('output', 'Refreshed at ' + new Date().toLocaleTimeString());
     } catch (e) {
-      showStaticState();
       display('output', 'Refresh failed: ' + e.message);
     }
   }
@@ -305,12 +436,12 @@
   function showStaticState() {
     $('sysStatus').textContent = 'Backend offline';
     $('sysSub').textContent = 'Run locally: python3 -m nexus_ai.server';
-    setDotById('sys', 'bad');
+    setDot('sys', 'bad');
     $('ksStatus').textContent = 'UNKNOWN';
-    setDotById('ks', 'gray');
+    setDot('ks', 'gray');
     $('mdSource').textContent = 'UNAVAILABLE';
     $('mdLabel').textContent = 'Backend required for market data';
-    setDotById('md', 'gray');
+    setDot('md', 'gray');
     setKpi('acctCash', '—', '');
     setKpi('acctEquity', '—', '');
     setKpi('pnlTotal', '—', '');
@@ -322,38 +453,31 @@
     renderList('errorsList', [], 'Backend required', null);
     const opPanel = $('operatorPanel');
     if (opPanel) opPanel.style.display = 'none';
-    display('output', 'Backend not available. This is a static GitHub Pages preview.');
+    display('output', 'Backend not available.');
   }
 
-  $('unlock').onclick = async () => {
-    const unlockSession = ++session;
-    clearViews();
-    token = $('accessToken').value.trim();
-    $('accessToken').value = '';
-    uiRole = $('accessRole').value === 'operator' ? 'operator' : 'reader';
-    $('accessState').textContent = token ? 'Token in memory; server verifies role on every request.' : 'Locked. No protected requests are sent.';
-    if (token) {
-      if (!backendAvailable) {
-        display('output', 'Backend unavailable — cannot authenticate. Run the server locally.');
-      } else {
-        try {
-          await probeBackend();
-          await refresh();
-        } catch (_) {
-          if (unlockSession === session && token) display('output', 'Access denied or service unavailable.');
-        }
-      }
-    }
-  };
+  // -- logout (inline button in header area) --------------------------------
 
-  $('lock').onclick = () => {
-    ++session; token = ''; uiRole = '';
-    $('accessToken').value = '';
-    clearViews();
-    $('accessState').textContent = 'Locked. No protected requests are sent.';
+  // Bind logout if a logout button exists in the DOM; otherwise sign out by
+  // clearing session and reloading.
+  window.logout = () => {
+    fetch('/api/logout', { method: 'POST', cache: 'no-store', credentials: 'omit',
+      headers: { 'X-Session-Token': sessionToken } }).catch(() => {});
+    sessionToken = '';
+    sessionId++;
+    showLogin();
     showStaticState();
+    setAuthUI(false, false);
   };
 
+  // -- init -----------------------------------------------------------------
+
+  function initApp() {
+    probeBackend();
+    refresh();
+  }
+
+  // Wire up existing button handlers (all require auth; request() enforces)
   act('btnRefresh', refresh);
   act('btnDataHealth', () => show('output', '/api/data/health'));
   act('btnMarkets', () => show('markets', '/api/markets'));
@@ -365,7 +489,41 @@
   act('btnCycle', () => post('/api/cycle', {}));
   act('btnBacktest', () => post('/api/backtest', { instrument_id: 'EURUSD.SPOT' }));
 
-  updateBackendUI();
-  probeBackend();
-  showStaticState();
+  // Token-based access (legacy staging) — kept for backwards compat
+  $('unlock').onclick = async () => {
+    const unlockSession = ++sessionId;
+    clearViews();
+    const token = $('accessToken').value.trim();
+    $('accessToken').value = '';
+    const uiRole = $('accessRole').value === 'operator' ? 'operator' : 'reader';
+    $('accessState').textContent = token ? 'Token in memory; server verifies role on every request.' : 'Locked. No protected requests are sent.';
+    // Note: legacy token path is separate from session-based owner login.
+  };
+
+  $('lock').onclick = () => {
+    $('accessToken').value = '';
+    clearViews();
+    $('accessState').textContent = 'Locked. No protected requests are sent.';
+    showStaticState();
+  };
+
+  // Determine whether to show login or go straight to app.
+  // If the backend is reachable and requires production auth, show login.
+  // Otherwise (development/staging without owner config), go straight to app.
+  probeBackend().then(data => {
+    const ownerConfigured = data && data.owner_configured;
+    if (ownerConfigured && !sessionToken) {
+      showLogin();
+      setAuthUI(false, totpRequired);
+    } else {
+      hideLogin();
+      setAuthUI(false, false);
+      refresh();
+    }
+  }).catch(() => {
+    // Backend not reachable — static preview. Show app with offline state.
+    hideLogin();
+    setAuthUI(false, false);
+    showStaticState();
+  });
 })();

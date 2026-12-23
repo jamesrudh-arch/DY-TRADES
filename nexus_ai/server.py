@@ -15,6 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
+from .auth import (
+    OWNER, auth_required_for_production, create_session, delete_session,
+    hash_password, load_owner_config, owner_configured,
+    require_totp, verify_password, verify_totp_session, validate_session,
+)
 from .brokers import BrokerConfig
 from .engine import NexusEngine
 from .execution import LiveAuthorisation, LiveNotArmed
@@ -26,6 +31,10 @@ STATIC = ROOT / "static"
 if environment() == "staging":
     validate_staging()  # before opening/creating the persistent ledger
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
+
+# Load owner credentials if configured (production). Files are private and
+# owned by the service user; never committed to the repository.
+load_owner_config()
 
 
 def _open_configured_history(*, readonly=False):
@@ -71,6 +80,75 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _production_auth_ok(self, method: str, path: str) -> bool:
+        """Enforce owner login in production. Public routes (health, static,
+        login) are always allowed. Everything else requires a valid session."""
+        if not auth_required_for_production():
+            return True
+        public = ("/api/health", "/api/login", "/api/login/totp", "/api/logout",
+                  "/", "/dashboard.js", "/manifest.webmanifest", "/sw.js")
+        if path in public:
+            return True
+        token = self.headers.get("X-Session-Token", "")
+        session = validate_session(token)
+        if session is None:
+            self._json({"error": "authentication required"}, 401)
+            return False
+        if require_totp(session) and not session.totp_verified:
+            self._json({"error": "two-step verification required"}, 401)
+            return False
+        return True
+
+    # -- owner login -------------------------------------------------------
+
+    def _handle_login(self, body: dict):
+        """Verify owner password and issue a session token.
+
+        Body: {"email": "...", "password": "..."}
+        Returns: {"session_token": "...", "totp_required": true|false}
+        """
+        import hmac as _hmac
+        if not auth_required_for_production():
+            return self._json({"error": "owner login not required in this environment"}, 400)
+        email = body.get("email", "")
+        password = body.get("password", "")
+        if not email or not password:
+            return self._json({"error": "email and password required"}, 400)
+        if not OWNER.is_configured():
+            return self._json({"error": "owner not configured"}, 500)
+        if not _hmac.compare_digest(email, OWNER.email or ""):
+            return self._json({"error": "invalid credentials"}, 401)
+        if not verify_password(OWNER.password_hash or "", password):
+            return self._json({"error": "invalid credentials"}, 401)
+        token = create_session(email, totp_verified=not OWNER.totp_required)
+        return self._json({"session_token": token,
+                           "totp_required": OWNER.totp_required})
+
+    def _handle_totp(self, body: dict):
+        """Complete two-step verification.
+
+        Body: {"session_token": "...", "totp_code": "123456"}
+        Returns: {"ok": true}
+        """
+        session_token = body.get("session_token", "")
+        totp_code = body.get("totp_code", "")
+        if not session_token or not totp_code:
+            return self._json({"error": "session token and TOTP code required"}, 400)
+        session = validate_session(session_token)
+        if session is None:
+            return self._json({"error": "invalid or expired session"}, 401)
+        if not require_totp(session):
+            return self._json({"error": "TOTP not required for this account"}, 400)
+        if not verify_totp_session(session_token, totp_code):
+            return self._json({"error": "invalid TOTP code"}, 401)
+        return self._json({"ok": True})
+
+    def _handle_logout(self):
+        token = self.headers.get("X-Session-Token", "")
+        if token:
+            delete_session(token)
+        return self._json({"ok": True})
+
     def _json(self, obj, status=200):
         body = json.dumps(obj, default=str).encode()
         self.send_response(status)
@@ -106,8 +184,11 @@ class Handler(BaseHTTPRequestHandler):
         if not local or not client:
             self._json({"error": "forbidden"}, 403)
             return False
-        if not staging and method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js", "/api/health"):
-            return True
+        if not staging:
+            if method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js", "/api/health"):
+                return True
+            if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout"):
+                return True
         try:
             role = role_for(self.headers.get("X-Api-Token", ""))
         except (ValueError, OSError, UnicodeError):
@@ -191,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         if not self._staging_authorized("GET", path):
             return
+        if not self._production_auth_ok("GET", path):
+            return
         qs = parse_qs(parsed.query)
         if path == "/":
             return self._static("index.html", "text/html; charset=utf-8")
@@ -201,10 +284,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sw.js":
             return self._static("sw.js", "application/javascript")
         if path == "/api/health":
-            return self._json({"ok": True, "service": "nexus-ai",
-                               "feed": "SYNTHETIC_REPLAY",
-                               "live": {"live_available": not ENGINE.live.paper_only,
-                                        "paper_only": ENGINE.live.paper_only}})
+            return self._json(_health_status())
+
+
         if path == "/api/state":
             return self._json(ENGINE.dashboard_state())
         if path == "/api/decisions":
@@ -277,6 +359,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if not self._staging_authorized("POST", path):
+            return
+        if not self._production_auth_ok("POST", path):
             return
         try:
             body = self._staging_body(path)
@@ -384,11 +468,86 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("instrument_id", "EURUSD.SPOT"),
                     body.get("side", "BUY"), float(body.get("qty", 1000)))
                 return self._json({"result": result})
+            if path == "/api/login":
+                return self._handle_login(body)
+            if path == "/api/login/totp":
+                return self._handle_totp(body)
+            if path == "/api/logout":
+                return self._handle_logout()
         except LiveNotArmed:
             return self._json({"error": "paper-only"}, 403)
         except Exception:
             return self._json({"error": "request failed"}, 400)
         return self._json({"error": "not found", "path": path}, 404)
+
+
+def _health_status() -> dict:
+    """Return honest feed status. Production never reports SYNTHETIC_REPLAY.
+
+    Per section A5 of docs/DY_TRADES_MASTER.md: production must never run
+    synthetic replay. If a real feed cannot connect, the health endpoint says
+    so plainly. Development/staging may use labelled synthetic replay.
+    """
+    env = environment()
+    live = {"live_available": not ENGINE.live.paper_only,
+            "paper_only": ENGINE.live.paper_only}
+
+    if env == "production":
+        feed = _production_feed_status()
+        return {"ok": feed["ok"], "service": "nexus-ai", "feed": feed["feed"],
+                "feed_status": feed.get("status", ""),
+                "owner_configured": owner_configured(),
+                "live": live}
+
+    # Development / staging: labelled synthetic replay is permitted.
+    return {"ok": True, "service": "nexus-ai", "feed": "SYNTHETIC_REPLAY",
+            "feed_status": "labelled_development_feed",
+            "live": live}
+
+
+def _production_feed_status() -> dict:
+    """Check whether a real data feed is available in production.
+
+    Returns a dict with ``ok`` (bool), ``feed`` (label) and optional
+    ``status`` (human-readable reason). Never fabricates a live feed.
+    """
+    # Check which real provider API keys are configured.
+    keys = {
+        "alpaca": bool(os.environ.get("ALPACA_KEY")),
+        "finnhub": bool(os.environ.get("FINNHUB_KEY")),
+        "twelvedata": bool(os.environ.get("TWELVEDATA_KEY")),
+        "binance": bool(os.environ.get("BINANCE_API_KEY")),
+    }
+    configured = [name for name, present in keys.items() if present]
+
+    if not configured:
+        return {"ok": False, "feed": "UNAVAILABLE",
+                "status": "no real data provider configured; set ALPACA_KEY, "
+                          "FINNHUB_KEY, TWELVEDATA_KEY or BINANCE_API_KEY in Railway"}
+
+    # Attempt a lightweight connectivity check against each configured provider.
+    # Failures are reported honestly — never masked as synthetic.
+    try:
+        health = ENGINE.data_health()
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "feed": "UNAVAILABLE",
+                "status": "feed health check failed: " + type(exc).__name__}
+
+    # Determine if any provider reports healthy.
+    healthy = False
+    if isinstance(health, dict):
+        for provider, info in health.items():
+            if isinstance(info, dict) and info.get("healthy"):
+                healthy = True
+                break
+            if isinstance(info, str) and info.lower() in ("up", "healthy", "ok"):
+                healthy = True
+                break
+
+    if healthy:
+        return {"ok": True, "feed": "LIVE", "status": "real data provider connected"}
+    return {"ok": False, "feed": "UNAVAILABLE",
+            "status": "real data providers configured but none reachable"}
 
 
 def main():

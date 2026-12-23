@@ -3,75 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1c2c">
-<title>NEXUS-AI Control Centre — DY-TRADES Paper Trading</title>
+<meta name="theme-color" content="#0B0E11">
+<title>DY-TRADES (NEXUS-AI) — Paper Trading Control Centre</title>
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc;
-    --accent:#1e3a8a; --accent-hover:#1e40af; --gold:#b45309;
-    --red:#dc2626; --green:#15803d; --amber:#d97706;
-    --card:#ffffff; --border:#e2e8f0; --shadow:0 1px 3px 0 rgb(0 0 0 / 0.1);
-    --radius:12px;
+    --bg:#0B0E11;
+    --panel:#12161C;
+    --divider:#232A33;
+    --text:#E6E8EB;
+    --text-secondary:#8A939F;
+    --accent:#E0A526;
+    --accent-hover:#d49a1e;
+    --up:#26A17B;
+    --down:#E5534B;
+    --paper-badge:#E0A526;
+    --radius:3px;
+    --font-sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Sego UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Sego UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  header{background:#0b1c2c;color:#fff;padding:16px 20px;position:sticky;top:0;z-index:100;border-bottom:1px solid #1e293b}
-  header .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-0.02em}
-  header p{margin:2px 0 0;color:#94a3b8;font-size:12.5px}
-  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#1e293b;color:#94a3b8;border:1px solid #334155;white-space:nowrap}
-  .tag.alert{background:#7f1d1d;color:#fca5a5;border-color:#991b1b}
-  .tag.ok{background:#14532d;color:#bbf7d0;border-color:#16a34a}
-  main{max-width:100%;padding:20px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column}
-  .card h2{margin:0 0 12px;font-size:15px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px}
-  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
-  .card h2 .dot.ok{background:var(--green)}
-  .card h2 .dot.bad{background:var(--red)}
-  .card h2 .dot.warn{background:var(--amber)}
-  .kpi{font-size:28px;font-weight:700;color:#0f172a;margin:4px 0 2px}
-  .kpi-sub{font-size:12.5px;color:var(--muted)}
-  .kpi.bad{color:var(--red)}
-  .kpi.ok{color:var(--green)}
-  .kpi.warn{color:var(--amber)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em}
-  tr:nth-child(even) td{background:#fafbfc}
-  button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;transition:background 0.2s}
-  button:hover{background:var(--accent-hover)}
-  button.secondary{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
-  button.secondary:hover{background:#eff6ff}
-  button.danger{background:var(--red)}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+  header{background:var(--panel);color:var(--text);padding:12px 16px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--divider)}
+  header .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+  header p{margin:3px 0 0;color:var(--text-secondary);font-size:12px}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--divider);color:var(--text-secondary);border:1px solid var(--divider);white-space:nowrap}
+  .tag.paper{background:var(--paper-badge);color:#0B0E11;font-weight:700;border-color:var(--paper-badge)}
+  .tag.alert{background:#3a1f1f;color:#fca5a5;border-color:#5b3a3a}
+  .tag.ok{background:#1f3a2f;color:#bbf7d0;border-color:#2d6a4f}
+  .tag.down{background:#3a2a2a;color:#fca5a5;border-color:#5b3a3a}
+  main{max-width:100%;padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--divider);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column}
+  .card h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px}
+  .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--text-secondary)}
+  .card h2 .dot.ok{background:var(--up)}
+  .card h2 .dot.bad{background:var(--down)}
+  .card h2 .dot.warn{background:var(--accent)}
+  .kpi{font-size:24px;font-weight:600;color:var(--text);font-family:var(--font-mono);margin:3px 0 2px}
+  .kpi-sub{font-size:11.5px;color:var(--text-secondary)}
+  .kpi.bad{color:var(--down)}
+  .kpi.ok{color:var(--up)}
+  .kpi.warn{color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--divider);vertical-align:top}
+  th{color:var(--text-secondary);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:0.03em}
+  tr:nth-child(even) td{background:#141921}
+  button{background:var(--panel);color:var(--text);border:1px solid var(--divider);border-radius:var(--radius);padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;min-height:40px;font-family:var(--font-sans)}
+  button:hover{background:#181E26;border-color:var(--accent)}
   button:disabled{opacity:0.5;cursor:not-allowed}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button.primary{background:var(--accent);color:#0B0E11;border-color:var(--accent)}
+  button.primary:hover{background:var(--accent-hover)}
+  button.secondary{background:transparent;color:var(--text-secondary);border:1px solid var(--divider)}
+  button.secondary:hover{border-color:var(--accent);color:var(--text)}
+  button.danger{background:#1f2a2a;color:var(--down);border:1px solid #3a2a2a}
+  button.danger:hover{background:#3a2a2a;color:#ff7b7b}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .row>*{flex:1 1 auto;min-width:0}
-  .small{color:var(--muted);font-size:12.5px}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;word-break:break-all}
-  .badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700;background:#eef2ff;color:var(--accent)}
-  .badge.ok{background:#ecfdf5;color:var(--green)}
-  .badge.bad{background:#fef2f2;color:var(--red)}
-  .badge.warn{background:#fffbeb;color:var(--amber)}
-  .badge.gray{background:#f1f5f9;color:var(--muted)}
-  input,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;background:#fff;margin:4px 0 10px}
-  label{font-size:12.5px;font-weight:600;color:var(--muted);display:block;margin:6px 0 2px}
-  .card div[id]{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:12px}
-  pre{white-space:pre-wrap;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;font-size:11.5px;max-height:300px;overflow:auto;margin:0}
-  .alert-banner{background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:12px 16px;border-radius:10px;margin:0 0 16px;font-size:13.5px;display:flex;align-items:flex-start;gap:10px}
-  .alert-banner .dot{width:10px;height:10px;border-radius:50%;background:#d97706;flex-shrink:0;margin-top:3px}
+  .small{color:var(--text-secondary);font-size:11.5px}
+  .mono{font-family:var(--font-mono);font-size:11px;word-break:break-all}
+  .badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#141921;color:var(--text-secondary)}
+  .badge.ok{background:#1f3a2f;color:var(--up)}
+  .badge.bad{background:#3a1f1f;color:var(--down)}
+  .badge.warn{background:#3a2f1f;color:var(--accent)}
+  .badge.gray{background:#141921;color:var(--text-secondary)}
+  input,select{width:100%;padding:8px 12px;border:1px solid var(--divider);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);margin:4px 0 8px}
+  input::placeholder{color:#5a6370}
+  label{font-size:11.5px;font-weight:600;color:var(--text-secondary);display:block;margin:6px 0 2px}
+  .card div[id]{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:11px}
+  pre{white-space:pre-wrap;background:#0B0E11;color:var(--text);padding:10px;border-radius:var(--radius);font-size:11px;font-family:var(--font-mono);max-height:300px;overflow:auto;margin:0;border:1px solid var(--divider)}
+  .alert-banner{background:#3a2f1f;border:1px solid #5b4a1f;color:#f5d76a;padding:10px 14px;border-radius:var(--radius);margin:0 0 12px;font-size:12.5px;display:flex;align-items:flex-start;gap:8px}
+  .alert-banner .dot{width:8px;height:8px;border-radius:50%;background:#d49a1e;flex-shrink:0;margin-top:2px}
   .alert-banner p{margin:0}
-  .alert-banner code{font-family:ui-monospace,monospace;font-size:12px;background:#fef3c7;padding:1px 4px;border-radius:4px}
-  .empty{color:var(--muted);font-style:italic;font-size:13px;padding:16px 0}
-  .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+  .alert-banner code{font-family:var(--font-mono);font-size:11px;background:#3a2f1f;padding:1px 4px;border-radius:2px}
+  .empty{color:var(--text-secondary);font-style:italic;font-size:12px;padding:14px 0}
+  .flex{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
+  .hidden{display:none}
   @media (max-width: 640px) {
-    main{padding:14px}
+    main{padding:12px}
     .grid{grid-template-columns:1fr}
-    header{padding:12px 16px}
-    header h1{font-size:16px}
-    .kpi{font-size:22px}
-    button{min-height:48px;font-size:15px}
+    header{padding:10px 14px}
+    header h1{font-size:15px}
+    .kpi{font-size:20px}
+    button{min-height:44px;font-size:14px}
     .row{flex-direction:column}
     .row>*{width:100%}
   }
@@ -83,20 +101,39 @@
 <body>
 <header>
   <div class="bar">
-    <h1>NEXUS-AI Control Centre</h1>
-    <span class="tag">PAPER TRADING ONLY</span>
-    <span class="tag alert" id="backendTag">BACKEND OFFLINE — STATIC PREVIEW</span>
+    <h1>DY-TRADES · NEXUS-AI</h1>
+    <span class="tag paper">PAPER</span>
+    <span class="tag" id="feedTag">Feed: —</span>
+    <span class="tag" id="authTag">Auth: —</span>
     <span id="sysline" class="tag">Loading…</span>
   </div>
-  <p style="margin:6px 0 0;color:#94a3b8;font-size:12px">DY-TRADES Phase 4B — paper-only trading system. Live trading disabled. No real money.</p>
+  <p style="margin:4px 0 0;color:var(--text-secondary);font-size:12px">DY-TRADES paper-only trading system. Live trading disabled. No real money.</p>
 </header>
 
+<!-- Login overlay (shown when not authenticated in production) -->
+<section id="loginOverlay" class="hidden">
+  <div class="card" style="max-width:340px;margin:40px auto">
+    <h2>Owner login</h2>
+    <form id="loginForm">
+      <label>Email <input id="loginEmail" type="email" autocomplete="email" required></label>
+      <label>Password <input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <button id="btnLogin" type="submit" class="primary">Sign in</button>
+    </form>
+    <form id="totpForm" class="hidden" style="margin-top:12px">
+      <label>Two-step code <input id="loginTotp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+      <input id="totpSessionToken" type="hidden">
+      <button id="btnTotp" type="submit" class="primary">Verify code</button>
+    </form>
+    <p id="loginError" class="small" style="color:var(--down);margin-top:8px"></p>
+  </div>
+</section>
+
 <main>
-  <section class="alert-banner">
+  <section class="alert-banner" id="feedBanner" style="display:none">
     <div class="dot"></div>
     <div>
-      <p style="margin:0;font-weight:600">GitHub Pages static preview — backend not connected</p>
-      <p style="margin:4px 0 0;font-size:12.5px">This is a static frontend preview hosted on GitHub Pages. The Python trading engine (<code>nexus_ai.server</code>) runs locally only (loopback 127.0.0.1:8000) and cannot be served from GitHub Pages. API-dependent sections will show "backend unavailable" until you run the server locally.</p>
+      <p style="margin:0;font-weight:600" id="feedBannerTitle">Feed unavailable</p>
+      <p style="margin:3px 0 0;font-size:11.5px" id="feedBannerMsg">Real data provider not connected. Trading blocked until feed is restored.</p>
     </div>
   </section>
 
@@ -105,7 +142,7 @@
       <h2><span class="dot" id="sysDot"></span>System Status</h2>
       <div class="kpi" id="sysStatus">—</div>
       <div class="kpi-sub" id="sysSub">Initializing…</div>
-      <div style="margin-top:12px">
+      <div style="margin-top:10px">
         <button id="btnRefresh" class="secondary" style="width:100%">Refresh</button>
       </div>
     </article>
@@ -114,7 +151,7 @@
       <h2><span class="dot bad"></span>Operating Mode</h2>
       <div class="kpi bad" id="modeStatus">PAPER ONLY</div>
       <div class="kpi-sub">Live trading disabled · No real money · No exchange withdrawals</div>
-      <div style="margin-top:12px">
+      <div style="margin-top:10px">
         <div class="badge bad">LIVE: DISABLED</div>
         <div class="badge ok">PAPER: ENABLED</div>
       </div>
@@ -124,7 +161,7 @@
       <h2><span class="dot" id="ksDot"></span>Kill Switch</h2>
       <div class="kpi" id="ksStatus">—</div>
       <div class="kpi-sub" id="ksSub">Emergency stop blocks new orders</div>
-      <div class="row" style="margin-top:12px">
+      <div class="row" style="margin-top:10px">
         <button id="btnKill" class="danger" style="flex:1">EMERGENCY STOP</button>
         <button id="btnKillOff" class="secondary" style="flex:1">Reset (CONFIRM)</button>
       </div>
@@ -134,7 +171,7 @@
       <h2><span class="dot" id="mdDot"></span>Market Data</h2>
       <div class="kpi" id="mdSource">—</div>
       <div class="kpi-sub" id="mdLabel">Data source / label</div>
-      <div style="margin-top:12px">
+      <div style="margin-top:10px">
         <button id="btnDataHealth" class="secondary" style="width:100%">Provider Health</button>
       </div>
     </article>
@@ -182,12 +219,12 @@
     <h2>Trading Actions (Operator)</h2>
     <div class="row">
       <label>Instrument <select id="v2Instrument"></select></label>
-      <button id="btnCycle" style="width:100%">Run Evaluation Cycle</button>
+      <button id="btnCycle" class="primary" style="width:100%">Run Evaluation Cycle</button>
     </div>
-    <div class="row" style="margin-top:10px">
+    <div class="row" style="margin-top:8px">
       <button id="btnBacktest" class="secondary" style="width:100%">Run Backtest (EURUSD)</button>
     </div>
-    <div id="cycleOutput" style="margin-top:12px"></div>
+    <div id="cycleOutput" style="margin-top:10px"></div>
   </section>
 
   <section class="card">
@@ -233,7 +270,7 @@
       <div style="flex:1"><label>Role <select id="accessRole"><option value="reader">Reader</option><option value="operator">Operator</option></select></label></div>
     </div>
     <div class="row">
-      <button id="unlock">Use token</button>
+      <button id="unlock" class="primary">Use token</button>
       <button id="lock" class="secondary">Lock / clear</button>
     </div>
     <p id="accessState" class="small">Locked. No protected requests are sent.</p>

@@ -1,3 +1,7 @@
 # DY-TRADES / NEXUS-AI application dependencies
-# Python standard library only; no third-party runtime dependencies required.
+# Python standard library by default (see section A4 of docs/DY_TRADES_MASTER.md).
+# Approved third-party dependencies:
+#   cryptography==45.0.4  — encrypted keys, PBKDF2 password hashing (Run 1)
+#   ccxt is approved only for Run 11.
 # Test and security tooling are in tests/ci/requirements.txt.
+cryptography==45.0.4

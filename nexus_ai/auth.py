@@ -1,0 +1,218 @@
+"""Owner authentication for DY-TRADES production deployment.
+
+Single owner account with hashed password and optional two-step (TOTP) login.
+Per section 14 of docs/DY_TRADES_MASTER.md: "single owner account first,
+hashed passwords, optional two-step login, secrets only in Railway variables."
+
+Password hashing uses PBKDF2-HMAC-SHA256 from the `cryptography` package
+(approved dependency, see section A4). TOTP uses stdlib hmac + hashlib.
+Sessions are in-memory with expiry; the owner's browser holds a session cookie.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import os
+import secrets
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+# ---------------------------------------------------------------------------
+# Configuration (read from Railway variables at startup)
+# ---------------------------------------------------------------------------
+
+OWNER_EMAIL_FILE = os.environ.get("DY_OWNER_EMAIL_FILE", "")
+OWNER_PASSWORD_HASH_FILE = os.environ.get("DY_OWNER_PASSWORD_HASH_FILE", "")
+OWNER_TOTP_SECRET_FILE = os.environ.get("DY_OWNER_TOTP_SECRET_FILE", "")
+SESSION_TTL_SECONDS = int(os.environ.get("DY_SESSION_TTL_SECONDS", "28800"))  # 8 hours
+
+
+def _read_owner_file(path_env: str, must_exist: bool = False) -> Optional[str]:
+    """Read a single-line owner secret file. Returns None if not configured."""
+    if not path_env:
+        return None
+    p = Path(path_env)
+    if not p.is_file():
+        if must_exist:
+            raise ValueError(f"owner secret file not configured: {path_env}")
+        return None
+    return p.read_text(encoding="ascii").strip()
+
+
+# ---------------------------------------------------------------------------
+# Password hashing (PBKDF2-HMAC-SHA256)
+# ---------------------------------------------------------------------------
+
+
+def hash_password(password: str, salt: Optional[bytes] = None) -> str:
+    """Return ``$pbkdf2$<salt>$<hex-digest>`` for storage."""
+    if salt is None:
+        salt = os.urandom(16)
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        iterations=200_000,
+    )
+    digest = base64.b64encode(kdf.derive(password.encode("utf-8"))).decode("ascii")
+    return f"$pbkdf2${base64.b64encode(salt).decode('ascii')}${digest}"
+
+
+def verify_password(stored: str, password: str) -> bool:
+    """Verify a password against a stored ``$pbkdf2$...`` string."""
+    try:
+        parts = stored.split("$")
+        if len(parts) != 4 or parts[0] != "" or parts[1] != "pbkdf2":
+            return False
+        salt = base64.b64decode(parts[2])
+        expected_digest = parts[3]
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=salt,
+            iterations=200_000,
+        )
+        digest = base64.b64encode(kdf.derive(password.encode("utf-8"))).decode("ascii")
+        return hmac.compare_digest(digest, expected_digest)
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# TOTP (time-based one-time password, RFC 6238)
+# ---------------------------------------------------------------------------
+
+
+def _totp_digits(secret_b32: str, t: Optional[int] = None) -> str:
+    if t is None:
+        t = int(time.time()) // 30
+    secret = base64.b32decode(secret_b32.upper() + "======")
+    msg = t.to_bytes(8, "big")
+    mac = hmac.new(secret, msg, hashlib.sha1).digest()
+    offset = mac[-1] & 0x0F
+    truncated = (mac[offset] & 0x7F) << 24 | (mac[offset + 1] & 0xFF) << 16 | \
+                (mac[offset + 2] & 0xFF) << 8 | (mac[offset + 3] & 0xFF)
+    return f"{truncated % 1_000_000:06d}"
+
+
+def verify_totp(secret_b32: str, token: str, window: int = 1) -> bool:
+    """Verify a 6-digit TOTP token against the base32 secret."""
+    if not token.isdigit() or len(token) != 6:
+        return False
+    now = int(time.time()) // 30
+    for offset in range(-window, window + 1):
+        if _totp_digits(secret_b32, now + offset) == token:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Owner credential state
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class OwnerConfig:
+    email: Optional[str] = None
+    password_hash: Optional[str] = None
+    totp_secret: Optional[str] = None
+    totp_required: bool = False
+
+    def is_configured(self) -> bool:
+        return bool(self.email and self.password_hash)
+
+
+OWNER = OwnerConfig()
+
+
+def load_owner_config() -> None:
+    """Load owner credentials from private files (Railway variables point to them)."""
+    global OWNER
+    OWNER = OwnerConfig(
+        email=_read_owner_file(OWNER_EMAIL_FILE),
+        password_hash=_read_owner_file(OWNER_PASSWORD_HASH_FILE, must_exist=True),
+        totp_secret=_read_owner_file(OWNER_TOTP_SECRET_FILE),
+    )
+    OWNER.totp_required = bool(OWNER.totp_secret)
+
+
+# ---------------------------------------------------------------------------
+# Sessions (in-memory, expiry-based)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Session:
+    token: str
+    email: str
+    created_at: float
+    totp_verified: bool = False
+
+
+_SESSIONS: dict[str, Session] = {}
+_SESSIONS_LOCK = __import__("threading").Lock()
+
+
+def create_session(email: str, totp_verified: bool = False) -> str:
+    token = secrets.token_urlsafe(32)
+    with _SESSIONS_LOCK:
+        _SESSIONS[token] = Session(token=token, email=email,
+                                   created_at=time.time(),
+                                   totp_verified=totp_verified)
+    return token
+
+
+def validate_session(token: str) -> Optional[Session]:
+    """Return session if valid and not expired, else None."""
+    with _SESSIONS_LOCK:
+        session = _SESSIONS.get(token)
+    if session is None:
+        return None
+    if time.time() - session.created_at > SESSION_TTL_SECONDS:
+        with _SESSIONS_LOCK:
+            _SESSIONS.pop(token, None)
+        return None
+    return session
+
+
+def require_totp(session: Session) -> bool:
+    """True if TOTP is configured and not yet verified for this session."""
+    return OWNER.totp_required and not session.totp_verified
+
+
+def verify_totp_session(token: str, totp_code: str) -> bool:
+    with _SESSIONS_LOCK:
+        session = _SESSIONS.get(token)
+    if session is None or not OWNER.totp_secret:
+        return False
+    if verify_totp(OWNER.totp_secret, totp_code):
+        with _SESSIONS_LOCK:
+            session.totp_verified = True
+        return True
+    return False
+
+
+def delete_session(token: str) -> None:
+    with _SESSIONS_LOCK:
+        _SESSIONS.pop(token, None)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def owner_configured() -> bool:
+    return OWNER.is_configured()
+
+
+def auth_required_for_production() -> bool:
+    """True when running in production and owner auth is configured."""
+    from .staging_security import environment
+    return environment() == "production" and owner_configured()

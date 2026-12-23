@@ -1,0 +1,21 @@
+[build]
+  builder = "dockerfile"
+  dockerfile = "Dockerfile"
+
+[deploy]
+  healthcheckPath = "/api/health"
+  healthcheckTimeout = 100
+  healthcheckInterval = 30
+  healthcheckRetries = 3
+  restartPolicyType = "on_failure"
+  restartPolicyMaxRetries = 10
+
+[[volumes]]
+  name = "dy-trades-paper-data"
+  path = "/data"
+
+[env]
+  NEXUS_DB = "/data/nexus_paper.db"
+  NEXUS_ENV = "production"
+  NEXUS_BIND_HOST = "127.0.0.1"
+  PORT = "8000"
