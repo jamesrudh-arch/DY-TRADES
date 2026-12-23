@@ -1,0 +1,10 @@
+{
+  "name": "dy-trades-browser-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Test-only browser integration dependencies",
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "playwright-core": "1.57.0"
+  }
+}

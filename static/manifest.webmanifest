@@ -1,0 +1,9 @@
+{
+  "name": "NEXUS-AI Control Centre",
+  "short_name": "NEXUS-AI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1c2c",
+  "theme_color": "#0b1c2c",
+  "icons": []
+}

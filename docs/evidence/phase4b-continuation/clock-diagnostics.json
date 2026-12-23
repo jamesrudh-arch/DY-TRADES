@@ -1,0 +1,48 @@
+{
+  "schema": "dy-clock-diagnostics@1",
+  "generated_at_utc": "2026-12-06T09:55:10.732538+00:00",
+  "samples": [
+    {
+      "source": "github",
+      "endpoint": "https://api.github.com/",
+      "start_utc": "2026-12-06T09:55:10.751732+00:00",
+      "status": "OBSERVED_UNTRUSTED",
+      "response_status": 200,
+      "end_utc": "2026-12-06T09:55:10.974526+00:00",
+      "elapsed_seconds": 0.222794,
+      "date_header": "Sun, 06 Dec 2026 09:55:10 GMT",
+      "age_header": null,
+      "cache_control": "private, max-age=60, s-maxage=60",
+      "date_minus_local_end_seconds": -0.974526
+    },
+    {
+      "source": "pypi",
+      "endpoint": "https://pypi.org/",
+      "start_utc": "2026-12-06T09:55:10.992797+00:00",
+      "status": "OBSERVED_UNTRUSTED",
+      "response_status": 200,
+      "end_utc": "2026-12-06T09:55:11.020675+00:00",
+      "elapsed_seconds": 0.027877,
+      "date_header": "Sun, 06 Dec 2026 09:55:11 GMT",
+      "age_header": null,
+      "cache_control": null,
+      "date_minus_local_end_seconds": -0.020675
+    },
+    {
+      "source": "npm",
+      "endpoint": "https://registry.npmjs.org/",
+      "start_utc": "2026-12-06T09:55:11.039093+00:00",
+      "status": "OBSERVED_UNTRUSTED",
+      "response_status": 200,
+      "end_utc": "2026-12-06T09:55:11.081438+00:00",
+      "elapsed_seconds": 0.042346,
+      "date_header": "Sun, 06 Dec 2026 09:55:11 GMT",
+      "age_header": null,
+      "cache_control": "public, immutable, max-age=31557600",
+      "date_minus_local_end_seconds": -0.081438
+    }
+  ],
+  "local_synchronization": "NOT_CHECKED",
+  "trusted_time_verified": false,
+  "note": "HTTPS Date headers are coarse, may be cached, and are not authenticated time synchronization. No safety or acceptance decision follows from this diagnostic."
+}

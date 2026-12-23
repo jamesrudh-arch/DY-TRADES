@@ -1,0 +1,53 @@
+{
+  "acceptance": "NOT_ACCEPTED",
+  "accepted_links_unverified": 0,
+  "accepted_receipts_unverified": 0,
+  "conflicts": 0,
+  "distinct_linked_observations_unverified": 0,
+  "entry_linked_predictions_unverified": null,
+  "entry_linked_resolutions_unverified": null,
+  "first_open": null,
+  "generated_at_utc": "2026-12-06T09:42:04.906215+00:00",
+  "instrument": "BTCUSDT.SPOT",
+  "interval_seconds": 3600,
+  "jobs_latest_100": [
+    {
+      "end_ts": "2026-12-06T03:00:00.000000+00:00",
+      "job_id": "bdfb5599663d23da8d5c4f479701e216315a14b3079b9a4d78833602a9998352",
+      "last_error": "URLError",
+      "next_ts": "2026-12-06T01:00:00.000000+00:00",
+      "start_ts": "2026-12-06T01:00:00.000000+00:00",
+      "status": "FAILED"
+    }
+  ],
+  "last_open": null,
+  "note": "Local counts include injected fixtures. DB owners can alter database and triggers; no provider origin, identity, independent host, or performance is proved.",
+  "persisted_bars_unverified": 0,
+  "provider": "binance",
+  "raw_receipts_unverified": 0,
+  "receipts_latest_100": [],
+  "recorded_attempts_unverified": 1,
+  "schema": "dy-archive-evidence@1",
+  "scope": "UNVERIFIED_LOCAL_ARCHIVE_ONLY",
+  "single_file_sha256_if_no_wal": "6fa371caf0bc54b3501777b62b1f576c225e17fba913ef87112acc641b591337",
+  "source": "BINANCE_PUBLIC",
+  "sqlite_and_receipt_verification": {
+    "errors": [],
+    "integrity_check": [
+      "ok"
+    ],
+    "kraken_observation_links_checked": 0,
+    "kraken_receipts_checked": 0,
+    "note": "Local consistency only; not provider origin, rights, completeness, or tamper-proof evidence.",
+    "observation_links_checked": 0,
+    "receipt_status": "CHECKED",
+    "receipts_checked": 0
+  },
+  "stages": {
+    "genuine_https_response": "UNVERIFIED",
+    "independent_off_host_recovery": "UNVERIFIED",
+    "provider_identity": "UNVERIFIED",
+    "real_data_research_resolution": "NOT_ENABLED",
+    "verified_historical_coverage": "UNVERIFIED"
+  }
+}
