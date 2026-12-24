@@ -130,3 +130,38 @@ None internally without owner-provided infrastructure credentials or external pa
 | O3 | Authenticated NTS sources | Owner + X5 | NTS operation verified from deployment environment |
 | Infra | Railway/Supabase/Vercel credentials | Owner | API tokens or browser-based deployment access |
 | X1–X9 | External participant engagement | Owner + X1–X9 | Signed appointments, security review, provider data, NTS, recovery |
+
+---
+
+## 2026-12-05 — Phase 1B/Run 1B: Supabase full-move close-out
+
+Restored honest local mode. `Store` now writes to Supabase when SUPABASE_DB_URL
+is configured and, otherwise, to the outbox-local working set, reporting
+pending/not-ok migrations and durability rather than pretending durability.
+
+- `nexus_ai/store.py`: two-mode ledger (Supabase when configured — writes
+  through the SQLite outbox, replayed into Postgres, reads from Postgres;
+  outbox-local otherwise). Journal reads (`paper_events`,
+  `paper_events_latest`, `orders_rows`, `heartbeat_latest`) read the durable
+  Postgres backend in pg mode and the outbox working set in local mode;
+  `heartbeat()` routes through the queue+replay path so it is durable in pg
+  mode.
+- `nexus_ai/migrations.py` + `migrations/001_core.sql`: Supabase Postgres
+  DDL (idempotent, lexical order); `apply_migrations`/`migrations_applied`
+  fail closed in outbox-local mode and report pending honestly.
+- `nexus_ai/outbox.py`: SQLite outbox — the ONLY SQLite role (queue, not a
+  ledger); retention purge only removes replayed rows.
+- `nexus_ai/pg.py`: lazy psycopg connection handling, honest fail-closed
+  errors (never silent fallback).
+- `nexus_ai/verification.py`: 11-gate verification + `verify_ledger()` —
+  migrations, drained outbox, fresh heartbeat, balance reconciliation.
+- `scripts/paper_recovery.py`: verify() is outbox-only by contract (integrity
+  + outbox table + `paper_event` rows + durable engine replay check).
+- `tests/test_run1b_store_pg.py`: in-memory contract fake (not Postgres) —
+  migrations idempotence, writes replay + read-back, listings, journal
+  round-trip/restore.
+- `tests/test_run1b_migrations_setup.py`: DDL parse + idempotent apply +
+  uniqueness DDL contract tests.
+
+Suite: 365 tests, 1 error (browser-executable acceptance test; CI provisions
+`.venv/browser/chromium`, this sandbox does not), 0 failures, 2 skipped.

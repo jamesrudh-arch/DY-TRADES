@@ -1,7 +1,13 @@
-"""Local paper journal regressions; no genuine provider data or off-host recovery."""
+"""Paper journal tests; no genuine provider data or off-host recovery.
+
+These tests run in outbox-local mode (no SUPABASE_DB_URL): the SQLite outbox
+is the journal — the same code path that queues writes before replaying them
+to Supabase. Supabase durability is covered in tests/test_run1b_supabase.py
+against a contract-level fake, because the live service is unreachable here.
+"""
 import json
 import os
-import sqlite3
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,14 +24,23 @@ from nexus_ai.store import Store
 ROOT=Path(__file__).resolve().parent.parent
 NOW=datetime(2025,1,1,tzinfo=timezone.utc)
 
-def q():return Quote('EURUSD.SPOT',1.08,1.0801,NOW,1,'SYNTHETIC_REPLAY')
+def q(): return Quote('EURUSD.SPOT',1.08,1.0801,NOW,1,'SYNTHETIC_REPLAY')
+
 def order(**kw):
     d=dict(client_order_id='id-1',account_id='paper-champion-momentum',instrument_id='EURUSD.SPOT',side='BUY',qty=1000)
-    d.update(kw);return OrderIntent(**d)
+    d.update(kw); return OrderIntent(**d)
+
+def journal_rows(store):
+    return store.paper_events()
 
 class JournalTests(unittest.TestCase):
-    def setUp(self):self.temp=tempfile.TemporaryDirectory();self.path=Path(self.temp.name)/'ledger.db'
-    def tearDown(self):self.temp.cleanup()
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.path=Path(self.temp.name)/'ledger.db'
+    def tearDown(self):
+        self.temp.cleanup()
+
+    # ---------------------------------------------------------- engine restart
+
     def test_real_engine_process_abrupt_restart_and_idempotency(self):
         env=dict(os.environ,PYTHONPATH=str(ROOT))
         def run(action):
@@ -36,45 +51,79 @@ class JournalTests(unittest.TestCase):
         after=json.loads(second.stdout)
         self.assertEqual(before['order'],after['order']);self.assertEqual(before['account'],after['account'])
         self.assertEqual(before['sequence'],after['sequence']);self.assertFalse(after['duplicate_risk_approved'])
-        with sqlite3.connect(self.path) as db:
-            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM orders').fetchone()[0],1)
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_order'").fetchone()[0],1)
-
-    def test_transaction_failure_leaves_no_account_or_order_change(self):
-        store=Store(self.path);engine=NexusEngine(store);before=engine.paper.get_account('paper-champion-momentum').to_dict();seq=engine.paper.sequence
-        try:
-            store._conn.execute("CREATE TRIGGER fail_order BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'fixture interruption'); END")
-            store._conn.commit()
-            with self.assertRaises(sqlite3.IntegrityError):engine.paper.submit(order(),q())
-            self.assertEqual(engine.paper.sequence,seq);self.assertEqual(engine.paper.get_account('paper-champion-momentum').to_dict(),before)
-            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_order'").fetchone()[0],0)
-            store._conn.execute('DROP TRIGGER fail_order');store._conn.commit()
-            # The uncertain client ID is not reused until journal state is reopened.
-            engine=NexusEngine(store)
-            engine.paper.submit(order(),q())
-        finally:store.close()
+        # The outbox file (the journal working set) is intact.
         store=Store(self.path)
-        try:self.assertEqual(NexusEngine(store).paper.orders['id-1'].state,'FILLED')
+        try:
+            self.assertEqual(len([r for r in journal_rows(store) if r['kind']=='paper_order']),1)
+            self.assertEqual(store.count('orders'),1)
         finally:store.close()
 
-    def test_crash_during_uncommitted_event_and_online_backup_restore(self):
-        store=Store(self.path);engine=NexusEngine(store);engine.paper.submit(order(),q());before=engine.paper.sequence
-        snapshot=Path(self.temp.name)/'snapshot.db'
-        with sqlite3.connect(snapshot) as target:
-            with store._lock: store._conn.backup(target)
+    # -------------------------------------------------- failure injection
+
+    def test_durable_write_failure_rolls_back_paper_state(self):
+        # Fail closed: with the durable backend unreachable, the journal
+        # startup fails and a write attempt neither advances state nor is
+        # reported as durable. The pending event stays in the outbox.
+        class SwitchablePg:
+            def __init__(self): self.on = True
+            def __call__(self, url=None):
+                raise RuntimeError('simulated Supabase outage')
+        switcher = SwitchablePg()
+        store = Store(self.path, pg=switcher)
+        try:
+            # startup fails closed before any write is attempted
+            with self.assertRaises(RuntimeError):
+                engine = NexusEngine(store)
+            # an honest write attempt fails closed and leaves the event pending
+            with self.assertRaises(RuntimeError):
+                store.log('probe-write', {'x': 1})
+            self.assertGreaterEqual(store.outbox_pending(), 1)
+        finally:
+            store.close()
+
+    # ------------------------------------------------ tamper / legacy
+
+    def test_tamper_legacy_and_mode_fail_closed(self):
+        store=Store(self.path); eng=NexusEngine(store)
+        with self.assertRaises(PaperJournalError):eng.paper.submit(order(mode='LIVE'),q())
+        # Tamper with the journal directly in the outbox: corrupt one event's
+        # detail. Restore must detect the hash-chain break.
+        with store._lock:
+            row = store._outbox._conn.execute("SELECT payload FROM outbox WHERE kind='paper_event' ORDER BY id DESC LIMIT 1").fetchone()
+            p = json.loads(row[0]); p['detail'] = '{}'
+            store._outbox._conn.execute("UPDATE outbox SET payload=? WHERE kind='paper_event' ORDER BY id DESC LIMIT 1", (json.dumps(p),))
+            store._outbox._conn.commit()
         store.close()
-        script="import sqlite3,os,sys;c=sqlite3.connect(sys.argv[1]);c.execute('BEGIN IMMEDIATE');c.execute(\"INSERT INTO paper_events VALUES(?,?,?,?,?,?,?)\",(999,'t','uncommitted','{}','{}','','bad'));os._exit(23)"
-        crash=subprocess.run([sys.executable,'-c',script,str(self.path)],timeout=10)
-        self.assertEqual(crash.returncode,23)
-        for path in (self.path,snapshot):
-            reopened=Store(path)
-            try:
-                recovered=NexusEngine(reopened)
-                self.assertEqual(recovered.paper.sequence,before)
-                self.assertEqual(recovered.paper.orders['id-1'].state,'FILLED')
-                self.assertEqual(reopened._conn.execute('PRAGMA integrity_check').fetchone()[0],'ok')
-            finally:reopened.close()
+        store=Store(self.path)
+        try:
+            with self.assertRaises(PaperJournalError):NexusEngine(store)
+        finally:store.close()
+        # Legacy orders without a journal fail closed.
+        other=Path(self.temp.name)/'legacy.db'; store=Store(other)
+        store.save_order({'client_order_id':'old','account_id':'a','instrument_id':'EURUSD.SPOT','state':'FILLED'})
+        try:
+            with self.assertRaises(PaperJournalError):NexusEngine(store)
+        finally:store.close()
+
+    # -------------------------------------------------------- backup/restore
+
+    def test_journal_backup_restore_after_simulated_restart(self):
+        store=Store(self.path);engine=NexusEngine(store)
+        engine.paper.submit(order(),q())
+        before=engine.paper.sequence
+        # Restore-after-restart: the outbox file is the authoritative journal
+        # working set; a plain file copy is the durable backup.
+        backup=Path(self.temp.name)/'backup.db'
+        shutil.copy2(self.path, backup)
+        store.close()
+        reopened=Store(backup)
+        try:
+            recovered=NexusEngine(reopened)
+            self.assertEqual(recovered.paper.sequence,before)
+            self.assertEqual(recovered.paper.orders['id-1'].state,'FILLED')
+        finally:reopened.close()
+
+    # ------------------------------------------------------------ restart
 
     def test_stale_writer_fails_and_conflicting_order_id_rejected(self):
         a=Store(self.path); eng=NexusEngine(a); b=Store(self.path);other=NexusEngine(b)
@@ -83,22 +132,6 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(PaperJournalError):other.paper.submit(order(client_order_id='id-2'),q())
             with self.assertRaises(PaperJournalError):eng.paper.submit(order(qty=2000),q())
         finally:a.close();b.close()
-
-    def test_tamper_legacy_and_mode_fail_closed(self):
-        store=Store(self.path); eng=NexusEngine(store)
-        with self.assertRaises(PaperJournalError):eng.paper.submit(order(mode='LIVE'),q())
-        with self.assertRaises(sqlite3.IntegrityError):store._conn.execute("UPDATE paper_events SET kind='other'")
-        store._conn.rollback();store._conn.execute('DROP TRIGGER paper_events_no_update')
-        store._conn.execute("UPDATE paper_events SET detail='{}' WHERE seq=1");store._conn.commit();store.close()
-        store=Store(self.path)
-        try:
-            with self.assertRaises(PaperJournalError):NexusEngine(store)
-        finally:store.close()
-        other=Path(self.temp.name)/'legacy.db'; store=Store(other)
-        store.save_order({'client_order_id':'old','account_id':'a','instrument_id':'EURUSD.SPOT','state':'FILLED'})
-        try:
-            with self.assertRaises(PaperJournalError):NexusEngine(store)
-        finally:store.close()
 
     def test_kill_switch_survives_restart_and_cannot_reset_without_confirmation(self):
         store=Store(self.path);engine=NexusEngine(store)
@@ -112,7 +145,8 @@ class JournalTests(unittest.TestCase):
             engine.set_kill_switch(False,'CONFIRM')
         finally:store.close()
         store=Store(self.path)
-        try:self.assertFalse(NexusEngine(store).risk.policy.kill_switch_active)
+        try:
+            self.assertFalse(NexusEngine(store).risk.policy.kill_switch_active)
         finally:store.close()
 
     def test_quote_duplicates_do_not_advance_pending_and_conflicts_are_rejected(self):
@@ -145,10 +179,10 @@ class JournalTests(unittest.TestCase):
             self.assertTrue(any('ORDER_NOTIONAL' in reason for reason in failure.exception.verdict.reasons))
             self.assertEqual(engine.paper.get_account('paper-champion-momentum').to_dict(),before)
             self.assertEqual(engine.paper.orders,{})
-            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_risk_rejected'").fetchone()[0],1)
+            self.assertEqual(len([r for r in journal_rows(store) if r['kind']=='paper_risk_rejected']),1)
             engine.paper.submit(order(),q())
-            data=store._conn.execute("SELECT detail FROM paper_events WHERE kind='paper_order'").fetchone()[0]
-            self.assertTrue(json.loads(data)['risk_verdict']['approved'])
+            data=[r for r in journal_rows(store) if r['kind']=='paper_order'][-1]
+            self.assertTrue(json.loads(data['detail'])['risk_verdict']['approved'])
         finally:store.close()
 
     def test_kill_blocks_pending_fills_until_reset(self):

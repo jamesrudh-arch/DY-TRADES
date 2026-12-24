@@ -1,9 +1,10 @@
-"""Transactional local paper state and event journal; not an exchange or off-host backup.
+"""Transactional paper state and event journal.
 
-One event and its resulting complete paper state are committed in one SQLite
-transaction. Writers use optimistic sequence checks, so a stale second process
+One event and its resulting complete paper state are committed through the
+SQLite outbox (the only role SQLite plays) and replayed into Supabase
+Postgres. Writers use optimistic sequence checks, so a stale second writer
 fails rather than overwriting another process's state. The hash chain detects
-accidental corruption; a database owner can rewrite it and its triggers.
+accidental corruption.
 """
 from __future__ import annotations
 
@@ -19,20 +20,6 @@ from . import instruments as inst_mod
 from .market_data import validate_quote
 from .paper import Fill, Order, PaperEngine, Position, VirtualAccount
 from .risk import OrderIntent, RiskGate, RiskVerdict
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS paper_events(
- seq INTEGER PRIMARY KEY, ts TEXT NOT NULL, kind TEXT NOT NULL,
- detail TEXT NOT NULL, snapshot TEXT NOT NULL, previous_hash TEXT NOT NULL,
- event_hash TEXT NOT NULL);
-CREATE TRIGGER IF NOT EXISTS paper_events_no_replace BEFORE INSERT ON paper_events
-WHEN EXISTS(SELECT 1 FROM paper_events WHERE seq=NEW.seq)
-BEGIN SELECT RAISE(ABORT, 'paper events are append only'); END;
-CREATE TRIGGER IF NOT EXISTS paper_events_no_update BEFORE UPDATE ON paper_events
-BEGIN SELECT RAISE(ABORT, 'paper events are append only'); END;
-CREATE TRIGGER IF NOT EXISTS paper_events_no_delete BEFORE DELETE ON paper_events
-BEGIN SELECT RAISE(ABORT, 'paper events are append only'); END;
-"""
 
 class PaperJournalError(RuntimeError):
     pass
@@ -115,9 +102,10 @@ class DurablePaperEngine:
         self.risk = risk_gate or RiskGate()
         self._lock = threading.RLock()
         with store._lock:
-            store._conn.executescript(SCHEMA)
-            rows = store._conn.execute('SELECT seq,ts,kind,detail,snapshot,previous_hash,event_hash FROM paper_events ORDER BY seq').fetchall()
-            order_rows = store._conn.execute('SELECT client_order_id,payload FROM orders').fetchall()
+            store.replay_outbox()  # drain any pending durable work before restoring
+            rows_list = store.paper_events()
+            rows = [(r["seq"], r["ts"], r["kind"], r["detail"], r["snapshot"], r["previous_hash"], r["event_hash"]) for r in rows_list]
+            order_rows = store.orders_rows()
         self.sequence, self.last_hash = 0, ''
         self._intents = {}
         self._engine = PaperEngine()
@@ -190,24 +178,19 @@ class DurablePaperEngine:
             detail_json = _json(detail)
             store = self.store
             with store._lock:
-                conn = store._conn
-                try:
-                    conn.execute('BEGIN IMMEDIATE')
-                    latest = conn.execute('SELECT seq,event_hash FROM paper_events ORDER BY seq DESC LIMIT 1').fetchone()
-                    if (latest or (0, '')) != (self.sequence, self.last_hash):
-                        raise PaperJournalError('paper state changed by another writer; restart and reconcile')
-                    seq, ts = self.sequence + 1, store._now()
-                    digest = _digest(seq, ts, kind, detail_json, snap, self.last_hash)
-                    conn.execute('INSERT INTO paper_events VALUES(?,?,?,?,?,?,?)',
-                                 (seq, ts, kind, detail_json, snap, self.last_hash, digest))
-                    for order_id in changed_orders:
-                        order = candidate.orders[order_id].to_dict()
-                        conn.execute('INSERT OR REPLACE INTO orders VALUES(?,?,?,?,?,?)',
-                                     (order_id, ts, order['account_id'], order['instrument_id'], order['state'], _json(order)))
-                    conn.commit()
-                except Exception:
-                    conn.rollback()
-                    raise
+                latest = store.paper_events_latest()
+                if (latest or (0, '')) != (self.sequence, self.last_hash):
+                    raise PaperJournalError('paper state changed by another writer; restart and reconcile')
+                seq, ts = self.sequence + 1, store._now()
+                digest = _digest(seq, ts, kind, detail_json, snap, self.last_hash)
+                # Enqueue the event + the changed order upserts; on Supabase mode
+                # each enqueue attempt replays and raises if not durable.
+                store.append_paper_event(seq, ts, kind, detail_json, snap, self.last_hash, digest)
+                changed = []
+                for order_id in changed_orders:
+                    order = candidate.orders[order_id].to_dict()
+                    store.save_order_for_paper(order)
+                    changed.append(order_id)
             self._engine, self.sequence, self.last_hash = candidate, seq, digest
             return copy.deepcopy(result)
 
@@ -295,7 +278,7 @@ class DurablePaperEngine:
                 if self._intents.get(intent.client_order_id) != submitted:
                     raise PaperJournalError('client order ID reused with different intent')
                 with self.store._lock:
-                    latest = self.store._conn.execute('SELECT seq,event_hash FROM paper_events ORDER BY seq DESC LIMIT 1').fetchone()
+                    latest = self.store.paper_events_latest()
                 if (latest or (0, '')) != (self.sequence, self.last_hash):
                     raise PaperJournalError('paper state changed by another writer; restart and reconcile')
                 return copy.deepcopy(self._engine.orders[intent.client_order_id]), None
@@ -349,7 +332,7 @@ class DurablePaperEngine:
             if last:
                 if event == last:
                     with self.store._lock:
-                        latest = self.store._conn.execute('SELECT seq,event_hash FROM paper_events ORDER BY seq DESC LIMIT 1').fetchone()
+                        latest = self.store.paper_events_latest()
                     if (latest or (0, '')) != (self.sequence, self.last_hash):
                         raise PaperJournalError('paper state changed by another writer; restart and reconcile')
                     return []

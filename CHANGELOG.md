@@ -7,6 +7,13 @@
 
 ## Unreleased
 
+- Phase 1B/Run 1B — Supabase full-move close-out (persistence migration):
+  - Restored honest local mode: `Store` writes to Supabase when `SUPABASE_DB_URL` is configured, otherwise to the outbox working set, reporting pending/not-ok migrations and durability honestly.
+  - `nexus_ai/store.py`: journal reads (`paper_events`, `paper_events_latest`, `orders_rows`, `heartbeat_latest`) read the durable Postgres backend in pg mode, the outbox working set in local mode; `heartbeat()` routes through the queue+replay path.
+  - `scripts/paper_recovery.py` `verify()`: outbox-only by contract.
+  - `tests/test_run1b_store_pg.py`: in-memory contract fake (not Postgres) — migrations idempotence, writes replay + read-back, listings, journal round-trip/restore.
+  - `tests/test_run1b_migrations_setup.py`: DDL parse + idempotent apply + uniqueness DDL contracts.
+
 - Persistent project memory files created: PROJECT_STATE.md, ROADMAP.md, REQUIREMENTS_TRACEABILITY.md, OWNER_DECISIONS.md, RISK_REGISTER.md, DEPENDENCIES.md, TEST_EVIDENCE_INDEX.md, VISUAL_EVIDENCE_INDEX.md, CHANGELOG.md, EXECUTION_LOG.md
 - Post-fill exposure regression tests added to tests/test_paper_post_fill_safety.py:
   - test_post_fill_position_limit_rejects_and_preserves_state — POST_FILL_POSITION_LIMIT via _validate_filled_state

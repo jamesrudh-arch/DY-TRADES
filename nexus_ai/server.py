@@ -25,18 +25,24 @@ from .engine import NexusEngine
 from .execution import LiveAuthorisation, LiveNotArmed
 from .store import Store
 from .staging_security import environment, validate_staging, role_for, READ_PATHS, WRITE_PATHS
+from . import pg as _pg
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 if environment() == "staging":
     validate_staging()  # before opening/creating the persistent ledger
 
-# Run core-schema migrations before opening the ledger, so the paper database
-# is complete and versioned on first deploy (fail closed: any migration error
-# stops startup rather than serving an unmigrated schema).
+# Run core-schema migrations before opening the ledger, so the durable
+# schema is complete and versioned on first deploy (fail closed: any
+# migration error stops startup rather than serving an unmigrated schema).
+# In outbox-local mode there is no Postgres to migrate — skip honestly and
+# let the ledger report itself as outbox-local (never faked).
 from .migrations import apply_migrations as _apply_migrations
 
-_apply_migrations(log=lambda msg: print(msg, flush=True))
+if _pg.configured():
+    _apply_migrations(log=lambda msg: print(msg, flush=True))
+else:
+    print("outbox-local mode: SUPABASE_DB_URL not set; no migrations applied", flush=True)
 
 ENGINE = NexusEngine(store=Store(os.environ.get("NEXUS_DB", ":memory:")))
 
@@ -404,6 +410,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("sw.js", "application/javascript")
         if path == "/api/health":
             return self._json(_health_status())
+        if path == "/api/verify":
+            from .verification import verify_ledger
+            return self._json(verify_ledger(ENGINE))
         if path == "/setup":
             return self._static("setup.html", "text/html; charset=utf-8")
         if path == "/setup.js":
@@ -611,6 +620,76 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "not found", "path": path}, 404)
 
 
+def _start_heartbeat():
+    """Emit a heartbeat every N seconds (default 60s) and on start.
+
+    Runs as a daemon thread; failures are swallowed so a heartbeat hiccup
+    never takes down the server (the health endpoint reports honestly).
+    """
+    import threading
+    interval = int(os.environ.get("NEXUS_HEARTBEAT_INTERVAL_SECONDS", "60"))
+    stop = threading.Event()
+
+    def loop():
+        while not stop.wait(interval):
+            try:
+                ENGINE.store.heartbeat("dashboard")
+            except Exception:
+                pass
+
+    t = threading.Thread(target=loop, daemon=True, name="heartbeat")
+    t.start()
+    try:
+        ENGINE.store.heartbeat("dashboard")
+    except Exception:
+        pass
+    return stop
+
+
+def _start_heartbeat_if_needed():
+    try:
+        _start_heartbeat()
+    except Exception:
+        # Heartbeat is a liveness signal, not a startup gate. If it cannot be
+        # started, health reports honestly rather than pretending.
+        return None
+
+
+_start_heartbeat_if_needed()
+
+
+def _ledger_summary() -> dict:
+    """Honest lightweight ledger summary for the public health payload.
+
+    No secrets or internal paths; no replay attempt on a GET.
+    """
+    try:
+        store = ENGINE.store
+        stats = store.outbox_stats()
+        latest = store.heartbeat_latest()
+        age = None
+        if latest is not None and latest[0]:
+            from datetime import datetime as _dt
+            from datetime import timezone as _tz
+            try:
+                ts = _dt.fromisoformat(latest[0])
+                if ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=_tz.utc)
+                age = max(0.0, (_dt.now(_tz.utc) - ts).total_seconds())
+            except Exception:
+                age = None
+        fresh = age is not None and age <= 300.0
+        return {"mode": store.ledger_mode,
+                "outbox_pending": int(stats.get("pending") or 0),
+                "outbox_failed": int(stats.get("failed") or 0),
+                "heartbeat_fresh": fresh,
+                "heartbeat_age_seconds": age}
+    except Exception:
+        return {"mode": getattr(ENGINE.store, "ledger_mode", "unknown"),
+                "outbox_pending": None, "outbox_failed": None,
+                "heartbeat_fresh": False, "heartbeat_age_seconds": None}
+
+
 def _health_status() -> dict:
     """Return honest feed status. Production never reports SYNTHETIC_REPLAY.
 
@@ -628,12 +707,14 @@ def _health_status() -> dict:
                 "feed_status": feed.get("status", ""),
                 "provider": feed.get("provider", ""),
                 "owner_configured": owner_configured(),
-                "live": live}
+                "live": live,
+                "ledger": _ledger_summary()}
 
     # Development / staging: labelled synthetic replay is permitted.
     return {"ok": True, "service": "dy-trades", "feed": "SYNTHETIC_REPLAY",
             "feed_status": "labelled_development_feed",
-            "live": live}
+            "live": live,
+            "ledger": _ledger_summary()}
 
 
 # ---------------------------------------------------------------------------

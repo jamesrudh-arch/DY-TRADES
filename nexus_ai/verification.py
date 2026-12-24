@@ -155,3 +155,166 @@ def verify(packet: dict, bars: List[Bar], quote: Quote, *,
         "adversarial": adv,
         "transitions": [dec.OBSERVING, dec.RESEARCHING, dec.CHALLENGING, state],
     }
+
+
+# ---------------------------------------------------------------------------
+# verify_ledger() — pipeline health + balance reconciliation
+# ---------------------------------------------------------------------------
+
+def verify_ledger(engine, *, heartbeat_ttl_seconds: float = 300.0,
+                  now=None) -> dict:
+    """Verify the ledger pipeline and reconcile paper balances.
+
+    Two independent checks, both fail-closed:
+
+    1. Pipeline health — migrations applied (Supabase mode), the SQLite outbox
+       drained (pending == 0 and failed == 0), and a fresh heartbeat.
+    2. Balance reconciliation — every paper account's live state matches the
+       last journaled snapshot (the hash-chained paper_events journal), the
+       ledger's stored orders agree with the journal order events, and every
+       account cash/positions reconcile.
+
+    Never reports success on partial evidence; each check reports ok/no item
+    explicitly. In outbox-local mode the durable backend is not configured and
+    that is reported honestly — health is partial, not green.
+    """
+    from datetime import datetime as _dt, timezone as _tz
+    import json as _json
+    from dataclasses import asdict as _asdict
+
+    from . import migrations as _migrations_mod
+
+    now = now or _dt.now(_tz.utc)
+    store = engine.store
+    checks: dict = {}
+    failures: list = []
+
+    # --- 1a. Migrations -----------------------------------------------------
+    mig = _migrations_mod.migrations_applied()
+    checks["migrations"] = {"ok": mig["ok"], "detail": mig["detail"],
+                            "applied": mig["applied"], "pending": mig["pending"]}
+    if not mig["ok"]:
+        failures.append(f"migrations: {mig['detail']}")
+
+    # --- 1b. Outbox drained ---------------------------------------------------
+    stats = store.outbox_stats()
+    pending = int(stats.get("pending") or 0)
+    failed = int(stats.get("failed") or 0)
+    outbox_ok = pending == 0 and failed == 0
+    checks["outbox"] = {
+        "ok": outbox_ok,
+        "pending": pending,
+        "failed": failed,
+        "replayed": int(stats.get("replayed") or 0),
+        "oldest_pending_age_seconds": stats.get("oldest_pending_age_seconds"),
+        "detail": "outbox drained" if outbox_ok else f"{pending} pending, {failed} failed",
+    }
+    if not outbox_ok:
+        failures.append(f"outbox: {pending} pending, {failed} failed")
+
+    # --- 1c. Heartbeat fresh --------------------------------------------------
+    latest = store.heartbeat_latest()
+    if latest is None:
+        checks["heartbeat"] = {"ok": False, "detail": "no heartbeat recorded", "ts": None, "age_seconds": None}
+        failures.append("heartbeat: none recorded")
+    else:
+        ts_raw, worker, status = latest
+        try:
+            ts = _dt.fromisoformat(ts_raw) if ts_raw else None
+            if ts and ts.tzinfo is None:
+                ts = ts.replace(tzinfo=_tz.utc)
+            age = max(0.0, (now - ts).total_seconds()) if ts else None
+        except ValueError:
+            ts, age = None, None
+        fresh = age is not None and age <= heartbeat_ttl_seconds
+        checks["heartbeat"] = {
+            "ok": fresh,
+            "ts": ts_raw,
+            "worker": worker,
+            "status": status,
+            "age_seconds": age,
+            "detail": "fresh" if fresh else ("stale" if age is not None else "unreadable"),
+        }
+        if not fresh:
+            failures.append("heartbeat: stale or missing")
+
+    # --- 2. Balance reconciliation -------------------------------------------
+    journal = engine.paper
+    live_accounts = dict(journal.accounts)
+    journal_events = store.paper_events()
+    last_snapshot = None
+    last_seq = None
+    if journal_events:
+        last_seq = journal_events[-1].get("seq")
+        try:
+            last_snapshot = _json.loads(journal_events[-1].get("snapshot") or "{}")
+        except Exception:
+            last_snapshot = None
+
+    mismatched = []
+    snapshot_ok = True
+    if last_snapshot is None:
+        snapshot_ok = False
+        snapshot_detail = "no journaled snapshot"
+    elif last_seq != journal.sequence:
+        snapshot_ok = False
+        snapshot_detail = f"snapshot seq {last_seq} != live sequence {journal.sequence}"
+    else:
+        snap_accounts = last_snapshot.get("accounts")
+        if not isinstance(snap_accounts, dict):
+            snapshot_ok = False
+            snapshot_detail = "snapshot has no accounts mapping"
+        else:
+            for acct_id, live in live_accounts.items():
+                snap = snap_accounts.get(acct_id)
+                if snap is None:
+                    snapshot_ok = False
+                    mismatched.append(acct_id)
+                    continue
+                live_cash = float(live.cash)
+                live_qty = {pid: float(pos.qty) for pid, pos in live.positions.items()}
+                snap_cash = float(snap.get("cash", float("nan")))
+                snap_qty = {pid: float(pos.get("qty", float("nan")))
+                            for pid, pos in (snap.get("positions") or {}).items()}
+                if abs(snap_cash - live_cash) > 1e-6 or snap_qty != live_qty:
+                    snapshot_ok = False
+                    mismatched.append(acct_id)
+            snapshot_detail = (
+                f"{len(live_accounts)} account(s) reconciled (cash + position qty)"
+                if snapshot_ok else f"mismatch in {len(mismatched)} account(s)"
+            )
+
+    live_order_ids = set(journal.orders)
+    order_events = [e for e in journal_events if e.get("kind") == "paper_order"]
+    journal_order_ids = set()
+    for e in order_events:
+        try:
+            detail = _json.loads(e.get("detail") or "{}")
+            intent = detail.get("intent") or {}
+            cid = intent.get("client_order_id") or detail.get("client_order_id")
+            if cid:
+                journal_order_ids.add(cid)
+        except Exception:
+            pass
+    store_order_count = store.count("orders")
+    expected_order_ids = set(live_order_ids) | journal_order_ids
+    orders_ok = store_order_count == len(expected_order_ids)
+    checks["balance_reconciliation"] = {
+        "ok": snapshot_ok and orders_ok,
+        "accounts_checked": len(live_accounts),
+        "mismatched_accounts": mismatched,
+        "snapshot_detail": snapshot_detail,
+        "live_orders": len(live_order_ids),
+        "journal_order_events": len(order_events),
+        "ledger_orders": store_order_count,
+        "detail": ("snapshot matches" if snapshot_ok else "snapshot mismatch"),
+    }
+    if not snapshot_ok:
+        failures.append(f"balance_reconciliation: {snapshot_detail}")
+    if not orders_ok:
+        failures.append(
+            f"balance_reconciliation: ledger orders ({store_order_count}) != live+journal orders ({len(set(live_order_ids) | journal_order_ids)})"
+        )
+
+    ok = all(c["ok"] for c in checks.values())
+    return {"ok": ok, "mode": store.ledger_mode, "checks": checks, "failures": failures}

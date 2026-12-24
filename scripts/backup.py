@@ -18,8 +18,8 @@ def main():
     out = Path(sys.argv[2] if len(sys.argv) > 2 else "backups") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     out.mkdir(parents=True, exist_ok=False)
     if db.exists() and str(db) != ":memory:":
-        # SQLite online backup includes committed WAL transactions and gives a
-        # consistent snapshot while the original database is being written.
+        # The outbox is the ONLY SQLite role: snapshot it with the online
+        # backup API for a consistent copy (committed WAL transactions included).
         snapshot = out / db.name
         src = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
         dst = sqlite3.connect(snapshot)

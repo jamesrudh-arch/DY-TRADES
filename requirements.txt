@@ -2,6 +2,11 @@
 # Python standard library by default (see section A4 of docs/DY_TRADES_MASTER.md).
 # Approved third-party dependencies:
 #   cryptography==45.0.4  — encrypted keys, PBKDF2 password hashing (Run 1)
+#   psycopg[binary]==3.2.12 — PostgreSQL/Supabase driver (Run 1B). Reason:
+#     Supabase is the durable backend for the runtime ledger (owner-approved
+#     scope); psycopg 3.2.x is the maintained PostgreSQL driver with binary
+#     wheels for offline install.
 #   ccxt is approved only for Run 11.
 # Test and security tooling are in tests/ci/requirements.txt.
 cryptography==45.0.4
+psycopg[binary]==3.2.12
