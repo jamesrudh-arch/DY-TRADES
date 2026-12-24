@@ -75,18 +75,18 @@ class DashboardSecurity(unittest.TestCase):
         self.assertEqual(request('/api/state',reader),200)
         self.assertEqual(request('/api/lab?instrument_id=EURUSD.SPOT',reader),403)
         self.assertEqual(request('/api/discovery',reader),403)
-        experiments=ENGINE.store._conn.execute('SELECT COUNT(*) FROM experiments').fetchone()[0]
+        experiments=ENGINE.store.count('experiments')
         self.assertEqual(request('/api/lab?instrument_id=EURUSD.SPOT',operator),405)
         self.assertEqual(request('/api/discovery',operator),405)
-        self.assertEqual(ENGINE.store._conn.execute('SELECT COUNT(*) FROM experiments').fetchone()[0],experiments)
-        before=ENGINE.store._conn.execute('SELECT COUNT(*) FROM portfolio_snapshots').fetchone()[0]
+        self.assertEqual(ENGINE.store.count('experiments'),experiments)
+        before=ENGINE.store.count('portfolio_snapshots')
         self.assertEqual(request('/api/portfolio',reader),200)
         self.assertEqual(request('/api/portfolio/advanced',reader),200)
-        self.assertEqual(ENGINE.store._conn.execute('SELECT COUNT(*) FROM portfolio_snapshots').fetchone()[0],before)
+        self.assertEqual(ENGINE.store.count('portfolio_snapshots'),before)
         # Access audit is intentionally append-only; GETs must not change
         # business ledgers, experiments, decisions, orders, or snapshots.
         tables=('candidates','decisions','orders','predictions','experiments','regimes','incidents','portfolio_snapshots','observations')
-        before_counts={t:ENGINE.store._conn.execute('SELECT COUNT(*) FROM '+t).fetchone()[0] for t in tables}
+        before_counts={t:ENGINE.store.count(t) for t in tables}
         for path in ('/api/state','/api/decisions','/api/audit','/api/live/status','/api/markets',
                      '/api/portfolio','/api/predictions','/api/phase4/research',
                      '/api/phase4/portfolio-stress','/api/data/archive-status','/api/data/inventory',
@@ -94,7 +94,7 @@ class DashboardSecurity(unittest.TestCase):
                      '/api/models/performance','/api/portfolio/advanced',
                      '/api/research?instrument_id=EURUSD.SPOT','/api/regimes'):
             self.assertEqual(request(path,reader),200,path)
-        after_counts={t:ENGINE.store._conn.execute('SELECT COUNT(*) FROM '+t).fetchone()[0] for t in tables}
+        after_counts={t:ENGINE.store.count(t) for t in tables}
         self.assertEqual(before_counts,after_counts)
         self.assertEqual(request('/api/cycle',reader,'POST',b'{}'),403)
         self.assertEqual(request('/api/cycle',operator,'POST',b'{}'),200)

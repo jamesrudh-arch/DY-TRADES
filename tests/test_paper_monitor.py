@@ -32,15 +32,15 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual(second['acquisition_status'],'OK');self.assertTrue(second['is_no_trade']);self.assertFalse(second['verified_real_data_eligible'])
             self.assertIsNone(second['paper_order'])
             self.assertNotIn('private upstream detail',str(ledger.recent_audit(100)))
-            self.assertEqual(ledger._conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0],0)
+            self.assertEqual(ledger.count('orders'),0)
             archive.close();ledger.close()
             archive=HistoryStore(Path(directory)/'archive.db');ledger=Store(Path(directory)/'ledger.db')
             try:
                 worker=AcquisitionWorker(archive,[provider],[IID],clock=lambda:NOW)
                 third=PaperMonitor(worker,ledger).run_once()[0]
                 self.assertEqual(third['acquisition_status'],'OK');self.assertTrue(third['is_no_trade'])
-                self.assertEqual(ledger._conn.execute("SELECT COUNT(*) FROM audit_events WHERE kind='paper_monitor_cycle'").fetchone()[0],3)
-                self.assertEqual(ledger._conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0],0)
+                self.assertEqual(ledger.count_audit_kind('paper_monitor_cycle'),3)
+                self.assertEqual(ledger.count('orders'),0)
             finally:archive.close();ledger.close()
 
     def test_clock_jump_before_research_blocks_prediction(self):

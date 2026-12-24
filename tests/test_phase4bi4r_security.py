@@ -70,7 +70,9 @@ class LocalServerAcceptance(unittest.TestCase):
         finally:self.stop(p)
         conn=sqlite3.connect(self.root/'ledger.db')
         try:
-            rows=conn.execute("SELECT payload FROM audit_events WHERE kind='staging_access'").fetchall()
+            rows=conn.execute("SELECT payload FROM outbox WHERE kind='audit_event'").fetchall()
+            kinds = __import__('json').loads(rows[0][0]) if rows else {}
+            rows = [r for r in rows if __import__('json').loads(r[0]).get('kind') == 'staging_access']
             self.assertGreaterEqual(len(rows),9)
             self.assertNotIn(self.reader,str(rows)); self.assertNotIn(self.operator,str(rows))
         finally:conn.close()

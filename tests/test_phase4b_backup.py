@@ -13,7 +13,6 @@ class BackupTests(unittest.TestCase):
             db=Path(tmp)/'live.db'; out=Path(tmp)/'backups'
             s=Store(db)
             try:
-                s._conn.execute('PRAGMA journal_mode=WAL')
                 s.log('before_snapshot', {'a':1})
                 result=subprocess.run([sys.executable,'scripts/backup.py',str(db),str(out)],
                                       capture_output=True,text=True,check=True)
@@ -22,7 +21,9 @@ class BackupTests(unittest.TestCase):
                 connection=sqlite3.connect(snapshots[0])
                 try:
                     self.assertEqual(connection.execute('PRAGMA integrity_check').fetchone()[0],'ok')
-                    self.assertEqual(connection.execute('SELECT kind FROM audit_events').fetchone()[0],'before_snapshot')
+                    rows = connection.execute("SELECT payload FROM outbox WHERE kind='audit_event' ORDER BY id DESC LIMIT 1").fetchone()
+                    self.assertEqual(rows is not None, True)
+                    self.assertEqual(__import__('json').loads(rows[0])['kind'],'before_snapshot')
                 finally: connection.close()
                 export=json.loads((snapshots[0].parent/'audit_export.json').read_text())
                 self.assertEqual(export['counts']['audit_events'],1)

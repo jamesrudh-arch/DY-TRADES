@@ -64,7 +64,7 @@ class StagingTests(unittest.TestCase):
                 self.assertEqual(req('/api/live/authorise','POST',self.operator,b'{}')[0],403)
                 self.assertEqual(req('/api/health','OPTIONS')[0],403)
                 logs=str(ENGINE.store.recent_audit(100))
-                self.assertGreater(ENGINE.store._conn.execute("SELECT COUNT(*) FROM audit_events WHERE kind='staging_access'").fetchone()[0],0)
+                self.assertGreater(ENGINE.store.count_audit_kind('staging_access'),0)
                 self.assertNotIn(self.reader,logs); self.assertNotIn(self.operator,logs); self.assertNotIn('not-logged',logs)
             finally: server.shutdown(); server.server_close(); thread.join()
     def test_snapshot_no_overwrite_private_and_reopen(self):

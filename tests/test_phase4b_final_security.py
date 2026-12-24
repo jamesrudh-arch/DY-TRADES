@@ -22,7 +22,7 @@ class FinalSecurityTests(unittest.TestCase):
             self.assertEqual(result['reason'],'DATA_UNAVAILABLE')
             self.assertTrue(result['is_no_trade'])
             self.assertIsNone(result['paper_order'])
-            self.assertEqual(store._conn.execute('SELECT COUNT(*) FROM observations').fetchone()[0],0)
+            self.assertEqual(store.count('observations'),0)
             self.assertNotIn('credential-should-not-be-logged',str(store.recent_incidents(20)))
         finally:store.close()
 

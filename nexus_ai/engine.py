@@ -422,18 +422,13 @@ class NexusEngine:
                           "outcome_ts_utc": future[-1].ts.isoformat(),
                           "resolved_at_utc": now.isoformat(), "source": source,
                           "correct": outcome_side == p.get("side")}
-            with self.store._lock:
-                rows = self.store._conn.execute("SELECT id,payload FROM predictions").fetchall()
-                for rid, raw in rows:
-                    import json
-                    pl = json.loads(raw)
-                    if pl.get("candidate_id") == p.get("candidate_id") and not pl.get("resolution"):
-                        pl["outcome_side"] = outcome_side
-                        pl["resolution"] = resolution
-                        self.store._conn.execute("UPDATE predictions SET payload=? WHERE id=?",
-                                                 (json.dumps(pl, default=str), rid))
-                        resolved += 1
-                self.store._conn.commit()
+            # Resolve this prediction only (idempotent: rows already resolved are
+            # skipped by the outer loop) through the Store facade.
+            merged = dict(p)
+            merged["outcome_side"] = outcome_side
+            merged["resolution"] = resolution
+            if self.store.update_prediction_payload(row["id"], merged):
+                resolved += 1
         preds = [r["payload"] for r in self.store.list_predictions(limit=200)]
         return {"resolved_this_call": resolved, "predictions": preds,
                 "note": "Only explicitly supplied matching closed outcome bars can resolve forecasts."}

@@ -4,10 +4,30 @@ import threading
 import unittest
 from datetime import datetime, timezone
 from nexus_ai.market_data import Quote
+from nexus_ai.outbox import Outbox
 from nexus_ai.paper import Fill, Order, Position
 from nexus_ai.paper_journal import DurablePaperEngine, PaperRiskRejected
 from nexus_ai.risk import OrderIntent, RiskGate, RiskPolicy
 from nexus_ai.store import Store
+
+
+class FailOnceOutbox(Outbox):
+    """Inject a one-shot durable-write failure (outbox-level, like an outage).
+
+    Matches on the *event* kind inside a paper_event payload (e.g.
+    'risk_kill_switch'), then lets everything pass through.
+    """
+
+    def __init__(self, *args, fail_event_kind=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._fail_event_kind = fail_event_kind
+        self.trigger_used = False
+
+    def enqueue(self, kind, payload, *, created_at=None):
+        if self._fail_event_kind and kind == "paper_event" and payload.get("kind") == self._fail_event_kind and not self.trigger_used:
+            self.trigger_used = True
+            raise RuntimeError('injected outbox failure')
+        return super().enqueue(kind, payload, created_at=created_at)
 
 NOW=datetime(2025,1,1,tzinfo=timezone.utc)
 Q=Quote('EURUSD.SPOT',1.08,1.0801,NOW,1,'SYNTHETIC_REPLAY')
@@ -16,8 +36,9 @@ def intent(identifier='i'):
     return OrderIntent(identifier,'acct','EURUSD.SPOT','BUY',1000)
 
 class PostFillTests(unittest.TestCase):
-    def setup_paper(self,cash=100000,policy=None,latency=0):
-        store=Store(':memory:');paper=DurablePaperEngine(store,RiskGate(policy or RiskPolicy()))
+    def setup_paper(self,cash=100000,policy=None,latency=0,outbox=None):
+        store=Store(':memory:', outbox=outbox) if outbox else Store(':memory:')
+        paper=DurablePaperEngine(store,RiskGate(policy or RiskPolicy()))
         paper._engine.latency_ticks=latency
         paper.create_account('acct','champion','test','v',cash=cash)
         return store,paper
@@ -30,8 +51,8 @@ class PostFillTests(unittest.TestCase):
             self.assertIn('POST_FILL_INSUFFICIENT_CASH',rejected.exception.verdict.reasons)
             self.assertEqual(paper.get_account('acct').cash,before)
             self.assertEqual(paper.orders,{})
-            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_order'").fetchone()[0],0)
-            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_risk_rejected'").fetchone()[0],1)
+            self.assertEqual(store.count_paper_events('paper_order'),0)
+            self.assertEqual(store.count_paper_events('paper_risk_rejected'),1)
         finally:store.close()
 
     def test_actual_execution_notional_respects_limit(self):
@@ -58,12 +79,15 @@ class PostFillTests(unittest.TestCase):
         finally:store.close()
 
     def test_database_failure_does_not_reserve_id(self):
-        store,paper=self.setup_paper()
+        outbox=FailOnceOutbox(':memory:', fail_event_kind='paper_order')
+        store,paper=self.setup_paper(outbox=outbox)
         try:
-            store._conn.execute("CREATE TRIGGER reject_order BEFORE INSERT ON paper_events WHEN NEW.kind='paper_order' BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
+            # The injected one-shot durable-write failure aborts the journal
+            # write; the in-memory state must not advance.
             with self.assertRaises(Exception):paper.submit(intent(),Q)
             self.assertEqual(paper.orders,{})
-            store._conn.execute('DROP TRIGGER reject_order')
+            self.assertEqual(paper.sequence,1)  # account_created only; failed order not journaled
+            self.assertEqual(store.count_paper_events('paper_order'),0)
             self.assertEqual(paper.submit(intent(),Q).client_order_id,'i')
         finally:store.close()
 
@@ -77,14 +101,14 @@ class PostFillTests(unittest.TestCase):
             self.assertEqual(paper.orders['i'].state,'SUBMITTED')
             self.assertEqual(paper.get_account('acct').cash,before)
             self.assertEqual(paper.get_account('acct').positions,{})
-            self.assertEqual(store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_quote'").fetchone()[0],0)
+            self.assertEqual(store.count_paper_events('paper_quote'),0)
         finally:store.close()
 
     def test_failed_stop_persistence_blocks_pending_fills(self):
-        store,paper=self.setup_paper(latency=1)
+        outbox=FailOnceOutbox(':memory:', fail_event_kind='risk_kill_switch')
+        store,paper=self.setup_paper(latency=1,outbox=outbox)
         try:
             paper.submit(intent(),Q)
-            store._conn.execute("CREATE TRIGGER reject_stop BEFORE INSERT ON paper_events WHEN NEW.kind='risk_kill_switch' BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
             with self.assertRaises(Exception):paper.set_kill_switch(True)
             self.assertTrue(paper.risk.policy.kill_switch_active)
             with self.assertRaisesRegex(Exception,'kill switch active'):paper.on_quote(Q)
@@ -190,10 +214,10 @@ class PostFillTests(unittest.TestCase):
 
             # Rejection recorded, no order published
             self.assertEqual(
-                store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_risk_rejected'").fetchone()[0],
+                store.count_paper_events('paper_risk_rejected'),
                 1)
             self.assertEqual(
-                store._conn.execute("SELECT COUNT(*) FROM paper_events WHERE kind='paper_order'").fetchone()[0],
+                store.count_paper_events('paper_order'),
                 0)
         finally:
             store.close()

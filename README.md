@@ -131,7 +131,7 @@ See `docs/04_handoff_iphone.md` and `docs/27_phase4b_dashboard_security.md`.
 | Internal paper engine (cohorts, spread/slippage/fees/partial fills, futures margin, idempotency) | `nexus_ai/paper.py` |
 | Leakage-safe walk-forward lab (next-bar execution, purge+embargo, costs) | `nexus_ai/backtest.py` |
 | Separate metrics (accuracy/calibration/coverage/P&L with intervals) | `nexus_ai/metrics.py` |
-| Persistent ledgers + append-only audit (SQLite) | `nexus_ai/store.py` |
+| Persistent ledgers + append-only audit (Supabase Postgres, outbox-local fallback) | `nexus_ai/store.py` |
 | Model registry (promotion gate + rollback) | `nexus_ai/registry.py` |
 | Legacy broker adapter code (live HTTP connection, authorization and orders blocked) | `nexus_ai/brokers.py`, `nexus_ai/execution.py` |
 | iPhone PWA control centre + JSON API | `nexus_ai/server.py`, `static/` |

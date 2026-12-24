@@ -24,58 +24,122 @@ from nexus_ai.migrations import apply_migrations
 
 
 class MigrationTests(unittest.TestCase):
+    """Contract tests for the Postgres migrations (no network; no live Postgres).
+
+    These verify:
+      * every statement in migrations/001_core.sql is plain CREATE DDL and
+        parses through the migration runner's splitter;
+      * the runner records applied migrations in _migrations and replays
+        idempotently (second run applies nothing);
+      * the DDL carries the uniqueness constraints the app relies on.
+    Verifying constraint enforcement needs a live Postgres — that is NOT
+    covered here (no network); see the honest note in EXECUTION_LOG/report.
+    """
+
+    def _fake_pg(self):
+        import nexus_ai.pg as pgmod
+        import re
+
+        class FakeConn:
+            def __init__(self):
+                self.execs = []
+                self._migrations = set(())
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def cursor(self):
+                return FakeCursor(self)
+
+        class FakeCursor:
+            def __init__(self, conn):
+                self.conn = conn
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, params=None):
+                sql = sql.strip()
+                upper = sql.upper()
+                self.conn.execs.append(sql)
+                if upper.startswith("SELECT NAME FROM _MIGRATIONS"):
+                    self._rows = [(n,) for n in sorted(self.conn._migrations)]
+                elif upper.startswith("INSERT INTO _MIGRATIONS"):
+                    # single insert per migration file
+                    m = re.search(r"VALUES \(%s, %s\)", sql)
+                    if m and params:
+                        self.conn._migrations.add(params[0])
+                else:
+                    m2 = re.match(r"^CREATE TABLE IF NOT EXISTS ([a-z_0-9]+)", sql, re.I)
+                    if m2 and m2.group(1).lower() == "_migrations":
+                        pass  # table itself
+                return self
+
+            def fetchall(self):
+                return self._rows
+
+        conn = FakeConn()
+
+        def _connect(url=None):
+            return conn
+
+        return conn, _connect
+
     def test_apply_creates_core_tables_and_is_idempotent(self):
-        with tempfile.TemporaryDirectory() as td:
-            db = str(Path(td) / "core.db")
-            result = apply_migrations(db)
-            self.assertIn("001_core.sql", result["applied"])
-            conn = sqlite3.connect(db)
-            tables = {row[0] for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'")}
-            expected = {"_migrations", "users", "instruments", "bars", "quotes",
-                        "strategies", "backtests", "cases", "gate_results",
-                        "research", "fills", "positions", "lessons",
-                        "settings", "alerts", "heartbeats"}
-            self.assertTrue(expected <= tables, f"missing: {expected - tables}")
-            # idempotency
-            result2 = apply_migrations(db)
-            self.assertEqual(result2["applied"], [])
-            self.assertIn("001_core.sql", result2["skipped"])
-            conn.close()
+        from nexus_ai.migrations import apply_migrations
+        conn, connect = self._fake_pg()
+        result = apply_migrations("postgres://contract-fake", connect=connect)
+        self.assertEqual(result["applied"], ["001_core.sql"])
+        self.assertIn("001_core.sql", conn._migrations)
+        sql_text = " ".join(conn.execs).upper()
+        for table in ("USERS", "INSTRUMENTS", "BARS", "QUOTES", "STRATEGIES",
+                      "BACKTESTS", "CASES", "GATE_RESULTS", "RESEARCH", "FILLS",
+                      "POSITIONS", "LESSONS", "SETTINGS", "ALERTS", "HEARTBEATS",
+                      "AUDIT_EVENTS", "CANDIDATES", "DECISIONS", "ORDERS",
+                      "PREDICTIONS", "EXPERIMENTS", "REGIMES", "INCIDENTS",
+                      "PORTFOLIO_SNAPSHOTS", "OBSERVATIONS", "PAPER_EVENTS"):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table.lower()}".upper(), sql_text,
+                          f"missing table DDL: {table}")
+        # idempotency
+        result2 = apply_migrations("postgres://contract-fake", connect=connect)
+        self.assertEqual(result2["applied"], [])
+        self.assertIn("001_core.sql", result2["skipped"])
 
     def test_bars_unique_constraint(self):
-        with tempfile.TemporaryDirectory() as td:
-            db = str(Path(td) / "core.db")
-            apply_migrations(db)
-            conn = sqlite3.connect(db)
-            conn.execute(
-                "INSERT INTO bars(instrument_id, timeframe, open_time, o, h, l, c, source) VALUES(?,?,?,?,?,?,?,?)",
-                ("BTCUSDT.SPOT", "1h", "2026-12-01T00:00:00+00:00", 1, 2, 0.5, 1.5, "test"))
-            with self.assertRaises(sqlite3.IntegrityError):
-                conn.execute(
-                    "INSERT INTO bars(instrument_id, timeframe, open_time, o, h, l, c, source) VALUES(?,?,?,?,?,?,?,?)",
-                    ("BTCUSDT.SPOT", "1h", "2026-12-01T00:00:00+00:00", 1, 2, 0.5, 1.5, "test"))
-            conn.close()
+        from nexus_ai.migrations import _statement_split
+        from pathlib import Path
+        sql = Path("migrations/001_core.sql").read_text(encoding="utf-8")
+        statements = _statement_split(sql)
+        bars_ddls = [s for s in statements if "bars" in s.lower() and "create table" in s.lower()]
+        self.assertTrue(bars_ddls, "no bars DDL found")
+        for ddl in bars_ddls:
+            self.assertIn("UNIQUE(instrument_id, timeframe, open_time)", ddl)
+        # Real constraint enforcement requires a live Postgres — not covered here.
 
     def test_cases_unique_signal_key_and_gate_results_fk_index(self):
-        with tempfile.TemporaryDirectory() as td:
-            db = str(Path(td) / "core.db")
-            apply_migrations(db)
-            conn = sqlite3.connect(db)
-            conn.execute(
-                "INSERT INTO cases(signal_key, instrument_id, regime, state) VALUES(?,?,?,?)",
-                ("sig-1", "BTCUSDT.SPOT", "trending_up", "open"))
-            with self.assertRaises(sqlite3.IntegrityError):
-                conn.execute(
-                    "INSERT INTO cases(signal_key, instrument_id, regime, state) VALUES(?,?,?,?)",
-                    ("sig-1", "BTCUSDT.SPOT", "ranging", "open"))
-            # gate_results rows reference a case id (FK-less but index exists)
-            conn.execute(
-                'INSERT INTO gate_results(case_id, gate, passed, "limit", at) VALUES(?,?,?,?,?)',
-                (1, "data", 1, "fresh", "2026-12-05T00:00:00+00:00"))
-            conn.execute("SELECT COUNT(*) FROM gate_results")
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM gate_results").fetchone()[0], 1)
-            conn.close()
+        from nexus_ai.migrations import _statement_split
+        from pathlib import Path
+        sql = Path("migrations/001_core.sql").read_text(encoding="utf-8")
+        statements = _statement_split(sql)
+        cases_ddl = [s for s in statements if "cases" in s.lower() and "create table" in s.lower()]
+        self.assertTrue(cases_ddl, "no cases DDL found")
+        self.assertIn("signal_key TEXT NOT NULL UNIQUE", cases_ddl[0])
+        gate_ddl = [s for s in statements if "gate_results" in s.lower()]
+        self.assertTrue(gate_ddl, "no gate_results DDL found")
+        index_ddls = [s for s in statements if "gate_results_case" in s and "index" in s.lower()]
+        self.assertTrue(index_ddls, "missing gate_results_case index DDL")
+        # Real FK/integrity enforcement requires a live Postgres — not covered here.
 
 
 class AuthEnvVarPrecedenceTests(unittest.TestCase):

@@ -30,7 +30,13 @@ def _digest(path):
 
 
 def verify(path):
-    """Verify the SQLite file and durable paper journal on a private copy."""
+    """Verify the outbox file and the durable paper journal on a private copy.
+
+    Under the full-move architecture the outbox file is the ONLY SQLite role.
+    The durable journal (paper_events, hash-chained) is restored from the
+    outbox working set. No replay to Supabase is attempted on this path:
+    verification is read-only and must never mutate the recovery point.
+    """
     path = Path(path)
     _private_file(path, must_exist=True)
     if Path(str(path)+'-wal').exists():
@@ -40,14 +46,12 @@ def verify(path):
         if conn.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
             raise ValueError('SQLite integrity failure')
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        required = {'audit_events', 'candidates', 'decisions', 'orders', 'predictions',
-                    'experiments', 'regimes', 'incidents', 'portfolio_snapshots',
-                    'observations', 'paper_events'}
-        if not required <= tables:
-            raise ValueError('missing paper ledger tables')
-        if not conn.execute('SELECT 1 FROM paper_events LIMIT 1').fetchone():
+        if 'outbox' not in tables:
+            raise ValueError('missing outbox table (journal file)')
+        rows = conn.execute("SELECT COUNT(*) FROM outbox WHERE kind='paper_event'").fetchone()
+        if rows is None or rows[0] == 0:
             raise ValueError('empty paper journal')
-    store = Store(path)
+    store = Store(path, allow_replay=False)
     try:
         paper = DurablePaperEngine(store)
         result = {'sha256': initial, 'sequence': paper.sequence,

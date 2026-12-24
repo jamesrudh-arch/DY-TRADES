@@ -50,9 +50,13 @@ class PaperRecoveryToolTests(unittest.TestCase):
         with patch('scripts.paper_recovery.verify',side_effect=RuntimeError('injected')):
             with self.assertRaises(RuntimeError):restore(snap,target,info['sha256'])
         self.assertFalse(target.exists());self.assertEqual(list(self.root.glob('.paper-restore-*')),[])
+        import json
         with sqlite3.connect(snap) as conn:
-            conn.execute('DROP TRIGGER paper_events_no_update')
-            conn.execute("UPDATE paper_events SET detail='{}' WHERE seq=1")
+            row = conn.execute("SELECT payload FROM outbox WHERE kind='paper_event' ORDER BY id DESC LIMIT 1").fetchone()
+            p = json.loads(row[0])
+            p['detail'] = 'tampered'
+            conn.execute("UPDATE outbox SET payload=? WHERE kind='paper_event' ORDER BY id DESC LIMIT 1",
+                         (json.dumps(p),))
             conn.commit()
         from scripts.paper_recovery import _digest
         with self.assertRaises((ValueError, PaperJournalError)):restore(snap,target,_digest(snap))
