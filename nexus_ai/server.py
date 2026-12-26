@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         if environment() != "production":
             return True
         public = ("/api/health", "/api/login", "/api/login/totp", "/api/logout",
-                  "/", "/dashboard.js", "/manifest.webmanifest", "/sw.js",
+                  "/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
                   "/setup", "/setup.js", "/api/setup")
         if path in public:
             return True
@@ -256,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "forbidden"}, 403)
             return False
         if not staging:
-            if method == "GET" and path in ("/", "/dashboard.js", "/manifest.webmanifest", "/sw.js",
+            if method == "GET" and path in ("/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
                                             "/api/health", "/setup", "/setup.js"):
                 return True
             if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout", "/api/setup"):
@@ -404,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("index.html", "text/html; charset=utf-8")
         if path == "/dashboard.js":
             return self._static("dashboard.js", "text/javascript; charset=utf-8")
+        if path == "/tokens.css":
+            return self._static("tokens.css", "text/css; charset=utf-8")
         if path == "/manifest.webmanifest":
             return self._static("manifest.webmanifest", "application/manifest+json")
         if path == "/sw.js":
@@ -434,9 +436,23 @@ class Handler(BaseHTTPRequestHandler):
             items = _inst.all_instruments()
             if ac:
                 items = [i for i in items if i.asset_class == ac.upper()]
+            freshness = {}
+            try:
+                for row in ENGINE.store.recent_observations(200):
+                    payload = row.get("payload") if isinstance(row, dict) else None
+                    if not isinstance(payload, dict):
+                        continue
+                    iid = payload.get("instrument_id")
+                    if not isinstance(iid, str) or iid in freshness:
+                        continue
+                    freshness[iid] = {"ts": row.get("ts"), "label": payload.get("label"),
+                                      "observation_ts": payload.get("observation_ts")}
+            except Exception:
+                freshness = {}
             return self._json({"instruments": [i.to_dict() for i in items],
                                "eligibility": [_inst.eligibility(i, sources) for i in items],
-                               "asset_classes": _inst.asset_classes()})
+                               "asset_classes": _inst.asset_classes(),
+                               "freshness": freshness})
         if path == "/api/portfolio":
             return self._json({"portfolio": ENGINE.portfolio_snapshot(persist=False)})
         if path in ("/api/predictions/archive", "/api/predictions/archive/performance"):

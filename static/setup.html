@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0E11">
+<meta name="theme-color" content="#07090D">
 <title>DY-TRADES — Owner setup</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0B0E11; --surface:#0F1317; --card:#12161B; --border:#23282E; --border-strong:#2E343C;
-    --text:#E8E6E1; --text-secondary:#9BA1A9; --accent:#E0A526; --accent-dim:#8a6715;
-    --ok:#5CB874; --warn:#E0A526; --bad:#E06B5A; --info:#6FA3E0;
-    --mono-font:'IBM Plex Mono',ui-monospace,SFMono-Regular,monospace;
-    --ui-font:'IBM Plex Sans',system-ui,-apple-system,sans-serif;
+    --bg:#07090D; --surface:#10151D; --card:#10151D; --border:#1E2630; --border-strong:#2A3240;
+    --text:#E8EAED; --text-secondary:#8A939F; --accent:#F2B01E; --accent-dim:#F2B01E4D;
+    --ok:#2DD4A7; --warn:#F2B01E; --bad:#FF5C6C; --info:#8A939F;
+    --mono-font:'Geist Mono',ui-monospace,SFMono-Regular,monospace;
+    --ui-font:'Geist',system-ui,-apple-system,sans-serif;
     --radius:14px;
   }
   *{box-sizing:border-box}
@@ -23,7 +23,7 @@
   body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 40px}
   header{width:100%;max-width:560px;text-align:center;margin:10px 0 26px}
   h1{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0}
-  .tag{display:inline-block;font-family:var(--mono-font);font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--accent-dim);color:var(--accent);background:rgba(224,165,38,.08);margin-top:12px}
+  .tag{display:inline-block;font-family:var(--mono-font);font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--accent-dim);color:var(--accent);background:rgba(242,176,30,.08);margin-top:12px}
   main{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px}
   .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
   .card h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary);margin:0 0 12px;font-weight:600;font-family:var(--mono-font)}
@@ -32,11 +32,11 @@
   input:focus{border-color:var(--accent)}
   .checkbox{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:var(--text)}
   .checkbox input{width:18px;height:18px;accent-color:var(--accent)}
-  button{width:100%;margin-top:16px;background:var(--accent);color:#1b1a13;border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer}
+  button{width:100%;margin-top:16px;background:var(--accent);color:#07090D;border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer}
   button:hover{filter:brightness(1.08)}
   button:disabled{opacity:.45;cursor:not-allowed}
-  .error{display:none;background:rgba(224,107,90,.1);border:1px solid rgba(224,107,90,.4);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
-  .done{display:none;background:rgba(92,184,116,.1);border:1px solid rgba(92,184,116,.4);color:var(--ok);border-radius:10px;padding:12px;font-size:14px;margin-top:12px;white-space:pre-wrap}
+  .error{display:none;background:rgba(255,92,108,.1);border:1px solid rgba(255,92,108,.4);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+  .done{display:none;background:rgba(45,212,167,.1);border:1px solid rgba(45,212,167,.4);color:var(--ok);border-radius:10px;padding:12px;font-size:14px;margin-top:12px;white-space:pre-wrap}
   pre{background:var(--bg);border:1px solid var(--border-strong);border-radius:8px;padding:10px;font-family:var(--mono-font);font-size:12px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
   .hint{font-size:12px;color:var(--text-secondary);line-height:1.5;margin-top:10px}
   .mono{font-family:var(--mono-font)}
