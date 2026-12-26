@@ -3,100 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0E11">
+<meta name="theme-color" content="#07090D">
+<meta name="description" content="DY-TRADES — paper-only trading control centre. No real money.">
 <title>DY-TRADES — Paper Trading Control Centre</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg:#0B0E11;
-    --panel:#12161C;
-    --divider:#232A33;
-    --text:#E6E8EB;
-    --text-secondary:#8A939F;
-    --accent:#E0A526;
-    --accent-hover:#d49a1e;
-    --up:#26A17B;
-    --down:#E5534B;
-    --paper-badge:#E0A526;
-    --radius:3px;
-    --font-sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Sego UI",Roboto,Helvetica,Arial,sans-serif;
-    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
-  header{background:var(--panel);color:var(--text);padding:12px 16px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--divider)}
-  header .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  header h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
-  header p{margin:3px 0 0;color:var(--text-secondary);font-size:12px}
-  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--divider);color:var(--text-secondary);border:1px solid var(--divider);white-space:nowrap}
-  .tag.paper{background:var(--paper-badge);color:#0B0E11;font-weight:700;border-color:var(--paper-badge)}
-  .tag.alert{background:#3a1f1f;color:#fca5a5;border-color:#5b3a3a}
-  .tag.ok{background:#1f3a2f;color:#bbf7d0;border-color:#2d6a4f}
-  .tag.down{background:#3a2a2a;color:#fca5a5;border-color:#5b3a3a}
-  main{max-width:100%;padding:16px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-  .card{background:var(--panel);border:1px solid var(--divider);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column}
-  .card h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px}
-  .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--text-secondary)}
-  .card h2 .dot.ok{background:var(--up)}
-  .card h2 .dot.bad{background:var(--down)}
-  .card h2 .dot.warn{background:var(--accent)}
-  .kpi{font-size:24px;font-weight:600;color:var(--text);font-family:var(--font-mono);margin:3px 0 2px}
-  .kpi-sub{font-size:11.5px;color:var(--text-secondary)}
-  .kpi.bad{color:var(--down)}
-  .kpi.ok{color:var(--up)}
-  .kpi.warn{color:var(--accent)}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--divider);vertical-align:top}
-  th{color:var(--text-secondary);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:0.03em}
-  tr:nth-child(even) td{background:#141921}
-  button{background:var(--panel);color:var(--text);border:1px solid var(--divider);border-radius:var(--radius);padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;min-height:40px;font-family:var(--font-sans)}
-  button:hover{background:#181E26;border-color:var(--accent)}
-  button:disabled{opacity:0.5;cursor:not-allowed}
-  button.primary{background:var(--accent);color:#0B0E11;border-color:var(--accent)}
-  button.primary:hover{background:var(--accent-hover)}
-  button.secondary{background:transparent;color:var(--text-secondary);border:1px solid var(--divider)}
-  button.secondary:hover{border-color:var(--accent);color:var(--text)}
-  button.danger{background:#1f2a2a;color:var(--down);border:1px solid #3a2a2a}
-  button.danger:hover{background:#3a2a2a;color:#ff7b7b}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .row>*{flex:1 1 auto;min-width:0}
-  .small{color:var(--text-secondary);font-size:11.5px}
-  .mono{font-family:var(--font-mono);font-size:11px;word-break:break-all}
-  .badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#141921;color:var(--text-secondary)}
-  .badge.ok{background:#1f3a2f;color:var(--up)}
-  .badge.bad{background:#3a1f1f;color:var(--down)}
-  .badge.warn{background:#3a2f1f;color:var(--accent)}
-  .badge.gray{background:#141921;color:var(--text-secondary)}
-  input,select{width:100%;padding:8px 12px;border:1px solid var(--divider);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);margin:4px 0 8px}
-  input::placeholder{color:#5a6370}
-  label{font-size:11.5px;font-weight:600;color:var(--text-secondary);display:block;margin:6px 0 2px}
-  .card div[id]{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:11px}
-  pre{white-space:pre-wrap;background:#0B0E11;color:var(--text);padding:10px;border-radius:var(--radius);font-size:11px;font-family:var(--font-mono);max-height:300px;overflow:auto;margin:0;border:1px solid var(--divider)}
-  .alert-banner{background:#3a2f1f;border:1px solid #5b4a1f;color:#f5d76a;padding:10px 14px;border-radius:var(--radius);margin:0 0 12px;font-size:12.5px;display:flex;align-items:flex-start;gap:8px}
-  .alert-banner .dot{width:8px;height:8px;border-radius:50%;background:#d49a1e;flex-shrink:0;margin-top:2px}
-  .alert-banner p{margin:0}
-  .alert-banner code{font-family:var(--font-mono);font-size:11px;background:#3a2f1f;padding:1px 4px;border-radius:2px}
-  .empty{color:var(--text-secondary);font-style:italic;font-size:12px;padding:14px 0}
-  .flex{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
-  .hidden{display:none}
-  @media (max-width: 640px) {
-    main{padding:12px}
-    .grid{grid-template-columns:1fr}
-    header{padding:10px 14px}
-    header h1{font-size:15px}
-    .kpi{font-size:20px}
-    button{min-height:44px;font-size:14px}
-    .row{flex-direction:column}
-    .row>*{width:100%}
-  }
-  @supports (-webkit-touch-callout: none) {
-    main{padding-bottom:env(safe-area-inset-bottom)}
-  }
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/tokens.css">
 </head>
 <body>
 <header>
@@ -107,18 +21,20 @@
     <span class="tag" id="authTag">Auth: —</span>
     <span id="sysline" class="tag">Loading…</span>
   </div>
-  <p style="margin:4px 0 0;color:var(--text-secondary);font-size:12px">DY-TRADES paper-only trading system. Live trading disabled. No real money.</p>
+  <p class="tagline">DY-TRADES paper-only trading system. Live trading disabled. No real money.</p>
 </header>
 
-<!-- Login overlay (shown when not authenticated in production) -->
-<section id="loginOverlay" class="hidden">
+<!-- Persistent emergency-stop strip (PAPER badge and the kill switch are always visible). -->
+<div class="kill-strip" role="complementary" aria-label="Emergency stop status">
+  <span class="kill-label">EMERGENCY STOP</span>
+  <span class="kill-status" id="stripKillStatus">—</span>
+  <button id="btnKill" class="quick-stop">STOP TRADES</button>
+</div>
+
+<!-- Login overlay (production owner login). Static fail-closed default;
+     unlock on owner login or legacy local token. The setup page handles first deploy. -->
+<section id="loginOverlay">
   <div class="card" style="max-width:340px;margin:40px auto">
-    <div id="setupPrompt" class="hidden">
-      <h2>One-time setup</h2>
-      <p class="small">No owner is configured yet. Complete the one-time setup to create the owner account — no shell required.</p>
-      <a id="setupLink" class="primary" href="/setup" style="display:block;text-align:center;text-decoration:none">Open setup page</a>
-    </div>
-    <div id="loginFormWrap">
     <h2>Owner login</h2>
     <form id="loginForm">
       <label>Email <input id="loginEmail" type="email" autocomplete="email" required></label>
@@ -131,11 +47,42 @@
       <button id="btnTotp" type="submit" class="primary">Verify code</button>
     </form>
     <p id="loginError" class="small" style="color:var(--down);margin-top:8px"></p>
-    </div>
+    <hr style="border:0;border-top:1px solid var(--divider);margin:14px 0">
+    <p class="small" style="margin:0 0 8px">First deploy? Open the setup page.</p>
+    <a id="setupLink" class="secondary" href="/setup" style="display:block;text-align:center;text-decoration:none">Open setup page</a>
+    <button id="localTokenLink" class="secondary" style="width:100%;margin-top:8px">Local token (staging/dev)</button>
   </div>
 </section>
 
-<main>
+<main id="mainContent">
+  <!-- Live hero: paper equity + equity line. Only real data — no invented series. -->
+  <section class="hero" id="heroSection" aria-label="Live equity">
+    <div class="hero-top">
+      <span class="hero-feed"><span class="dot" id="heroDot"></span><span id="heroFeed">Feed: —</span></span>
+      <span class="tag paper">PAPER</span>
+      <span class="small mono" id="heroStamp">—</span>
+    </div>
+    <div class="hero-equity" id="heroEquity">—</div>
+    <div class="hero-sub" id="heroSub">Equity (marked) — unavailable</div>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="k">Unrealised</div><div class="v" id="heroUnrealised">—</div></div>
+      <div class="hero-stat"><div class="k">Cash</div><div class="v" id="heroCash">—</div></div>
+      <div class="hero-stat"><div class="k">Positions</div><div class="v" id="heroPositions">—</div></div>
+    </div>
+    <div class="hero-line" id="heroLineWrap">
+      <div class="note" id="heroLineNote">Equity line</div>
+      <div class="empty" id="equityLineEmpty">Equity time series not available yet — no snapshot history recorded.</div>
+    </div>
+  </section>
+
+  <!-- Win / loss tape: last resolved predictions from the engine. -->
+  <section class="tape-wrap" id="tapeSection" aria-label="Win loss tape">
+    <div class="tape-label">Win / loss tape — recent predictions</div>
+    <div class="tape" id="tapeRow">
+      <div class="empty">No predictions yet.</div>
+    </div>
+  </section>
+
   <section class="alert-banner" id="feedBanner" style="display:none">
     <div class="dot"></div>
     <div>
@@ -145,11 +92,11 @@
   </section>
 
   <div class="grid">
-    <article class="card">
+    <article class="card" id="botSection">
       <h2><span class="dot" id="sysDot"></span>System Status</h2>
       <div class="kpi" id="sysStatus">—</div>
       <div class="kpi-sub" id="sysSub">Initializing…</div>
-      <div style="margin-top:10px">
+      <div class="card-actions">
         <button id="btnRefresh" class="secondary" style="width:100%">Refresh</button>
       </div>
     </article>
@@ -158,9 +105,9 @@
       <h2><span class="dot bad"></span>Operating Mode</h2>
       <div class="kpi bad" id="modeStatus">PAPER ONLY</div>
       <div class="kpi-sub">Live trading disabled · No real money · No exchange withdrawals</div>
-      <div style="margin-top:10px">
-        <div class="badge bad">LIVE: DISABLED</div>
-        <div class="badge ok">PAPER: ENABLED</div>
+      <div class="card-actions">
+        <span class="badge bad">LIVE: DISABLED</span>
+        <span class="badge ok">PAPER: ENABLED</span>
       </div>
     </article>
 
@@ -168,9 +115,8 @@
       <h2><span class="dot" id="ksDot"></span>Kill Switch</h2>
       <div class="kpi" id="ksStatus">—</div>
       <div class="kpi-sub" id="ksSub">Emergency stop blocks new orders</div>
-      <div class="row" style="margin-top:10px">
-        <button id="btnKill" class="danger" style="flex:1">EMERGENCY STOP</button>
-        <button id="btnKillOff" class="secondary" style="flex:1">Reset (CONFIRM)</button>
+      <div class="card-actions">
+        <button id="btnKillOff" class="secondary" style="width:100%">Reset emergency stop (CONFIRM)</button>
       </div>
     </article>
 
@@ -178,11 +124,30 @@
       <h2><span class="dot" id="mdDot"></span>Market Data</h2>
       <div class="kpi" id="mdSource">—</div>
       <div class="kpi-sub" id="mdLabel">Data source / label</div>
-      <div style="margin-top:10px">
+      <div class="card-actions">
         <button id="btnDataHealth" class="secondary" style="width:100%">Provider Health</button>
       </div>
     </article>
+  </div>
 
+  <!-- Case files: recent decisions, five predeclared gates as lights. -->
+  <section class="card" id="caseSection" aria-label="Case files">
+    <h2><span class="dot" id="casesDot"></span>Case files — recent decisions</h2>
+    <p class="small">Five predeclared gates per candidate. Green = pass, red = fail, grey = not reached.</p>
+    <div id="caseFiles" class="empty">No decisions yet.</div>
+  </section>
+
+  <!-- Markets: eligibility state + freshness. -->
+  <section class="card" id="marketsSection">
+    <h2><span class="dot" id="meDot"></span>Market Explorer</h2>
+    <p class="small">Eligibility state and data freshness. State tags carry their meaning; the dot shows last observation age.</p>
+    <div class="row">
+      <button id="btnMarkets" class="secondary">Load markets &amp; eligibility</button>
+    </div>
+    <div id="markets"></div>
+  </section>
+
+  <div class="grid">
     <article class="card">
       <h2><span class="dot ok"></span>Account Balance</h2>
       <div class="kpi" id="acctCash">—</div>
@@ -222,30 +187,23 @@
     </article>
   </div>
 
-  <section class="card" id="operatorPanel" style="display:none">
-    <h2>Trading Actions (Operator)</h2>
-    <div class="row">
-      <label>Instrument <select id="v2Instrument"></select></label>
-      <button id="btnCycle" class="primary" style="width:100%">Run Evaluation Cycle</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button id="btnBacktest" class="secondary" style="width:100%">Run Backtest (EURUSD)</button>
-    </div>
-    <div id="cycleOutput" style="margin-top:10px"></div>
+  <section class="card" id="accountsSection">
+    <h2><span class="dot" id="acctsDot"></span>Paper accounts</h2>
+    <p class="small">Internal virtual accounts only. No real money.</p>
+    <pre id="accounts">Not loaded.</pre>
   </section>
 
   <section class="card">
-    <h2><span class="dot" id="meDot"></span>Market Explorer</h2>
-    <div class="row">
-      <button id="btnMarkets" class="secondary">Load markets &amp; eligibility</button>
-    </div>
-    <div id="markets"></div>
+    <h2><span class="dot" id="predDot"></span>Prediction tracker</h2>
+    <p class="small">Predictions and outcomes tracked by the engine.</p>
+    <div class="row"><button id="btnPredictions" class="secondary">Load predictions &amp; outcomes</button></div>
+    <pre id="predictions">Not loaded.</pre>
   </section>
 
-  <section class="card">
+  <section class="card" id="labSection">
     <h2><span class="dot" id="slDot"></span>Strategy lab</h2>
     <div class="row">
-      <button id="btnBacktest" class="secondary">Run Backtest (EURUSD)</button>
+      <button id="btnLab" class="secondary">Run lab (sensitivity · regimes · stress · drift)</button>
     </div>
     <div id="lab"></div>
   </section>
@@ -265,11 +223,26 @@
 
   <section class="card">
     <h2><span class="dot" id="sdDot"></span>Strategy discovery</h2>
-    <div class="row"><button id="btnStrategy" class="secondary">Run discovery</button></div>
-    <div id="strategyDiscovery"></div>
+    <p class="small">Research intelligence and regimes from stored, closed bars.</p>
+    <div class="row"><button id="btnResearch3" class="secondary">Run discipline research</button></div>
+    <pre id="research3">Not loaded.</pre>
   </section>
 
-  <section class="card" id="accessSection">
+  <section class="card">
+    <h2><span class="dot" id="arDot"></span>Archive backlog &amp; performance</h2>
+    <p class="small">Archive predictions are derived from stored, closed bars. Recorded attempts are not proof of genuine acquisition.</p>
+    <div class="row"><button id="archiveReport" class="secondary">Backlog &amp; performance</button></div>
+    <pre id="archivePredictionResult">Not loaded.</pre>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" id="paDot"></span>Historical acquisition status</h2>
+    <p class="small">A readable archive or recent attempt does not prove worker liveness, provider connectivity, provenance or market skill. Counts include injectable test data and do not prove genuine acquisition.</p>
+    <div class="row"><button id="p4bArchive" class="secondary">Load archive status</button></div>
+    <pre id="p4bArchiveResult">Not loaded.</pre>
+  </section>
+
+  <section class="card" id="moreSection">
     <h2>Local Access</h2>
     <p class="small">Local-only server. Enter a reader or operator token from your private token file. Kept in page memory only. Never use through an untrusted proxy.</p>
     <div class="row">
@@ -288,6 +261,45 @@
     <pre id="output">No action yet.</pre>
   </section>
 </main>
+
+<!-- Bottom navigation: line icons, never emoji. -->
+<nav class="bottom-bar" aria-label="Primary">
+  <button type="button" class="bottom-nav-item active" data-target="#mainContent" aria-label="Home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+    <span>Home</span>
+  </button>
+  <button type="button" class="bottom-nav-item" data-target="#marketsSection" aria-label="Markets">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16V9"/><path d="M12 16V4"/><path d="M18 16v-5"/></svg>
+    <span>Markets</span>
+  </button>
+  <button type="button" class="bottom-nav-item" id="navTrade" aria-label="Trade">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h13.5"/><path d="M14 12l4 5-4 5"/><path d="M20 7V4h-3.5"/><path d="M20 7l-9.5 10"/></svg>
+    <span>Trade</span>
+  </button>
+  <button type="button" class="bottom-nav-item" data-target="#botSection" aria-label="Bot">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="8.5" width="13" height="10" rx="2"/><path d="M12 8.5V5"/><path d="M9 5h6"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14.5" cy="13" r="1.1"/><path d="M8.5 16.5h7"/></svg>
+    <span>Bot</span>
+  </button>
+  <button type="button" class="bottom-nav-item" data-target="#moreSection" aria-label="More">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg>
+    <span>More</span>
+  </button>
+</nav>
+
+<!-- Order ticket — slide-up sheet. -->
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<aside class="order-ticket" id="orderTicket" role="dialog" aria-modal="true" aria-labelledby="orderTicketTitle" hidden>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <button type="button" class="order-ticket-close" id="orderTicketClose" aria-label="Close ticket">×</button>
+  <h2 id="orderTicketTitle">Trade</h2>
+  <p class="sheet-sub">Operator paper actions. No real orders are sent.</p>
+  <label>Instrument <select id="v2Instrument"></select></label>
+  <button id="btnCycle" class="primary" style="width:100%;margin-top:8px">Run evaluation cycle</button>
+  <button id="btnBacktest" class="secondary" style="width:100%;margin-top:8px">Run Backtest (EURUSD)</button>
+  <pre id="cycleOutput" style="margin-top:10px"></pre>
+  <p class="ticket-note">PAPER ONLY — live trading disabled. Order ticket never sends real orders; it runs the paper evaluation cycle through the same gates as the dashboard.</p>
+</aside>
+
 <script src="/dashboard.js" defer></script>
 </body>
 </html>
