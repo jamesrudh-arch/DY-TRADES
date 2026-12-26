@@ -152,7 +152,7 @@
 
   function fmtMoneyStatic(v) {
     if (v === null || v === undefined || typeof v !== 'number') return '—';
-    return '$' + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v < 0 ? '–' : '') + '$' + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function ageLabel(ts) {
@@ -464,8 +464,8 @@
 
     const heroEquity = $('heroEquity');
     if (heroEquity) {
-      heroEquity.textContent = equity === null ? '—' : (unrealised !== null && unrealised < 0 ? '–' : '') + '$' + (equity || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      heroEquity.className = 'hero-equity ' + (unrealised === null ? '' : (unrealised >= 0 ? 'up' : 'down'));
+      heroEquity.textContent = equity === null ? '—' : (equity < 0 ? '–' : '') + '$' + Math.abs(equity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      heroEquity.className = 'hero-equity';
     }
     const heroUnrealised = $('heroUnrealised');
     if (heroUnrealised) {
@@ -473,7 +473,7 @@
       heroUnrealised.style.color = unrealised === null ? '' : (unrealised >= 0 ? 'var(--up)' : 'var(--down-text)');
     }
     const heroCash = $('heroCash');
-    if (heroCash) heroCash.textContent = cash === null ? '—' : fmtMoneyStatic(Math.abs(cash));
+    if (heroCash) heroCash.textContent = cash === null ? '—' : fmtMoneyStatic(cash);
     const heroPositions = $('heroPositions');
     if (heroPositions) heroPositions.textContent = nPositions === null ? '—' : String(nPositions);
     const heroStamp = $('heroStamp');
