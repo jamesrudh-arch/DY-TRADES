@@ -112,21 +112,40 @@ Never commit real values. `.env.example` is the reference.
 ## 4. Railway setup (owner — manual)
 
 1. Create a Railway service from this repository, using the **Dockerfile**
-   builder (see `railway.toml`; `builder = "dockerfile"`).
+   builder (see `.railway/railway.ts`; `builder = "DOCKERFILE"`; the legacy
+   `railway.toml` remains the Config-as-Code source until the migration in
+   §4.3 is applied).
 2. Set the required environment variables (see §2) in Railway's dashboard.
    Railway injects `PORT` automatically — do not set it.
-3. Railway should build with the root `Dockerfile`, which runs as a
-   non-root user (`nexus`), sets `NEXUS_ENV=production`,
-   `NEXUS_BIND_HOST=0.0.0.0` and `NEXUS_DB=/data/nexus_paper.db`, and
-   declares the `/data` volume.
-4. Add the `dy-trades-paper-data` volume at `/data` (see `railway.toml`).
+3. Railway builds with the root `Dockerfile`. The container STARTS as root
+   and the entrypoint — which is the only thing running before the drop —
+   does exactly: (a) initialize the mounted `/data` volume (chown -R to
+   `nexus:nexus`, chmod 750), failing closed when the directory is missing
+   or unwritable; (b) drop to the non-root `nexus` user via `setpriv`
+   (clears supplementary groups, no-new-privileges, empty capability sets);
+   (c) exec the app as `nexus`. Direct startup, no proxy sidecar. The image
+   sets `NEXUS_ENV=production`, `NEXUS_BIND_HOST=0.0.0.0` and
+   `NEXUS_DB=/data/nexus_paper.db`. **No VOLUME instruction** is declared
+   (Railway's Dockerfile validation rejects it) — the volume comes from the
+   service config, never from the image.
+4. Add the `dy-trades-paper-data` volume at `/data` (see `.railway/railway.ts`).
    It is the pending-write outbox queue only; do not treat it as durable
-   ledger storage.
-5. `railway.toml` configures:
+   ledger storage. Railway mounts volumes root-owned; that is exactly why
+   the entrypoint initializes ownership before the drop (see `§4.1`).
+   `RAILWAY_RUN_UID=0` is the documented alternative — it makes the app
+   run as root at container start, which is NOT the strategy chosen here;
+   only use it if the entrypoint is deliberately bypassed (e.g. an explicit
+   owner decision).
+5. `.railway/railway.ts` configures:
    - `preDeployCommand = ["python", "-m", "nexus_ai.migrations"]` — explicit,
      controlled migration execution, run BEFORE the new deployment starts.
    - `healthcheckPath = "/api/ready"` — readiness routing (not liveness).
-   - `restartPolicyType = "on_failure"` with `restartPolicyMaxRetries = 10`.
+   - `replicas = 1` — single replica; a volume is one local filesystem and
+     Railway forbids replicas on volume-backed services.
+   - restart policy is NOT declared: it equals Railway's default (on failure,
+     max 10 retries) and declaring it would produce a permanent no-op plan
+     diff every run. To change it, declare `deploy.restartPolicyType`
+     deliberately.
 6. `/api/ready` is public (no secrets, no connection strings) and returns
    503 **when any of these fail**: database unreachable, migrations pending or
    the migration registry missing/unreadable, failed outbox rows present
@@ -143,6 +162,51 @@ Never commit real values. `.env.example` is the reference.
 deploy yourself: the build succeeds, the container binds `0.0.0.0:$PORT`,
 `/api/ready` returns 200, `/api/health` reports the feed honestly, and a
 real browser session survives a redeploy.
+
+### 4.1 Volume permissions (why the entrypoint exists)
+
+Railway mounts volumes root-owned at container start, but the SQLite outbox
+must live on that volume. The app must therefore not run as root just to
+write files — the image's default pattern (`USER nexus`) cannot chown a
+root-owned volume. The entrypoint runs as root for a single step —
+`chown -R nexus:nexus /data` + `chmod 750 /data` — then drops to `nexus`
+via `setpriv` (clears supplementary groups, no-new-privileges, empty
+capability sets; execs the app as `nexus`). The container start → drop →
+app → graceful SIGTERM shutdown chain is preserved by exec. There is no
+in-memory fallback and no silent root-escape: if the volume is missing or
+cannot be initialized, the entrypoint exits non-zero and the deploy is
+blocked — the honest failure.
+
+### 4.2 No horizontal scaling
+
+The SQLite outbox + volume architecture is single-instance: a volume holds
+one local filesystem and Railway does not allow replicas on volume-backed
+services (see the volumes reference caveats). Do NOT raise replicas, add
+regions or split the service. Horizontal scaling would require replacing
+the SQLite outbox with a shared store (Supabase, already the durable record)
+— out of scope for this deployment.
+
+### 4.3 Config as Code → Infrastructure as Code (railway.toml → .railway/railway.ts)
+
+Railway deprecated Config as Code (`railway.toml` / `railway.json`): existing
+files keep working for legacy services but stop being read on **2027-01-01
+(hard cutoff)**, and new services cannot opt in. The replacement is
+`.railway/railway.ts` (IaC). The file mirrors the settings railway.toml
+carries — Dockerfile build, explicit pre-deploy migration, /api/ready
+healthcheck with timeout 100, the /data volume, single replica — and
+deliberately does not restate the default restart policy (on failure, 10
+retries) so plans stay clean.
+
+**Owner-side cutover (not run here — requires Railway account access):**
+1. Install the Railway CLI and link the project: `railway login && railway link`.
+2. Review the file: `npx railway@latest config plan` (preview only — safe,
+   no changes). Confirm no settings are lost; note that the pre-deploy
+   command and healthcheck are unchanged.
+3. Only after reviewing the plan: `railway config apply` (confirm
+   explicitly; destructive changes are marked and).
+4. Verify the service renders with `/api/ready` 200 and a real browser
+   session, then delete `railway.toml` in the same change set so there is
+   never two sources of truth. Do not delete railway.toml before the apply.
 
 ## 5. Migration strategy (explicit, controlled)
 
