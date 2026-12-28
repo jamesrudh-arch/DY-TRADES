@@ -119,14 +119,23 @@ def migrations_applied(url: str | None = None, *, connect=None) -> dict:
             "detail": "outbox-local mode: no SUPABASE_DB_URL, migrations not applied",
         }
     connect = connect or pgmod.connect
-    conn = connect(url)
+    all_files = sorted(f.name for f in MIGRATIONS_DIR.glob("*.sql"))
+    try:
+        conn = connect(url)
+    except Exception:
+        # Registry unreachable — report honestly, never fabricate success.
+        return {
+            "applied": [],
+            "pending": all_files,
+            "ok": False,
+            "detail": "migration registry unavailable (connection failed)",
+        }
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT name FROM _migrations")
             # Text columns come back as bytes on SQL_ASCII databases; the
             # file names are str — normalize before comparing.
             done = {(row[0].decode("utf-8", "surrogateescape") if isinstance(row[0], bytes) else row[0]) for row in cur.fetchall()}
-        all_files = sorted(f.name for f in MIGRATIONS_DIR.glob("*.sql"))
         pending = [n for n in all_files if n not in done]
         return {
             "applied": sorted(done & set(all_files)),
@@ -136,7 +145,6 @@ def migrations_applied(url: str | None = None, *, connect=None) -> dict:
         }
     except Exception:
         # Registry missing or unreadable — report honestly, never create it.
-        all_files = sorted(f.name for f in MIGRATIONS_DIR.glob("*.sql"))
         return {
             "applied": [],
             "pending": all_files,

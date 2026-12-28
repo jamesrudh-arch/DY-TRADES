@@ -112,7 +112,17 @@ def verify_password(stored: str, password: str) -> bool:
 def _totp_digits(secret_b32: str, t: Optional[int] = None) -> str:
     if t is None:
         t = int(time.time()) // 30
-    secret = base64.b32decode(secret_b32.upper() + "======")
+    # base32 is 5 bytes encoded in 8 characters. Secrets produced by
+    # generate_totp_secret() carry no padding; either way, strip any stale
+    # padding and derive the correct padding rather than appending a fixed
+    # amount (the previous "+ \"======\"" hack turned a 32-char secret into a
+    # 38-char string and crashed every TOTP verification with binascii.Error).
+    raw = (secret_b32 or "").strip().upper().rstrip("=")
+    if not raw:
+        raise ValueError("invalid base32 TOTP secret")
+    if len(raw) % 8:
+        raw += "=" * (8 - len(raw) % 8)
+    secret = base64.b32decode(raw)
     msg = t.to_bytes(8, "big")
     mac = hmac.new(secret, msg, hashlib.sha1).digest()
     offset = mac[-1] & 0x0F
@@ -127,14 +137,21 @@ def generate_totp_secret() -> str:
 
 
 def verify_totp(secret_b32: str, token: str, window: int = 1) -> bool:
-    """Verify a 6-digit TOTP token against the base32 secret."""
-    if not token.isdigit() or len(token) != 6:
+    """Verify a 6-digit TOTP token against the base32 secret.
+
+    Any failure — malformed secret, undecodable bytes, wrong code — is a
+    clean False, never an exception and never a fabricated success.
+    """
+    try:
+        if not token.isdigit() or len(token) != 6:
+            return False
+        now = int(time.time()) // 30
+        for offset in range(-window, window + 1):
+            if _totp_digits(secret_b32, now + offset) == token:
+                return True
         return False
-    now = int(time.time()) // 30
-    for offset in range(-window, window + 1):
-        if _totp_digits(secret_b32, now + offset) == token:
-            return True
-    return False
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------------------

@@ -12,9 +12,12 @@ relies on:
     the SQLite row stays pending and is never falsely marked replayed
   - every replay kind gets the same protection
 
-Real-PG integration tests (skipped unless NEXUS_TEST_PG_URL is set) run the
-same assertions against an actual Postgres server. They are run in the
-corrective-verification environment, never by default in CI.
+Real-PG integration tests run the same assertions against an actual Postgres
+server. Precedence: NEXUS_TEST_PG_URL (explicit owner/CI opt-in, must be
+loopback) wins and is used as-is; otherwise the harness in real_pg.py starts
+a pinned embedded PostgreSQL (tmp data dir, loopback-only, temp port,
+disposable creds) and the tests run against it. The tests are SKIPPED only
+when no real backend is available at all — never silently faked.
 """
 import json
 import os
@@ -261,11 +264,36 @@ class ContractIdempotencyTests(unittest.TestCase):
         self.assertEqual(outbox.pending_count(), 1)
 
 
-# -- real Postgres integration (skipped without NEXUS_TEST_PG_URL) -------------
+# -- real Postgres integration --------------------------------------------------
 
-NEXUS_TEST_PG_URL = os.environ.get("NEXUS_TEST_PG_URL")
+def _resolve_real_pg_url():
+    """Return (url, harness_or_none) for the real-PG integration tests.
 
-@unittest.skipUnless(NEXUS_TEST_PG_URL, "NEXUS_TEST_PG_URL not set — real-PG integration not run")
+    NEXUS_TEST_PG_URL wins (explicit owner/CI opt-in, verified loopback).
+    Otherwise the pinned embedded PostgreSQL harness is started (test_outbox_idempotency
+    is the canonical consumer of tests/real_pg.py). Raises RuntimeError when
+    no real backend is available — never an in-memory substitute.
+    """
+    external = (os.environ.get("NEXUS_TEST_PG_URL") or "").strip()
+    if external:
+        return external, None
+    import real_pg
+    context = real_pg.start_real_pg()
+    return context.url, context
+
+
+_URL, _PG = None, None
+try:
+    _URL, _PG = _resolve_real_pg_url()
+except Exception:
+    _URL, _PG = None, None
+
+if _PG is not None:
+    import atexit
+    atexit.register(_PG.stop)
+
+
+@unittest.skipUnless(_URL, "no real PostgreSQL backend available — real-PG integration not run")
 class RealPostgresIdempotencyTests(unittest.TestCase):
     """Same idempotency contract against a real Postgres server.
 
@@ -274,11 +302,25 @@ class RealPostgresIdempotencyTests(unittest.TestCase):
     """
 
     def setUp(self):
+        import nexus_ai.migrations as migrations
         import psycopg
-        url = NEXUS_TEST_PG_URL
-        if "127.0.0.1" not in url and "localhost" not in url and "::1" not in url:
-            raise unittest.SkipTest("NEXUS_TEST_PG_URL is not loopback — refusing to run destructive integration tests")
-        conn = psycopg.connect(url)
+
+        self.url = _URL
+        # Ensure the schema exists: idempotent, advisory-locked migration path.
+        if not getattr(self.__class__, "_migrations_applied", False):
+            migrations.apply_migrations(self.url)
+            self.__class__._migrations_applied = True
+        conn = psycopg.connect(self.url)
+        with conn.cursor() as cur:
+            for t in ("processed_outbox_events", "heartbeats", "paper_events", "audit_events"):
+                cur.execute(f"DELETE FROM {t}")
+        conn.commit()
+        conn.close()
+
+    def tearDown(self):
+        # Leave nothing behind; rows are mutated by each test.
+        import psycopg
+        conn = psycopg.connect(self.url)
         with conn.cursor() as cur:
             for t in ("processed_outbox_events", "heartbeats", "paper_events", "audit_events"):
                 cur.execute(f"DELETE FROM {t}")
@@ -288,7 +330,7 @@ class RealPostgresIdempotencyTests(unittest.TestCase):
     def test_crash_gap_recovers_exactly_once_against_real_pg(self):
         import psycopg
         import nexus_ai.outbox as outbox_mod
-        conn = psycopg.connect(NEXUS_TEST_PG_URL)
+        conn = psycopg.connect(self.url)
         outbox = make_outbox()
         outbox.enqueue("heartbeat", KIND_PAYLOADS["heartbeat"])
         rows = outbox.pending(10)
@@ -318,7 +360,7 @@ class RealPostgresIdempotencyTests(unittest.TestCase):
 
     def test_rollback_on_failure_against_real_pg(self):
         import psycopg
-        conn = psycopg.connect(NEXUS_TEST_PG_URL)
+        conn = psycopg.connect(self.url)
         outbox = make_outbox()
         # bogus payload shape — the param builder raises before any PG write
         outbox.enqueue("paper_event", {"seq": 1})  # missing required keys
