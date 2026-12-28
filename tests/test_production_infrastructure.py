@@ -36,7 +36,7 @@ from nexus_ai import auth as _auth
 
 class FakeConn:
     def __init__(self):
-        self.sessions = []          # rows: token,email,created_at,expires_at,totp_verified
+        self.sessions = []          # rows: token_hash,email,created_at,expires_at,totp_verified
         self._migrations = set()    # migration file names recorded
         self.closed = False
         self.executed = []
@@ -79,27 +79,27 @@ class FakeCursor:
             now = params[0]
             self.conn.sessions = [r for r in self.conn.sessions if r[3] > now]
         elif sql_up.startswith("INSERT INTO SESSIONS"):
-            token, email, created_at, expires_at, totp = params
-            if not any(r[0] == token for r in self.conn.sessions):
-                self.conn.sessions.append((token, email, created_at, expires_at, totp))
+            token_hash, email, created_at, expires_at, totp = params
+            if not any(r[0] == token_hash for r in self.conn.sessions):
+                self.conn.sessions.append((token_hash, email, created_at, expires_at, totp))
         elif sql_up.startswith("UPDATE SESSIONS SET TOTP_VERIFIED = 1"):
-            token = params[0]
-            self.conn.sessions = [(t, e, c, ex, 1) for (t, e, c, ex, _v) in self.conn.sessions if t != token] + \
-                                 [(t, e, c, ex, 1) for (t, e, c, ex, _v) in self.conn.sessions if t == token]
-        elif sql_up.startswith("DELETE FROM SESSIONS WHERE TOKEN"):
-            token = params[0]
-            self.conn.sessions = [r for r in self.conn.sessions if r[0] != token]
-        elif sql_up.startswith("SELECT TOKEN, EMAIL, CREATED_AT, TOTP_VERIFIED"):
-            token, now = params
+            token_hash = params[0]
+            self.conn.sessions = [(t, e, c, ex, 1) for (t, e, c, ex, _v) in self.conn.sessions if t != token_hash] + \
+                                 [(t, e, c, ex, 1) for (t, e, c, ex, _v) in self.conn.sessions if t == token_hash]
+        elif sql_up.startswith("DELETE FROM SESSIONS WHERE TOKEN_HASH") or sql_up.startswith("DELETE FROM SESSIONS WHERE TOKEN"):
+            token_hash = params[0]
+            self.conn.sessions = [r for r in self.conn.sessions if r[0] != token_hash]
+        elif sql_up.startswith("SELECT EMAIL, CREATED_AT, TOTP_VERIFIED"):
+            token_hash, now = params
             for r in self.conn.sessions:
-                if r[0] == token and r[3] > now:
-                    self._fetchone = (r[0], r[1], r[2], r[4])
+                if r[0] == token_hash and r[3] > now:
+                    self._fetchone = (r[1], r[2], r[4])
                     return self
             self._fetchone = None
-        elif sql_up.startswith("SELECT TOKEN FROM SESSIONS"):
-            token, now = params
+        elif sql_up.startswith("SELECT TOKEN_HASH FROM SESSIONS"):
+            token_hash, now = params
             for r in self.conn.sessions:
-                if r[0] == token and r[3] > now:
+                if r[0] == token_hash and r[3] > now:
                     self._fetchone = (r[0],)
                     return self
             self._fetchone = None
@@ -147,16 +147,36 @@ class DurableSessionTests(unittest.TestCase):
         with patcher:
             token = _auth.create_session("owner@example.com", totp_verified=False)
             self.assertTrue(isinstance(token, str) and len(token) >= 32)
-            rows = [r for r in conn.sessions if r[0] == token]
-            self.assertEqual(len(rows), 1, "durable row persisted")
+            rows = [r for r in conn.sessions if r[0] == _auth._hash_token(token)]
+            self.assertEqual(len(rows), 1, "durable row persisted (hashed)")
             session = _auth.validate_session(token)
             self.assertIsNotNone(session)
             self.assertEqual(session.email, "owner@example.com")
+            self.assertEqual(session.token, token, "session carries the raw browser token")
             self.assertFalse(session.totp_verified)
 
             _auth.delete_session(token)
-            self.assertFalse(any(r[0] == token for r in conn.sessions), "durable deletion")
+            self.assertFalse(any(r[0] == _auth._hash_token(token) for r in conn.sessions), "durable deletion")
             self.assertIsNone(_auth.validate_session(token))
+
+    def test_stored_value_is_hashed_not_raw_token(self):
+        """The durable row must never contain the raw token."""
+        patcher, conn = _patched_auth_pg()
+        with patcher:
+            token = _auth.create_session("owner@example.com", totp_verified=False)
+            self.assertTrue(any(r[0] != token for r in conn.sessions))
+            self.assertEqual(conn.sessions[0][0], _auth._hash_token(token))
+            # the raw token must appear nowhere in the durable row
+            self.assertNotIn(token, [str(v) for r in conn.sessions for v in r])
+
+    def test_token_hash_is_used_for_validation(self):
+        """Lookups happen by SHA-256 digest, not by raw token."""
+        patcher, conn = _patched_auth_pg()
+        with patcher:
+            token = _auth.create_session("owner@example.com")
+            self.assertIsNotNone(_auth.validate_session(token))
+            # a raw-token lookup (the old, unsafe shape) must NOT match
+            self.assertFalse(any(r[0] == token for r in conn.sessions))
 
     def test_durable_sessions_survive_in_memory_reset(self):
         """Durable rows are the system of record, not process memory: clearing
@@ -178,7 +198,7 @@ class DurableSessionTests(unittest.TestCase):
             fake_owner.totp_required = True
             token = _auth.create_session("owner@example.com", totp_verified=False)
             self.assertTrue(_auth.verify_totp_session(token, "123456"))
-            row = [r for r in conn.sessions if r[0] == token][0]
+            row = [r for r in conn.sessions if r[0] == _auth._hash_token(token)][0]
             self.assertEqual(row[4], 1)
             session = _auth.validate_session(token)
             self.assertTrue(session.totp_verified)
@@ -224,6 +244,86 @@ class DurableSessionTests(unittest.TestCase):
             self.assertFalse(_auth.sessions_durable())
         with patch("nexus_ai.auth._sessions_connect", return_value=lambda url=None: FakeConn()):
             self.assertTrue(_auth.sessions_durable())
+
+
+class LogoutDurabilityTests(unittest.TestCase):
+    """Logout must confirm the durable deletion: an already-absent session is
+    an idempotent success; a database failure must fail closed (503), never
+    silently report success or fall back to in-memory state."""
+
+    def test_logout_absent_session_is_idempotent_success(self):
+        patcher, conn = _patched_auth_pg()
+        with patcher:
+            # delete a session that was never created: must not raise
+            _auth.delete_session("never-issued-token-123")
+            self.assertEqual(conn.sessions, [])
+
+    def test_logout_database_failure_raises_sessionpersistenceerror(self):
+        class _BadConn:
+            def cursor(self):
+                raise RuntimeError("db down")
+
+            def close(self): pass
+
+        with patch("nexus_ai.auth._sessions_connect", return_value=lambda url=None: _BadConn()):
+            with self.assertRaises(_auth.SessionPersistenceError):
+                _auth.delete_session("some-token-123")
+
+    def test_logout_http_returns_503_on_durable_failure(self):
+        """The HTTP logout handler must return 503 when the durable deletion
+        fails — never report a logout that did not happen."""
+        import threading
+        import urllib.request
+        import urllib.error
+
+        class _BadConn:
+            def cursor(self):
+                raise RuntimeError("db down")
+
+            def close(self): pass
+
+        with patch("nexus_ai.auth._sessions_connect", return_value=lambda url=None: _BadConn()), \
+             patch.dict(os.environ, {"NEXUS_ENV": "development"}, clear=False):
+            httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+            thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f"http://127.0.0.1:{httpd.server_address[1]}/api/logout"
+                req = urllib.request.Request(url, data=b"{}", method="POST",
+                                              headers={"X-Session-Token": "some-token-123",
+                                                       "Content-Type": "application/json"})
+                try:
+                    urllib.request.urlopen(req, timeout=5)
+                    code, body = 200, ""
+                except urllib.error.HTTPError as e:
+                    code, body = e.code, e.read().decode()
+                self.assertEqual(code, 503, "durable logout failure must be 503")
+                self.assertNotIn('"ok": true', body.lower())
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
+    def test_replay_after_logout_returns_401(self):
+        """After a durable logout, replaying the token must be rejected."""
+        patcher, conn = _patched_auth_pg()
+        with patcher:
+            token = _auth.create_session("owner@example.com")
+            _auth.delete_session(token)
+            self.assertIsNone(_auth.validate_session(token))
+
+
+class TokenAtRestCheck(unittest.TestCase):
+    """End-to-end: the durable row persisted by create_session must not
+    contain the raw token and must authenticate via hash."""
+
+    def test_token_at_rest_and_validation(self):
+        patcher, conn = _patched_auth_pg()
+        with patcher:
+            token = _auth.create_session("owner@example.com")
+            self.assertFalse(any(token in str(r) for r in conn.sessions))
+            session = _auth.validate_session(token)
+            self.assertIsNotNone(session)
+            self.assertEqual(_auth._hash_token(token), conn.sessions[0][0])
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ hashed passwords, optional two-step login, secrets only in Railway variables."
 
 Password hashing uses PBKDF2-HMAC-SHA256 from the `cryptography` package
 (approved dependency, see section A4). TOTP uses stdlib hmac + hashlib.
-Sessions are durable across restarts when Supabase is configured (durable Postgres sessions, see migration 002); otherwise they are in-memory with expiry (honest outbox-local mode). The owner's browser holds a session token.
+Sessions are durable across restarts when Supabase is configured (durable Postgres sessions, see migration 002); otherwise they are in-memory with expiry (honest outbox-local mode). The owner's browser holds a session token — and ONLY the SHA-256 digest of the token is persisted in Postgres. The raw token is never stored, logged or returned in any form other than the login response.
 """
 from __future__ import annotations
 
@@ -196,6 +196,15 @@ class Session:
     totp_verified: bool = False
 
 
+def _hash_token(token: str) -> str:
+    """Return the SHA-256 hex digest of the raw session token.
+
+    The digest is what the durable store persists. The raw token is never
+    stored, logged or used as a key anywhere — only the one-way digest is.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 _SESSIONS: dict[str, Session] = {}
 _SESSIONS_LOCK = __import__("threading").Lock()
 
@@ -220,6 +229,7 @@ def sessions_durable() -> bool:
 
 def create_session(email: str, totp_verified: bool = False) -> str:
     token = secrets.token_urlsafe(32)
+    token_hash = _hash_token(token)
     now = time.time()
     expires_at = now + SESSION_TTL_SECONDS
     connector = _sessions_connect()
@@ -231,9 +241,9 @@ def create_session(email: str, totp_verified: bool = False) -> str:
                 # Opportunistic purge of expired rows (bounded, non-blocking).
                 cur.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
                 cur.execute(
-                    "INSERT INTO sessions(token, email, created_at, expires_at, totp_verified) "
-                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (token) DO NOTHING",
-                    (token, email, now, expires_at, 1 if totp_verified else 0),
+                    "INSERT INTO sessions(token_hash, email, created_at, expires_at, totp_verified) "
+                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (token_hash) DO NOTHING",
+                    (token_hash, email, now, expires_at, 1 if totp_verified else 0),
                 )
             conn.commit()
             return token
@@ -255,25 +265,31 @@ def create_session(email: str, totp_verified: bool = False) -> str:
 
 
 def validate_session(token: str) -> Optional[Session]:
-    """Return session if valid and not expired, else None."""
+    """Return the session for a valid, unexpired token, else None.
+
+    Durable mode: the browser-supplied raw token is hashed and looked up.
+    The returned Session carries the raw token the browser supplied (the
+    exact value it will present on the next request).
+    """
     if not isinstance(token, str) or not token:
         return None
     connector = _sessions_connect()
     if connector is not None:
+        token_hash = _hash_token(token)
         conn = None
         try:
             conn = connector()
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT token, email, created_at, totp_verified FROM sessions "
-                    "WHERE token = %s AND expires_at > %s",
-                    (token, time.time()),
+                    "SELECT email, created_at, totp_verified FROM sessions "
+                    "WHERE token_hash = %s AND expires_at > %s",
+                    (token_hash, time.time()),
                 )
                 row = cur.fetchone()
             if row is None:
                 return None
-            return Session(token=row[0], email=row[1], created_at=row[2],
-                           totp_verified=bool(row[3]))
+            return Session(token=token, email=row[0], created_at=row[1],
+                           totp_verified=bool(row[2]))
         except Exception:
             # Fail closed: an unreadable session store means no session.
             return None
@@ -302,13 +318,14 @@ def require_totp(session: Session) -> bool:
 def verify_totp_session(token: str, totp_code: str) -> bool:
     connector = _sessions_connect()
     if connector is not None:
+        token_hash = _hash_token(token)
         conn = None
         try:
             conn = connector()
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT token FROM sessions WHERE token = %s AND expires_at > %s",
-                    (token, time.time()),
+                    "SELECT token_hash FROM sessions WHERE token_hash = %s AND expires_at > %s",
+                    (token_hash, time.time()),
                 )
                 row = cur.fetchone()
                 if row is None:
@@ -318,8 +335,8 @@ def verify_totp_session(token: str, totp_code: str) -> bool:
                 if not verify_totp(OWNER.totp_secret, totp_code):
                     return False
                 cur.execute(
-                    "UPDATE sessions SET totp_verified = 1 WHERE token = %s",
-                    (token,),
+                    "UPDATE sessions SET totp_verified = 1 WHERE token_hash = %s",
+                    (token_hash,),
                 )
                 conn.commit()
                 return True
@@ -343,20 +360,28 @@ def verify_totp_session(token: str, totp_code: str) -> bool:
 
 
 def delete_session(token: str) -> None:
+    """Revoke a session and confirm the durable deletion.
+
+    Durable mode (Postgres configured): raises SessionPersistenceError on
+    any database failure — never silently fall back to in-memory state and
+    never report a durable logout that did not happen. An already-absent
+    session is an idempotent successful logout (rowcount 0 is not an error).
+    In-memory mode (outbox-local dev): removes the local session and returns.
+    """
     connector = _sessions_connect()
     if connector is not None:
+        token_hash = _hash_token(token)
         conn = None
         try:
             conn = connector()
             with conn.cursor() as cur:
-                cur.execute("DELETE FROM sessions WHERE token = %s", (token,))
+                cur.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
             conn.commit()
             return
-        except Exception:
-            # Best-effort: deleting a session that does not exist or cannot be
-            # deleted must never turn a logout into an error, but it never
-            # resurrects a session that failed closed.
-            return
+        except Exception as exc:
+            raise SessionPersistenceError(
+                f"durable session deletion failed: {type(exc).__name__}"
+            ) from exc
         finally:
             if conn is not None:
                 try:

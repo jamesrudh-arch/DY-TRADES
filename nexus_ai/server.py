@@ -16,9 +16,10 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 from .auth import (
-    OWNER, auth_required_for_production, create_session, delete_session,
-    generate_totp_secret, hash_password, load_owner_config, owner_configured,
-    require_totp, verify_password, verify_totp_session, validate_session,
+    OWNER, SessionPersistenceError, auth_required_for_production,
+    create_session, delete_session, generate_totp_secret, hash_password,
+    load_owner_config, owner_configured, require_totp, verify_password,
+    verify_totp_session, validate_session,
 )
 from .brokers import BrokerConfig
 from .engine import NexusEngine
@@ -192,7 +193,12 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_logout(self):
         token = self.headers.get("X-Session-Token", "")
         if token:
-            delete_session(token)
+            try:
+                delete_session(token)
+            except SessionPersistenceError as exc:
+                # Durable deletion did NOT happen. Never report a successful
+                # logout that did not occur — fail closed and say so.
+                return self._json({"error": "session storage unavailable; try again later"}, 503)
         return self._json({"ok": True})
 
     # -- one-time owner setup (no shell required) --------------------------

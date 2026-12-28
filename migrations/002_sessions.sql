@@ -5,15 +5,29 @@
 -- make owner sessions durable across application restarts while keeping
 -- the same single-owner, fail-closed semantics.
 --
+-- SECURITY: the raw browser session token is a bearer credential. It is
+-- NEVER stored here — only the SHA-256 digest of the token (a one-way,
+-- non-reversible hash) is persisted, together with the owner email and the
+-- expiry timestamp. The raw token exists only in the authenticated browser
+-- (and in the server's in-process session object) for the session's life.
+-- Anyone with read access to this table cannot reuse a live session, because
+-- the digest alone cannot be used to authenticate (the raw token is required
+-- to validate) and cannot be reversed to recover the token.
+--
 -- Scope: session records only. No passwords, hashes or TOTP secrets are
--- stored here — only the random 32-byte session token, the owner email and
--- the expiry timestamp. Rows expire (expires_at) and are deleted on logout.
+-- stored here. Rows expire (expires_at) and are deleted on logout.
 -- Paper-trading safety and live-trading restrictions are unchanged.
 --
 -- Idempotent: CREATE TABLE/INDEX IF NOT EXISTS.
+--
+-- Pre-release note (2026-12-27): this migration was never applied to any
+-- persistent/external database (only the throwaway local test database created
+-- for this PR), so the token column is corrected in place from `token TEXT`
+-- to `token_hash TEXT`. No data migration from the old (unreleased) schema is
+-- required: no production session rows ever existed.
 
 CREATE TABLE IF NOT EXISTS sessions(
-  token TEXT PRIMARY KEY,
+  token_hash TEXT PRIMARY KEY,
   email TEXT NOT NULL,
   created_at DOUBLE PRECISION NOT NULL,
   expires_at DOUBLE PRECISION NOT NULL,
