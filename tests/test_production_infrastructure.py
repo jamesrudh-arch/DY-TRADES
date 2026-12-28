@@ -377,7 +377,7 @@ class AdvisoryLockTests(unittest.TestCase):
         result = m.apply_migrations("postgres://contract-fake", connect=_fake_connect(conn))
         executed = [sql for sql in conn.executed if "PG_ADVISORY" in sql.upper()]
         self.assertEqual(executed, [], "contract fakes skip advisory lock")
-        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql"])
+        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"])
 
 
 # ---------------------------------------------------------------------------
@@ -407,7 +407,7 @@ class ReadinessTests(unittest.TestCase):
                                      "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
              patch("nexus_ai.pg.ping", return_value=True), \
              patch("nexus_ai.migrations.migrations_applied",
-                   return_value={"applied": ["001_core.sql", "002_sessions.sql"],
+                   return_value={"applied": ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"],
                                  "pending": [], "ok": True}), \
              patch("nexus_ai.auth.sessions_durable", return_value=True):
             payload, status = server._readiness_status()

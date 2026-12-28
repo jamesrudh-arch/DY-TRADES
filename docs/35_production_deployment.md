@@ -28,8 +28,20 @@ Railway service (Docker container, NEXUS_ENV=production)
 
 - **Supabase Postgres is the system of record.** The SQLite outbox is the
   pending-write buffer only; it is not consulted for reads in production and
-  must be treated as disposable (a restart can lose un-replayed pending
-  writes, which the outbox surfaces honestly as `outbox.pending`).
+  is disposable as a *store* — but it is correctness-critical as a *queue*:
+  every enqueued event carries a stable UUID (`event_id`) assigned at enqueue
+  time and never regenerated.
+- **Outbox replay is idempotent.** The replay loop inserts the durable
+  `processed_outbox_events` marker (migration `003_outbox_processed.sql`) in
+  the **same Postgres transaction** as the ledger insert. A duplicate marker
+  means the event is already durable — the ledger insert is skipped, so a
+  crash between commit and SQLite marking can never insert an event twice.
+  The SQLite row is marked replayed only after the Postgres commit; a failed
+  write rolls back BOTH marker and ledger insert atomically, leaving the row
+  pending for a later retry (never falsely marked replayed). Pending events
+  are never dropped by retention — only already-replayed rows are purged.
+  Markers are retained indefinitely (they protect the recovery/restoration
+  window).
 - **Owner sessions are durable in Postgres** (migration `002_sessions.sql`).
   The owner session survives process restarts and redeploys — and logout is
   durable (logout deletes the row; replay after logout returns 401).
@@ -128,7 +140,9 @@ real browser session survives a redeploy.
 
 - Migrations never run at container startup by default (`NEXUS_AUTO_MIGRATE`
   unset/off). They run **once per deploy** in the pre-deploy command:
-  `python -m nexus_ai.migrations`.
+  `python -m nexus_ai.migrations`. Currently applied:
+  `001_core.sql` (core + ledger tables), `002_sessions.sql` (hashed durable
+  sessions), `003_outbox_processed.sql` (outbox idempotency markers).
 - The runner takes a **Postgres advisory lock** (id `20261226`) so multiple
   workers cannot race to apply the same file. A second worker blocks on the
   lock, then re-reads `_migrations` and sees nothing pending.

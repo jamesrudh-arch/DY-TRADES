@@ -100,7 +100,7 @@ class MigrationTests(unittest.TestCase):
         from nexus_ai.migrations import apply_migrations
         conn, connect = self._fake_pg()
         result = apply_migrations("postgres://contract-fake", connect=connect)
-        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql"])
+        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"])
         self.assertIn("001_core.sql", conn._migrations)
         self.assertIn("002_sessions.sql", conn._migrations)
         sql_text = " ".join(conn.execs).upper()

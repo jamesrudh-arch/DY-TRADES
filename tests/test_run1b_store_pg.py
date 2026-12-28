@@ -42,9 +42,9 @@ class ContractConn:
         m = re.match(r"^CREATE TABLE IF NOT EXISTS ([a-z_0-9]+)", sql, re.I)
         if m:
             self.create_table(m.group(1).lower())
-            return
+            return 0
         # CREATE INDEX IF NOT EXISTS ... — no-op
-        return
+        return 0
 
     def execute_select(self, sql, params):
         sql = sql.strip()
@@ -119,30 +119,39 @@ class ContractConn:
     def execute_dml(self, sql, params):
         sql = sql.strip()
         upper = sql.upper()
+        # outbox dedupe marker: ON CONFLICT (event_id) DO NOTHING
+        if upper.startswith("INSERT INTO PROCESSED_OUTBOX_EVENTS"):
+            event_id, kind, processed_at = params
+            rows = self.tables.setdefault("processed_outbox_events", [])
+            if any(r["event_id"] == event_id for r in rows):
+                self._pending_rowcount = 0
+                return 0
+            rows.append({"event_id": event_id, "kind": kind, "processed_at": processed_at})
+            return 1
         # migrations apply
         if upper.startswith("INSERT INTO _MIGRATIONS"):
             name = params[0]
             self.tables["_migrations"] = [r for r in self.tables.get("_migrations", []) if r["name"] != name]
             self.tables.get("_migrations", []).append({"name": name, "applied_at": params[1]})
-            return
+            return 1
         if upper.startswith("INSERT INTO AUDIT_EVENTS"):
             ts, kind, payload = params
             self.tables.setdefault("audit_events", []).append(
                 {"id": len(self.tables.get("audit_events", [])) + 1, "ts": ts, "kind": kind, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO CANDIDATES", upper)
         if m:
             cid, ts, instrument_id, payload = params
             rows = self.tables.setdefault("candidates", [])
             rows[:] = [r for r in rows if r["candidate_id"] != cid]
             rows.append({"candidate_id": cid, "ts": ts, "instrument_id": instrument_id, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO DECISIONS", upper)
         if m:
             ts, candidate_id, state, payload = params
             rows = self.tables.setdefault("decisions", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "candidate_id": candidate_id, "state": state, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO ORDERS", upper)
         if m:
             cid, ts, account_id, instrument_id, state, payload = params
@@ -150,64 +159,64 @@ class ContractConn:
             rows[:] = [r for r in rows if r["client_order_id"] != cid]
             rows.append({"client_order_id": cid, "ts": ts, "account_id": account_id,
                          "instrument_id": instrument_id, "state": state, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO PREDICTIONS", upper)
         if m:
             ts, candidate_id, payload = params
             rows = self.tables.setdefault("predictions", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "candidate_id": candidate_id, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO EXPERIMENTS", upper)
         if m:
             ts, name, payload = params
             rows = self.tables.setdefault("experiments", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "name": name, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO REGIMES", upper)
         if m:
             ts, instrument_id, payload = params
             rows = self.tables.setdefault("regimes", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "instrument_id": instrument_id, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO INCIDENTS", upper)
         if m:
             ts, kind, payload = params
             rows = self.tables.setdefault("incidents", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "kind": kind, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO PORTFOLIO_SNAPSHOTS", upper)
         if m:
             ts, payload = params
             rows = self.tables.setdefault("portfolio_snapshots", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO OBSERVATIONS", upper)
         if m:
             ts, instrument_id, source, label, payload = params
             rows = self.tables.setdefault("observations", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "instrument_id": instrument_id,
                          "source": source, "label": label, "payload": payload})
-            return
+            return 1
         m = re.match(r"^INSERT INTO PAPER_EVENTS", upper)
         if m:
             seq, ts, kind, detail, snapshot, previous_hash, event_hash = params
             self.tables.setdefault("paper_events", []).append(
                 {"seq": seq, "ts": ts, "kind": kind, "detail": detail, "snapshot": snapshot,
                  "previous_hash": previous_hash, "event_hash": event_hash})
-            return
+            return 1
         m = re.match(r"^INSERT INTO HEARTBEATS", upper)
         if m:
             ts, worker, status = params
             rows = self.tables.setdefault("heartbeats", [])
             rows.append({"id": len(rows) + 1, "ts": ts, "worker": worker, "status": status})
-            return
+            return 1
         m = re.match(r"^UPDATE PREDICTIONS SET PAYLOAD", upper)
         if m:
             payload_raw, rid = params
             for r in self.tables.get("predictions", []):
                 if r["id"] == rid:
                     r["payload"] = payload_raw if isinstance(payload_raw, str) else json.dumps(payload_raw, default=str)
-            return
+            return 1
         raise AssertionError(f"unsupported DML: {sql}")
 
 
@@ -215,6 +224,7 @@ class ContractCursor:
     def __init__(self, conn):
         self.conn = conn
         self._rows = []
+        self.rowcount = 0
 
     def __enter__(self):
         return self
@@ -229,15 +239,18 @@ class ContractCursor:
             result = self.conn.execute_select(sql, params)
             if isinstance(result, list):
                 self._rows = result
-                return
-            self._rows = [(result,)] if result is not None else []
+            else:
+                self._rows = [(result,)] if result is not None else []
+            self.rowcount = len(self._rows)
             return
         if upper.startswith("CREATE TABLE"):
             self.conn.execute_ddl(sql)
+            self.rowcount = 0
             return
         if upper.startswith("CREATE INDEX"):
+            self.rowcount = 0
             return
-        self.conn.execute_dml(sql, params)
+        self.rowcount = self.conn.execute_dml(sql, params) or 0
 
     def fetchall(self):
         return self._rows
@@ -265,7 +278,7 @@ class PgModeContractTests(unittest.TestCase):
         from nexus_ai.migrations import apply_migrations, migrations_applied
         conn = ContractConn()
         result = apply_migrations("postgres://contract-fake", connect=fake_pg_factory(conn))
-        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql"])
+        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"])
         sql = " ".join(str(v) for v in conn.tables.keys()).upper()
         self.assertIn("PAPER_EVENTS", sql)
         result2 = apply_migrations("postgres://contract-fake", connect=fake_pg_factory(conn))
