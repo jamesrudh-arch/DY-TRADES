@@ -24,3 +24,6 @@ verification-runs/*
 !verification-runs/trust-policy.json
 !verification-runs/reviewer-appointment.json
 verification-rules/
+
+# Local fontconfig cache (machine-specific; never track)
+.cache/
