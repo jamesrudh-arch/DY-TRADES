@@ -40,7 +40,7 @@ Railway service (Docker container, NEXUS_ENV=production)
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `SUPABASE_DB_URL` | production | Postgres connection string (Supabase pooler recommended). Without it the app runs outbox-local (honest, not durable). |
+| `SUPABASE_DB_URL` | production | Postgres URI — Supabase **Shared Session Pooler, port 5432** (session mode). Without it the app runs outbox-local (honest, not durable). |
 | `NEXUS_ENV` | production | `production` enables owner-session auth + fail-closed behaviour. `development` is local/dev (loopback-only, no owner auth). |
 | `NEXUS_BIND_HOST` | production | `0.0.0.0` (Railway). Outside production only `127.0.0.1` is legal. |
 | `PORT` | — | Railway injects it; do NOT set it yourself. Local default 8000. |
@@ -59,25 +59,43 @@ Never commit real values. `.env.example` is the reference.
 
 1. Create a Supabase project (or use an existing one). The sandbox cannot
    provision or connect to Supabase — this step is owner-only.
-2. From **Settings → Database → Connection string**, copy the **Session
-   Pooler** URI (port 6543) for the app runtime. The direct connection string
-   (port 5432) also works but is less pool-friendly.
-3. Verify the string has the Supabase pooler host and `/postgres` database.
-   It is a Postgres URI; the app does not require a separate Supabase
-   "service role" key for anything — the connection string is the one
-   privileged value and must stay server-side only.
-4. The app's `sslmode` requirement is handled by the connection string
-   itself (Supabase poolers expect SSL); do not strip it.
+2. From **Connect → Connection string → URI** in the Supabase dashboard,
+   copy the **Shared Session Pooler** URI on **port 5432** for the app runtime.
+   Session mode preserves the backend session state (session-level advisory
+   locks, prepared statements) that the migration strategy and durable
+   ledger replay rely on. Do NOT use the shared Transaction Pooler on port
+   6543 for this application: transaction mode returns the connection to the
+   pool after each transaction, which breaks session-level advisory locks
+   and gains nothing here. The direct connection string
+   (`db.<PROJECT-REF>.supabase.co:5432`) also works where the network offers
+   IPv6/direct access.
+3. Verify the string has the Supabase pooler host, port 5432 and the
+   `/postgres` database. The string is a Postgres URI; the app does not
+   require a separate Supabase "service role" key — the connection string is
+   the one privileged value and must stay server-side only.
+4. The app requires SSL for every non-loopback connection (sets
+   `sslmode=require`); the connection string itself does not need a `?sslmode=`
+   suffix — it is enforced in the driver. Do not strip or downgrade the
+   encryption requirement.
 
 **SSL / pooling / timeout / failure handling:**
 - `nexus_ai/pg.py` opens connections via `psycopg` with a 10s connect
-  timeout.
+  timeout. Every non-loopback connection requires SSL (`sslmode=require`);
+  loopback connections stay SSL-free for local development and testing.
+- The shared Session Pooler on port 5432 is the default connection. It is the
+  only pooled mode that preserves session-level state (advisory locks,
+  prepared statements, temp tables), which the migration strategy and
+  durable ledger replay rely on. The Transaction Pooler (port 6543) is not
+  supported for this application.
 - On connect failure, the app raises `PgUnavailable` and
-  `/api/ready` reports `database: unavailable` / `unreachable` and returns
-  503. `/api/health` stays 200 and reports the outage honestly.
+  `/api/ready` reports `database: unreachable` and returns 503. `/api/health`
+  stays 200 and reports the outage honestly.
 - Session persistence failure in login fails closed with 503 — the owner is
   never handed a session that silently lives in memory.
-- Connection strings are never echoed in errors, logs or API responses.
+- Logout is durable: if the durable deletion fails, the browser is told the
+  logout did not happen (503) rather than being shown a false success.
+- Connection strings, credentials and owner secrets are never echoed in
+  errors, logs or API responses.
 
 ## 4. Railway setup (owner — manual)
 
