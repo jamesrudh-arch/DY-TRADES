@@ -127,6 +127,14 @@ jobs:
               echo "::error::acceptance runner collection failed (hard error)"
               local_exit=1
           fi
+          if [ "$local_exit" != "0" ]; then
+              # Annotate the failing excerpt (bounded + %-escaped) so the run is
+              # self-diagnosing from the run view, not just the step log.
+              grep -E '^(FAIL|ERROR|AssertionError|Traceback|  File "|.*Error:)' verification-runs/ci/unittest.log 2>/dev/null | tail -20 | while IFS= read -r msg; do
+                esc=$(printf '%s' "$msg" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/\n/%0A/g')
+                echo "::error title=Failing test excerpt::$esc"
+              done
+          fi
           exit "$local_exit"
       - name: Build structured evidence (JUnit report, dashboard screenshot, manifest)
         if: always()
@@ -154,7 +162,7 @@ jobs:
           name: dy-trades-acceptance-${{ github.sha }}
           path: verification-runs/ci
           retention-days: 90
-          include-hidden-files: false
+          if-no-files-found: error
   isolated-recovery-fixtures:
     name: Isolated runner recovery fixtures (not off-host acceptance)
     runs-on: ubuntu-24.04
