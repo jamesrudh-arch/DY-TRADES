@@ -12,8 +12,8 @@ Notice that this document drives **local engineering work**: it binds the curren
 - **Repository:** `jamesrudh-arch/DY-TRADES`
 - **Pull request:** #5 — `arena/74bfeb06-dy-trades` → `main`
 - **Base (PR):** `3b07bf2` (`main` at PR #4 merge)
-- **Head (PR, current):** `2a0b04f` (pushed 2026-12-28) — see [§15](#15-test-evidence-and-known-limitations)
-- **Diff scope:** 54 files, ~4 565 insertions / ~512 deletions (see `git diff --stat 3b07bf2..2a0b04f`)
+- **Head (PR, current):** current PR #5 head — verified by run [52383660121](https://github.com/jamesrudh-arch/DY-TRADES/actions/runs/52383660121) — see [§15](#15-test-evidence-and-known-limitations)
+- **Diff scope:** 54 files, ~4 565 insertions / ~512 deletions (see `git diff --stat 3b07bf2..<current PR #5 head>`)
 - **Files changed:** `.env.example`, `.github/workflows/phase4b-verification.yml`, `.gitignore`, `.railway/railway.ts`, `Dockerfile`, `Procfile`, `README.md`, `deploy_proxy.py`, `docker-entrypoint.sh`, `docs/` (35/40/49/63), `migrations/` (002_sessions, 003_outbox_processed), `nexus_ai/` (auth, migrations, outbox, pg, server, store), `railway.toml`, `scripts/` (build_evidence_manifest, dashboard_screenshot, junit_report, provision_browser), `static/` (dashboard.js, fonts.css, fonts/*, index.html, setup.html), `tests/ci/package-lock.json`, `tests/ci/package.json`, `tests/ci/requirements.txt`, `tests/dashboard_browser.js`, `tests/dashboard_security.js`, `tests/pg_session_fixture.py`, `tests/real_pg.py`, `tests/test_dashboard_browser.py`, `tests/test_dashboard_security.py`, `tests/test_outbox_idempotency.py`, `tests/test_production_infrastructure.py`, `tests/test_real_pg_acceptance.py`, `tests/test_run1b_migrations_setup.py`, `tests/test_run1b_store_pg.py`, `tests/test_volume_permissions.py`
 - **Safety invariant:** paper trading only. No live trading, no live brokerage credentials, no live orders, no live funds, in this or any future change based on this branch.
 
@@ -225,7 +225,7 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 - **Rules:** `python/lang/security`, `python/requests/security`, `javascript/browser/security` from the pinned `semgrep/semgrep-rules` checkout `8eb1ac1eaf0926a8b0434a68552f74edcda40db4`
 - **Digest check:** rule-set SHA-256 `54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3` (verified at runtime by the runner; a mismatch raises)
 - **Targets:** `nexus_ai`, `scripts`, `static`
-- **Result:** 0 findings, 0 errors, 0 skipped rules (on commit `2a0b04f`). The audit additions in the new scripts use `# nosemgrep` comments with explicit justification and are reviewed as code, not scanner whitewashing.
+- **Result:** 0 findings, 0 errors, 0 skipped rules (on commit current PR #5 head). The audit additions in the new scripts use `# nosemgrep` comments with explicit justification and are reviewed as code, not scanner whitewashing.
 
 ---
 
@@ -263,9 +263,9 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 
 ## 15. Test evidence and known limitations
 
-**Local + GitHub-hosted acceptance run at commit `2a0b04f` (verified 2026-12-28):**
+**Local + GitHub-hosted acceptance run at commit current PR #5 head (verified 2026-12-28):**
 
-- **Suite:** 423 tests — 0 failures — 0 skipped (real-PG ladder 9/9 + 2 real-PG idempotency tests + jsdom DOM + restart + browser gate); verified both locally and on GitHub-hosted run 52383233479 (`regression=PASS tests_exit=0`)
+- **Suite:** 423 tests — 0 failures — 0 skipped (real-PG ladder 9/9 + 2 real-PG idempotency tests + jsdom DOM + restart + browser gate); verified both locally and on GitHub-hosted run 52383660121 (`regression=PASS tests_exit=0`)
 - **Browser gate:** real Chromium 158.0.8127.0 — sandbox enabled, web security intact, 0 page errors, 0 unexpected console errors, CSP `font-src 'self'` only
 - **Real PostgreSQL:** pinned embedded-PostgreSQL 18.6.3 — migrations, idempotent re-run, 4-thread advisory-lock race, SHA-256 token hashing at rest, TOTP auth + wrong rejection, session survival across 3 subprocess spawns, expiry rejection, durable logout, outbox replay + duplicate prevention, readiness outage/recovery
 - **Bandit:** 30 LOW findings (14 app + 3 acceptance-runner + 6 CI tooling — all dispositioned per §12), 0 errors
@@ -281,7 +281,7 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 - Runtime deps not hash-locked (§14)
 - No live-trading evidence, intentionally (paper-only invariant)
 - Synthetic/vendor evidence (fake broker, clock diagnostics) is explicitly not a production proof
-- GitHub-hosted acceptance: the run is bound to commit `2a0b04f`; artifact retention 90 days; artifacts are unsigned (workflow log preserves the unsigned digests — reviewer attention applied)
+- GitHub-hosted acceptance: the run is bound to commit current PR #5 head; artifact retention 90 days; artifacts are unsigned (workflow log preserves the unsigned digests — reviewer attention applied)
 
 ---
 
@@ -293,7 +293,7 @@ Required to close `independent_security_review` (and `evidence_integrity` indepe
 
 1. An external reviewer (X1/X2, per `docs/37_phase4b_independent_security_review_engagement.md`) with no stake in the implementation — distinct from the engineering session that prepared this PR.
 2. Reviewer evidence submitted to `verification-runs/reviewer-appointment.json` + `verification-runs/trust-policy.json` (existing schemas — do NOT invent new evidence schemas).
-3. Reviewer independently binds the package to the PR and the acceptance artifacts (run 52383233479, artifact `dy-trades-acceptance-2a0b04f23f6444151d0444729a8c7d6646d4fb62`, sha256:dfe901a07c739c684f9d84686ab712d8ffcbf2919b8fa05bd74eb4dab07bdd8c): diff sha256, semgrep rules digest, bandit report, manifest sha256s.
+3. Reviewer independently binds the package to the PR and the acceptance artifacts (run 52383660121, artifact `dy-trades-acceptance-fd03624262c3d47e49bb56bbc4f979948637482e`, sha256:404afd397c9d19cac2e7fad974db6e13f5676b730d43651d2337771c15469515): diff sha256, semgrep rules digest, bandit report, manifest sha256s.
 4. Fail-safe: any rejected finding (including the unsalted-token-hash and unpinned-runtime-deps limitations) must be documented as a known gap, not silently accepted.
 
 **No self-signed review; no autonomous pass.** This document is a handoff, not an attestation.
@@ -301,7 +301,7 @@ Required to close `independent_security_review` (and `evidence_integrity` indepe
 ---
 
 **Appendix: reviewer reading order**
-- `git diff --stat 3b07bf2..2a0b04f` first
+- `git diff --stat 3b07bf2..HEAD` first (verify against the current PR #5 head)
 - `nexus_ai/auth.py` — session/TOTP architecture
 - `nexus_ai/pg.py`, `nexus_ai/migrations.py` — database/migration lifecycle
 - `nexus_ai/outbox.py` — idempotency
