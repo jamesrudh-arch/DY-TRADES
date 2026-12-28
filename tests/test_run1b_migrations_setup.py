@@ -100,21 +100,24 @@ class MigrationTests(unittest.TestCase):
         from nexus_ai.migrations import apply_migrations
         conn, connect = self._fake_pg()
         result = apply_migrations("postgres://contract-fake", connect=connect)
-        self.assertEqual(result["applied"], ["001_core.sql"])
+        self.assertEqual(result["applied"], ["001_core.sql", "002_sessions.sql"])
         self.assertIn("001_core.sql", conn._migrations)
+        self.assertIn("002_sessions.sql", conn._migrations)
         sql_text = " ".join(conn.execs).upper()
         for table in ("USERS", "INSTRUMENTS", "BARS", "QUOTES", "STRATEGIES",
                       "BACKTESTS", "CASES", "GATE_RESULTS", "RESEARCH", "FILLS",
                       "POSITIONS", "LESSONS", "SETTINGS", "ALERTS", "HEARTBEATS",
                       "AUDIT_EVENTS", "CANDIDATES", "DECISIONS", "ORDERS",
                       "PREDICTIONS", "EXPERIMENTS", "REGIMES", "INCIDENTS",
-                      "PORTFOLIO_SNAPSHOTS", "OBSERVATIONS", "PAPER_EVENTS"):
+                      "PORTFOLIO_SNAPSHOTS", "OBSERVATIONS", "PAPER_EVENTS",
+                      "SESSIONS"):
             self.assertIn(f"CREATE TABLE IF NOT EXISTS {table.lower()}".upper(), sql_text,
                           f"missing table DDL: {table}")
         # idempotency
         result2 = apply_migrations("postgres://contract-fake", connect=connect)
         self.assertEqual(result2["applied"], [])
         self.assertIn("001_core.sql", result2["skipped"])
+        self.assertIn("002_sessions.sql", result2["skipped"])
 
     def test_bars_unique_constraint(self):
         from nexus_ai.migrations import _statement_split

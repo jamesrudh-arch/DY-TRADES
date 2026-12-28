@@ -1,21 +1,31 @@
+# Railway deployment configuration for DY-TRADES — Paper trading platform.
+# Framework: Dockerfile (no Railpack; see README/docs). The application binds
+# 0.0.0.0:$PORT itself; no proxy sidecar is used.
+#
+# Required variables (set in Railway's dashboard, never committed):
+#   SUPABASE_DB_URL, DY_OWNER_EMAIL, DY_OWNER_PASSWORD_HASH, DY_SETUP_TOKEN
+# See docs/35_production_deployment.md for the full checklist.
 [build]
   builder = "dockerfile"
   dockerfile = "Dockerfile"
 
 [deploy]
-  healthcheckPath = "/api/health"
+  # Explicit, controlled migration strategy: applies migrations once, before
+  # the new deployment starts. Fails closed on error (blocks deployment).
+  preDeployCommand = ["python", "-m", "nexus_ai.migrations"]
+  # Readiness (not liveness): Railway routes traffic only once required
+  # dependencies (durable backend reachable + migrations applied) pass.
+  healthcheckPath = "/api/ready"
   healthcheckTimeout = 100
   healthcheckInterval = 30
   healthcheckRetries = 3
   restartPolicyType = "on_failure"
   restartPolicyMaxRetries = 10
 
+# The SQLite outbox queue (pending-write buffer between app and Supabase)
+# persists across restarts on a mounted volume. It is NOT the ledger of
+# record — Supabase Postgres is. Volumes are not mounted during the pre-deploy
+# command, which is correct: migrations never touch the local queue.
 [[volumes]]
   name = "dy-trades-paper-data"
   path = "/data"
-
-[env]
-  NEXUS_DB = "/data/nexus_paper.db"
-  NEXUS_ENV = "production"
-  NEXUS_BIND_HOST = "127.0.0.1"
-  PORT = "8000"

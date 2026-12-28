@@ -1,13 +1,12 @@
-"""Deployment proxy for Railway.
+"""Deployment proxy for Railway (LEGACY — kept for reference, not used by the
+current production path).
 
-Binds to 0.0.0.0:$PORT and forwards all requests to the internal
-NEXUS-AI server on 127.0.0.1:8000. This allows the application to
-remain unchanged (it binds loopback-only) while Railway's router
-delivers external traffic to the container.
-
-This is infrastructure, not application code. No trading logic is
-modified. Paper-only enforcement is preserved because the proxy
-forwarded requests are handled by the unchanged server.
+The production Dockerfile now binds the application directly to 0.0.0.0:$PORT
+for production (NEXUS_ENV=production, NEXUS_BIND_HOST=0.0.0.0) and no longer
+requires this proxy. The proxy is superseded and is retained only as a
+reference for environments that previously deployed via the proxy.
+Paper-only enforcement is unaffected — this file is not used by the current
+Dockerfile, railway.toml or Procfile.
 """
 from __future__ import annotations
 

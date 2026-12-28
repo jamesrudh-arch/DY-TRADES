@@ -457,9 +457,24 @@ class Store:
 
     # ------------------------------------------------------------ counts
 
+    # Table names that count()/counts() are permitted to read. Callers pass
+    # these literals; validation here keeps the f-string query in the pg path
+    # free of any caller-controlled value (no user input reaches this string).
+    _COUNTABLE_TABLES = (
+        "audit_events", "candidates", "decisions", "orders", "predictions",
+        "experiments", "regimes", "incidents", "portfolio_snapshots",
+        "observations", "paper_events", "heartbeats",
+    )
+
     def count(self, table: str) -> int:
+        if table not in self._COUNTABLE_TABLES:
+            raise ValueError(f"unsupported count table: {table!r}")
         if self.pg_mode():
-            rows = self._pg_query(f"SELECT COUNT(*) FROM {table}")
+            # table is validated against _COUNTABLE_TABLES above; only literal, non-user-controlled
+            # names reach the query. (B608 is flagged on the f-string pattern; this one is allowlisted.)
+            rows = self._pg_query(
+                "SELECT COUNT(*) FROM " + table  # nosec B608
+            )
             return int(rows[0][0]) if rows else 0
         kind_map = {
             "audit_events": "audit_event",

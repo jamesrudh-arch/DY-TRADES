@@ -67,3 +67,26 @@ def connect(url: str | None = None):
     except Exception as exc:  # psycopg.OperationalError, InvalidIdentifierError, ...
         # Never echo the connection string (it may embed credentials).
         raise PgUnavailable(f"Supabase Postgres connection failed: {type(exc).__name__}") from None
+
+
+def ping(url: str | None = None) -> bool:
+    """Lightweight connectivity check for readiness probes.
+
+    Returns True only when a fresh connection can run ``SELECT 1``.  Never
+    raises and never echoes the connection string.
+    """
+    try:
+        conn = connect(url)
+    except Exception:
+        return False
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            return True
+    except Exception:
+        return False
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass

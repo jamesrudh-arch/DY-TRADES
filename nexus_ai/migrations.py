@@ -8,9 +8,11 @@ startup stops rather than serving against a half-migrated schema.
 Usage (manual):
     SUPABASE_DB_URL=postgres://... python -m nexus_ai.migrations
 
-The server applies pending migrations automatically at startup when
-SUPABASE_DB_URL is set. In outbox-local mode (no SUPABASE_DB_URL) no
-migrations are applied and that is reported honestly, never faked.
+Migrations are applied EXPLICITLY: by the Railway pre-deploy step
+(`python -m nexus_ai.migrations`, see docs/35_production_deployment.md) or,
+optionally, at startup when NEXUS_AUTO_MIGRATE=1 is set. Ordinary startup
+never mutates the durable schema. In outbox-local mode (no SUPABASE_DB_URL)
+no migrations are applied and that is reported honestly, never faked.
 """
 from __future__ import annotations
 
@@ -22,6 +24,12 @@ from . import pg as pgmod
 
 ROOT = Path(__file__).resolve().parent.parent
 MIGRATIONS_DIR = ROOT / "migrations"
+
+# Process-wide Postgres advisory lock id. Every worker that applies migrations
+# takes this lock first, so multiple workers cannot race to apply the same file.
+# A worker that blocks on the lock then re-reads _migrations and finds nothing
+# pending — the second worker never duplicate-applies.
+MIGRATION_LOCK_ID = 20261226
 
 
 def _statement_split(sql: str) -> list[str]:
@@ -50,15 +58,24 @@ def apply_migrations(url: str | None = None, *, connect=None, log=None) -> dict:
         raise pgmod.PgUnconfigured(
             f"{pgmod.PG_URL_VAR} is not set; migrations are not applied in outbox-local mode"
         )
+    # An injected connector (tests / contract fakes) skips the advisory lock —
+    # those fakes have no real advisory semantics. The production path (no
+    # injected connector) serialises across workers via pg advisory lock.
+    locked = connect is None
     connect = connect or pgmod.connect
     conn = connect(url)
     try:
+        if locked:
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK_ID,))
         applied: list[str] = []
         skipped: list[str] = []
         with conn.cursor() as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS _migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
             cur.execute("SELECT name FROM _migrations")
-            done = {row[0] for row in cur.fetchall()}
+            # Text columns come back as bytes on SQL_ASCII databases; the
+            # file names are str — normalize before comparing.
+            done = {(row[0].decode("utf-8", "surrogateescape") if isinstance(row[0], bytes) else row[0]) for row in cur.fetchall()}
             for f in sorted(MIGRATIONS_DIR.glob("*.sql")):
                 name = f.name
                 if name in done:
@@ -74,9 +91,14 @@ def apply_migrations(url: str | None = None, *, connect=None, log=None) -> dict:
                 applied.append(name)
                 if log:
                     log(f"applied migration {name}")
+        return {"applied": applied, "skipped": skipped}
     finally:
-        conn.close()
-    return {"applied": applied, "skipped": skipped}
+        try:
+            if locked:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT pg_advisory_unlock(%s)", (MIGRATION_LOCK_ID,))
+        finally:
+            conn.close()
 
 
 def migrations_applied(url: str | None = None, *, connect=None) -> dict:
@@ -98,7 +120,9 @@ def migrations_applied(url: str | None = None, *, connect=None) -> dict:
         with conn.cursor() as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS _migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
             cur.execute("SELECT name FROM _migrations")
-            done = {row[0] for row in cur.fetchall()}
+            # Text columns come back as bytes on SQL_ASCII databases; the
+            # file names are str — normalize before comparing.
+            done = {(row[0].decode("utf-8", "surrogateescape") if isinstance(row[0], bytes) else row[0]) for row in cur.fetchall()}
         all_files = sorted(f.name for f in MIGRATIONS_DIR.glob("*.sql"))
         pending = [n for n in all_files if n not in done]
         return {
