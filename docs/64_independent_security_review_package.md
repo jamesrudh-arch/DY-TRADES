@@ -12,8 +12,8 @@ Notice that this document drives **local engineering work**: it binds the curren
 - **Repository:** `jamesrudh-arch/DY-TRADES`
 - **Pull request:** #5 — `arena/74bfeb06-dy-trades` → `main`
 - **Base (PR):** `3b07bf2` (`main` at PR #4 merge)
-- **Head (PR, current):** `eac4fbf` (pushed 2026-12-28) — see [§15](#15-test-evidence-and-known-limitations)
-- **Diff scope:** 54 files, ~4 565 insertions / ~512 deletions (see `git diff --stat 3b07bf2..eac4fbf`)
+- **Head (PR, current):** `d0b2c53` (pushed 2026-12-28) — see [§15](#15-test-evidence-and-known-limitations)
+- **Diff scope:** 54 files, ~4 565 insertions / ~512 deletions (see `git diff --stat 3b07bf2..d0b2c53`)
 - **Files changed:** `.env.example`, `.github/workflows/phase4b-verification.yml`, `.gitignore`, `.railway/railway.ts`, `Dockerfile`, `Procfile`, `README.md`, `deploy_proxy.py`, `docker-entrypoint.sh`, `docs/` (35/40/49/63), `migrations/` (002_sessions, 003_outbox_processed), `nexus_ai/` (auth, migrations, outbox, pg, server, store), `railway.toml`, `scripts/` (build_evidence_manifest, dashboard_screenshot, junit_report, provision_browser), `static/` (dashboard.js, fonts.css, fonts/*, index.html, setup.html), `tests/ci/package-lock.json`, `tests/ci/package.json`, `tests/ci/requirements.txt`, `tests/dashboard_browser.js`, `tests/dashboard_security.js`, `tests/pg_session_fixture.py`, `tests/real_pg.py`, `tests/test_dashboard_browser.py`, `tests/test_dashboard_security.py`, `tests/test_outbox_idempotency.py`, `tests/test_production_infrastructure.py`, `tests/test_real_pg_acceptance.py`, `tests/test_run1b_migrations_setup.py`, `tests/test_run1b_store_pg.py`, `tests/test_volume_permissions.py`
 - **Safety invariant:** paper trading only. No live trading, no live brokerage credentials, no live orders, no live funds, in this or any future change based on this branch.
 
@@ -225,7 +225,7 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 - **Rules:** `python/lang/security`, `python/requests/security`, `javascript/browser/security` from the pinned `semgrep/semgrep-rules` checkout `8eb1ac1eaf0926a8b0434a68552f74edcda40db4`
 - **Digest check:** rule-set SHA-256 `54b0830f8a2ce5e34d2412258baa0a4c0ae68b3e2e3bb38e5e3dd35333ce7ae3` (verified at runtime by the runner; a mismatch raises)
 - **Targets:** `nexus_ai`, `scripts`, `static`
-- **Result:** 0 findings, 0 errors, 0 skipped rules (on commit `eac4fbf`). The audit additions in the new scripts use `# nosemgrep` comments with explicit justification and are reviewed as code, not scanner whitewashing.
+- **Result:** 0 findings, 0 errors, 0 skipped rules (on commit `d0b2c53`). The audit additions in the new scripts use `# nosemgrep` comments with explicit justification and are reviewed as code, not scanner whitewashing.
 
 ---
 
@@ -257,19 +257,19 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 
 **npm audit:** 0 vulnerabilities (`npm audit --prefix tests/ci --audit-level=low`).
 
-**Dependency-pinning gaps:** `requirements.txt` is not hash-locked (documented in `docs/40_runtime_dependencies_and_licences.md` — runtime deps are pinned by exact version; test deps are hash-locked). `npm audit` catches resolution-time issues; lock-file identity is verified by `npm ci` + hash of `package-lock.json` (see manifest).
+**Dependency-pinning gaps:** `requirements.txt` is not hash-locked (documented in `docs/40_runtime_dependencies_and_licences.md` — runtime deps are pinned by exact version; test deps are hash-locked, including psycopg 3.2.12). `npm audit` catches resolution-time issues; lock-file identity is verified by `npm ci` + hash of `package-lock.json` (see manifest).
 
 ---
 
 ## 15. Test evidence and known limitations
 
-**Local acceptance run at commit `eac4fbf` (verified 2026-12-28):**
+**Local + GitHub-hosted acceptance run at commit `d0b2c53` (verified 2026-12-28):**
 
-- **Suite:** 423 tests — 0 failures — 0 skipped (real-PG ladder 9/9 + 2 real-PG idempotency tests + jsdom DOM + restart + browser gate)
+- **Suite:** 423 tests — 0 failures — 0 skipped (real-PG ladder 9/9 + 2 real-PG idempotency tests + jsdom DOM + restart + browser gate); verified both locally and on GitHub-hosted run 52382446058 (`regression=PASS tests_exit=0`)
 - **Browser gate:** real Chromium 158.0.8127.0 — sandbox enabled, web security intact, 0 page errors, 0 unexpected console errors, CSP `font-src 'self'` only
 - **Real PostgreSQL:** pinned embedded-PostgreSQL 18.6.3 — migrations, idempotent re-run, 4-thread advisory-lock race, SHA-256 token hashing at rest, TOTP auth + wrong rejection, session survival across 3 subprocess spawns, expiry rejection, durable logout, outbox replay + duplicate prevention, readiness outage/recovery
-- **Bandit:** 30 LOW findings (all dispositioned per §12), 0 errors
-- **Semgrep:** 0 findings, 0 errors, 0 skipped rules
+- **Bandit:** 30 LOW findings (14 app + 3 acceptance-runner + 6 CI tooling — all dispositioned per §12), 0 errors
+- **Semgrep:** 0 findings, 0 errors, 0 skipped rules (pinned ref + digest-verified)
 - **npm audit:** 0 vulnerabilities
 - **Paper-only regression:** 62/62 (nexus 33, phase4 19, risk-kill-switch 10)
 - **Production infrastructure:** 34/34
@@ -281,7 +281,7 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 - Runtime deps not hash-locked (§14)
 - No live-trading evidence, intentionally (paper-only invariant)
 - Synthetic/vendor evidence (fake broker, clock diagnostics) is explicitly not a production proof
-- GitHub-hosted acceptance: the run is bound to commit `eac4fbf`; artifact retention 90 days; artifacts are unsigned (workflow log preserves the unsigned digests — reviewer attention applied)
+- GitHub-hosted acceptance: the run is bound to commit `d0b2c53`; artifact retention 90 days; artifacts are unsigned (workflow log preserves the unsigned digests — reviewer attention applied)
 
 ---
 
@@ -293,7 +293,7 @@ Required to close `independent_security_review` (and `evidence_integrity` indepe
 
 1. An external reviewer (X1/X2, per `docs/37_phase4b_independent_security_review_engagement.md`) with no stake in the implementation — distinct from the engineering session that prepared this PR.
 2. Reviewer evidence submitted to `verification-runs/reviewer-appointment.json` + `verification-runs/trust-policy.json` (existing schemas — do NOT invent new evidence schemas).
-3. Reviewer independently binds the package to the PR and the acceptance artifacts: diff sha256, semgrep rules digest, bandit report, manifest sha256s.
+3. Reviewer independently binds the package to the PR and the acceptance artifacts (run 52382446058, artifact `dy-trades-acceptance-d0b2c53b6b4e7ec23f073bedbdc43bb98022b65d`, sha256:3217ed90206603a1c682646322291a5435edc51e9b7ba1f5d5388f79addbb13b): diff sha256, semgrep rules digest, bandit report, manifest sha256s.
 4. Fail-safe: any rejected finding (including the unsalted-token-hash and unpinned-runtime-deps limitations) must be documented as a known gap, not silently accepted.
 
 **No self-signed review; no autonomous pass.** This document is a handoff, not an attestation.
@@ -301,12 +301,12 @@ Required to close `independent_security_review` (and `evidence_integrity` indepe
 ---
 
 **Appendix: reviewer reading order**
-- `git diff --stat 3b07bf2..eac4fbf` first
+- `git diff --stat 3b07bf2..d0b2c53` first
 - `nexus_ai/auth.py` — session/TOTP architecture
 - `nexus_ai/pg.py`, `nexus_ai/migrations.py` — database/migration lifecycle
 - `nexus_ai/outbox.py` — idempotency
 - `nexus_ai/server.py` — HTTP restrictions, bind guard, readiness
-- `scripts/phase4b_acceptance.py`, `scripts/build_evidence_manifest.py`, `scripts/junit_report.py`, `scripts/dashboard_screenshot.js` — acceptance tooling
+- `scripts/phase4b_acceptance.py`, `scripts/build_evidence_manifest.py`, `scripts/junit_report.py`, `scripts/dashboard_screenshot.js` — acceptance tooling (see §12 — all 6 new CI tooling findings dispositioned inline with code)
 - `.github/workflows/phase4b-verification.yml` — GitHub-hosted acceptance (with the accepted evidence-build step shape)
 - `tests/test_real_pg_acceptance.py`, `tests/test_outbox_idempotency.py` — real-PG evidence
 - `static/fonts/OFL.txt` + `static/fonts/ATTRIBUTION.md` — font licence

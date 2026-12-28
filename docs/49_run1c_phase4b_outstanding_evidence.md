@@ -1,7 +1,7 @@
 # Run 1C vs Phase 4B — Outstanding-Evidence Register
 
-**Branch:** `arena/74bfeb06-dy-trades` · **Commit:** `4acae37` (+ fonts commits) · **Date:** 2026-12-28 (UTC)
-**Status:** Run 1C browser gate CLOSED (local PASS); Phase 4B remains BLOCKED on external evidence. No acceptance claimed.
+**Branch:** `arena/74bfeb06-dy-trades` · **Commit:** `d0b2c53` (+ fonts + CI-durability commits) · **Date:** 2026-12-28 (UTC)
+**Status:** Run 1C browser gate CLOSED (local + GitHub-hosted, PASS); Phase 4B remains BLOCKED on external evidence. No acceptance claimed.
 **Scope discipline:** This register separates the parts this Arena session CAN generate (locally, honestly) from the parts it CANNOT (external, independent, owner-controlled). Nothing in this file is a substitute for the external gates.
 
 Legend:
@@ -17,14 +17,17 @@ Legend:
 | # | Requirement | Existing evidence (commit) | Status |
 |---|---|---|---|
 | L1 | Reproducible real Chromium (pinned, verified, sandboxed, web security intact) | `scripts/provision_browser.sh`; Chromium 158.0.8127.0 at `.venv/browser/chromium`; browser test PASS (sandbox on, web security on, 0 page errors) | **PASS (local)** |
-| L2 | Full regression suite | 423 tests, 0 skipped (incl. 2 real-PG + 9 real-PG ladder + jsdom + restart) | **PASS (local)** |
-| L3 | Security scans | Bandit 24 LOW (all pre-existing, dispositioned); Semgrep 0 findings / 0 errors / 0 skipped rules (pinned ref, digest-verified) | **PASS (local)** |
+| L2 | Full regression suite | 423 tests, 0 skipped (incl. 2 real-PG + 9 real-PG ladder + jsdom + restart) | **PASS (local + GitHub-hosted, run 52382446058)** |
+| L3 | Security scans | Bandit 30 LOW (24 pre-existing app/acceptance-runner findings + 6 new CI tooling scripts; all LOW, 0 errors); Semgrep 0 findings / 0 errors / 0 skipped rules (pinned ref, digest-verified) | **PASS (local + GitHub-hosted)** |
 | L4 | Paper-only safety suite | test_nexus 33/33 · test_phase4 19/19 · test_risk_kill_switch 10/10 — invariants intact (execution.py:49, risk.py:24, engine.py:47, server.py:385-394) | **PASS (local)** |
 | L5 | Production infrastructure route matrix | test_production_infrastructure 34/34 (in-memory contract + readiness semantics) | **PASS (local)** |
 | L6 | Real-PostgreSQL durable stack (local) | `tests/real_pg.py` (pinned `embedded-postgres==18.6.3`, tmp data dir, loopback-only, temp port, disposable creds, binary-verified, clean shutdown); 9-test ladder + 2 idempotency tests, all real | **PASS (local)** |
 | L7 | Font licence + attribution | `static/fonts/OFL.txt` (SIL Open Font License 1.1); `ATTRIBUTION.md` (copyright 2024 The Geist Project Authors, SHA-256 table, source packages); coverage in `docs/40_runtime_dependencies_and_licences.md` | **PASS (local)** |
 | L8 | Dashboard self-hosted fonts + CSP | Self-hosted fonts (7 woff2, no Google Fonts), CSP `font-src 'self'` only, `_is_font_path()` allowlist, dev unlock probes probed feed with same contract as production login | **PASS (local)** |
 | L9 | Screenshot: actual app in Chromium, fonts loaded | `verification-runs/font-screenshot/dashboard.png` — Chromium 158.0.8127.0, `document.fonts.check` → Geist + Geist Mono faces loaded, 0 external font requests, 0 unexpected console errors, sandbox on | **PASS (local)** |
+| L10 | Real Chromium browser gate (GitHub-hosted) | run 52382446058 at commit d0b2c53: `regression=PASS tests_exit=0`, `semgrep_exit=0`, `bandit_exit=1` (30 LOW, expected); artifact `dy-trades-acceptance-d0b2c53b6b4e7ec23f073bedbdc43bb98022b65d` (id 18087086017, sha256:3217ed902..., retention 90d) | **PASS (GitHub-hosted)** |
+| L11 | Machine-generated evidence (GitHub-hosted) | `junit.xml` (423 tests from real log), `dashboard.png` (locked dashboard, Chromium 158.0.8127.0), `manifest.json` (artifact hashes, sources, toolchain, acceptance schema/status) — built + uploaded by the workflow on every run | **PASS (GitHub-hosted)** |
+| L12 | Independent security review package | `docs/64_independent_security_review_package.md` — threat model, architecture, bandit-disposition table, handoff; explicitly NOT a sign-off | **HANDBOUND TO EXTERNAL REVIEWER** |
 
 ## 2. Run 1C — status
 
@@ -34,8 +37,8 @@ Legend:
 
 | Gate | Status | Existing evidence (local) | Missing evidence | Arena-generatable? | Owner-supplied? | Precise action |
 |------|--------|---------------------------|------------------|--------------------|-----------------|----------------|
-| `regression_browser_restart` | **PASS** | `scripts/phase4b_acceptance.py` run at 4acae37 (423 tests, 0 skips) | — (acceptance runner output at commit 4acae37) | Yes (local) | No | None — record the local evidence; do NOT promote it to external acceptance |
-| `security_scan` | **INDEPENDENT VERIFICATION REQUIRED** | Bandit 24 LOW (dispositioned); Semgrep 0 findings, rules pinned + digest-verified | Independent security reviewer attestation (X2) | Partial (scan output only) | Yes (external reviewer) | Owner selects X2 (independent reviewer), engagement per `docs/37`; reviewer evidence must land in `docs/46` Phase C |
+| `regression_browser_restart` | **PASS** | `scripts/phase4b_acceptance.py` run at d0b2c53 (423 tests, 0 skips); GitHub-hosted run 52382446058 (`PASS regression=PASS tests_exit=0`, commit d0b2c53) | — (acceptance runner output at commit d0b2c53 + GitHub-hosted artifact) | Yes (local + GitHub-hosted) | No | None — record the evidence; do NOT promote it to external acceptance |
+| `security_scan` | **INDEPENDENT VERIFICATION REQUIRED** | Bandit 30 LOW (all dispositioned — 14 pre-existing app findings + CI tooling scripts; see `docs/64_independent_security_review_package.md` §12); Semgrep 0 findings, rules pinned + digest-verified | Independent security reviewer attestation (X2) | Partial (scan output only) | Yes (external reviewer) | Owner selects X2 (independent reviewer), engagement per `docs/37`; reviewer evidence must land in `docs/46` Phase C |
 | `independent_security_review` | **INDEPENDENT VERIFICATION REQUIRED** | — | Reviewer appointment + sign-off bound to commit 4acae37 | **No** | Yes (external reviewer + appointer X1/X2) | **Owner action:** contract X1/X2, obtain evidence |
 | `provider_observations` | **INDEPENDENT VERIFICATION REQUIRED** | — | Genuine provider data + receipts, e.g. BTCUSDT/XBTUSDT hourly bars + TLS-verified observations | **No** (no provider egress in this sandbox) | Yes (X3/X4) | **Owner action:** select providers (O1/O2), accept terms, obtain evidence per `docs/35` |
 | `trusted_time` | **INDEPENDENT VERIFICATION REQUIRED** | Local untrusted clock diagnostics only | NTS (RFC 8915) or RFC 3161 TSA authenticated-time receipts | **No** | Yes (X5) | **Owner action:** select time service (O3), obtain receipts |
