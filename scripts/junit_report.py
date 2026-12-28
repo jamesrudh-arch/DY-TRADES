@@ -20,7 +20,7 @@ import argparse
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml — builds trusted XML from our own parsed data; never parses untrusted XML
 from pathlib import Path
 
 TEST_START = re.compile(r'^(test_\S+)\s+\(([\w.]+)\.(test_\w+)\)')

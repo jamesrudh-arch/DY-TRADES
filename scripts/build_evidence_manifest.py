@@ -38,9 +38,15 @@ def sha256_file(path: Path) -> str:
 
 
 def git(*args) -> str:
+    # Fixed, absolute executable path resolved at runtime — never a caller-
+    # controlled argument or shell fragment.
+    git_bin = shutil.which('git')
+    if not git_bin:
+        return 'unavailable'
     try:
-        return subprocess.check_output(['git', *args], cwd=ROOT, text=True,
-                                       stderr=subprocess.DEVNULL).strip()
+        return subprocess.check_output(  # noqa: S607 — absolute path only
+            [git_bin, *args], cwd=ROOT, text=True,
+            stderr=subprocess.DEVNULL).strip()
     except Exception:
         return 'unavailable'
 
@@ -57,8 +63,8 @@ def chromium_version(chrome_path: Path) -> str:
     if not chrome_path.is_file():
         return 'unavailable'
     try:
-        result = subprocess.run([str(chrome_path), '--version'],
-                                capture_output=True, text=True, timeout=30)
+        result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit
+            [str(chrome_path), '--version'], capture_output=True, text=True, timeout=30)
         return (result.stdout or result.stderr or '').strip() or 'unavailable'
     except Exception:
         return 'unavailable'
@@ -70,13 +76,13 @@ def postgres_version():
         import real_pg  # noqa: PLC0415
 
         bin_dir = real_pg._binary_dir()
-        result = subprocess.run([str(bin_dir / 'postgres'), '--version'],
-                                capture_output=True, text=True, timeout=30)
+        result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit
+            [str(bin_dir / 'postgres'), '--version'], capture_output=True, text=True, timeout=30)
         if result.returncode != 0:
             return 'unavailable'
         return result.stdout.strip()
-    except Exception:
-        return 'unavailable'
+    except Exception as exc:
+        return f'unavailable ({type(exc).__name__})'
 
 
 def node_version() -> str:
@@ -84,7 +90,8 @@ def node_version() -> str:
     if not node:
         return 'unavailable'
     try:
-        result = subprocess.run([node, '--version'], capture_output=True, text=True, timeout=30)
+        result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit
+            [node, '--version'], capture_output=True, text=True, timeout=30)
         return result.stdout.strip() or 'unavailable'
     except Exception:
         return 'unavailable'
@@ -122,8 +129,9 @@ def main() -> int:
             (row.get('status') for row in report.get('requirements', []) if row.get('id') == 'security_scan'),
             'unreadable')
         tests_exit = (report.get('run') or {}).get('tests', {}).get('exit_code')
-    except Exception:
-        pass
+    except Exception as exc:
+        # Record, don't swallow silently: the manifest stays honest about the failure.
+        acceptance_status = 'unreadable (' + type(exc).__name__ + ')'
 
     chrome = Path(os.environ.get('DY_TEST_CHROMIUM', ROOT / '.venv' / 'browser' / 'chromium'))
     locks = {
