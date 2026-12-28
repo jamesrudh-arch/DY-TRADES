@@ -44,7 +44,7 @@ def git(*args) -> str:
     if not git_bin:
         return 'unavailable'
     try:
-        return subprocess.check_output(  # noqa: S607 — absolute path only
+        return subprocess.check_output(  # nosemgrep: dangerous-subprocess-use-audit — allowlisted git binary + fixed flags (no untrusted input)
             [git_bin, *args], cwd=ROOT, text=True,
             stderr=subprocess.DEVNULL).strip()
     except Exception:
