@@ -139,8 +139,17 @@ jobs:
               local_exit=1
           fi
           if [ "$local_exit" != "0" ]; then
-              # Annotate the failing excerpt (bounded + %-escaped) so the run is
+              # Annotate the regression gate's own determination reason and
+              # the failing excerpt (bounded + %-escaped) so the run is
               # self-diagnosing from the run view, not just the step log.
+              reason=$(grep -A20 '"id": "regression_browser_restart"' "$RUNNER_TEMP/acceptance.json" 2>/dev/null | grep -m1 '"determination"' | sed -e 's/^[^"]*"determination": *"//' -e 's/".*$//')
+              if [ -z "$reason" ]; then reason="unknown"; fi
+              reason=${reason//\%/%25}
+              echo "::error title=Regression gate determination::$reason"
+              grep -Ei 'skipped|skip' verification-runs/ci/unittest.log 2>/dev/null | tail -5 | while IFS= read -r msg; do
+                esc=${msg//\%/%25}
+                echo "::error title=Skip-related line::$esc"
+              done
               grep -E '^(FAIL|ERROR|AssertionError|Traceback|  File "|.*Error:)' verification-runs/ci/unittest.log 2>/dev/null | tail -20 | while IFS= read -r msg; do
                 esc=$(printf '%s' "$msg" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/\n/%0A/g')
                 echo "::error title=Failing test excerpt::$esc"
