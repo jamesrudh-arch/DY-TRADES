@@ -1,5 +1,5 @@
 'use strict';
-// Run with NODE_PATH pointing to jsdom 26: exercises actual dashboard DOM code.
+// Run with NODE_PATH pointing to jsdom: exercises actual dashboard DOM code.
 const fs = require('fs');
 const assert = require('assert');
 const {JSDOM} = require('jsdom');

@@ -47,7 +47,10 @@ jobs:
       - name: Check Python and static browser assets
         run: make check PYTHON=.venv/bin/python
       - name: Audit browser test dependencies
-        run: npm audit --prefix tests/ci --omit=dev --audit-level=low
+        # Test-only packages (jsdom, playwright-core) are devDependencies of
+        # the tests/ci package; audit them too (no --omit=dev) — skipping them
+        # would hide the test-dep CVE that CI exists to catch.
+        run: npm audit --prefix tests/ci --audit-level=low
       - name: Record untrusted clock diagnostics
         shell: bash
         run: |
