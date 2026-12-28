@@ -704,21 +704,25 @@ _start_heartbeat_if_needed()
 
 def _readiness_status() -> tuple[dict, int]:
     """Readiness probe — verifies required dependencies without disclosing
-    any secrets, paths or connection strings.
+    any secrets, paths or connection strings, and with NO side effects:
+    nothing is created, migrated or written from this request.
 
     Public (same spirit as /api/health) but intentionally different: it
     answers "is this deployment ready to take traffic?" with 200 only when
-    the durable backend is reachable and migrations are applied; otherwise
-    503 with honest per-check detail.
+    the durable backend is reachable, migrations are applied, there are no
+    failed (unrecoverable) outbox rows, and durable sessions are available in
+    production; otherwise 503 with honest per-check detail. Owner setup is
+    reported distinctly and never blocks the one-time setup route.
     """
     env = environment()
+    production = env == "production"
     checks: dict = {}
     ready = True
 
     # --- database ---
     if not _pg.configured():
         checks["database"] = "not configured (outbox-local mode)"
-        if env == "production":
+        if production:
             ready = False
     else:
         import nexus_ai.pg as _pg_mod
@@ -728,12 +732,15 @@ def _readiness_status() -> tuple[dict, int]:
             checks["database"] = "unreachable"
             ready = False
 
-        # --- migrations (honest, no side effects) ---
+        # --- migrations (honest, read-only, never creates) ---
         try:
             from .migrations import migrations_applied as _migrations_applied
             m = _migrations_applied()
             if m.get("ok"):
                 checks["migrations"] = "ok"
+            elif m.get("registry_missing"):
+                checks["migrations"] = "registry missing (not applied)"
+                ready = False
             else:
                 checks["migrations"] = "pending:" + ",".join(m.get("pending") or [])
                 ready = False
@@ -741,38 +748,50 @@ def _readiness_status() -> tuple[dict, int]:
             checks["migrations"] = "unavailable"
             ready = False
 
-    # --- outbox ---
+    # --- outbox (failed rows are unrecoverable; pending is honest, not fatal) ---
     try:
         stats = ENGINE.store.outbox_stats()
         pending = int(stats.get("pending") or 0)
         failed = int(stats.get("failed") or 0)
         checks["outbox"] = {"pending": pending, "failed": failed}
-        # Pending rows are honest and non-fatal (the durable backend is the
-        # source of truth); failed rows are a real problem.
         if failed > 0:
             checks["outbox"]["note"] = "failed rows present"
+            ready = False
     except Exception:
         checks["outbox"] = "unavailable"
+        ready = False
 
     # --- sessions ---
+    from . import auth as _auth_mod
     try:
-        from . import auth as _auth_mod
         if _auth_mod.sessions_durable():
             checks["sessions"] = "durable (durable across restarts)"
         else:
             checks["sessions"] = "in-memory (outbox-local dev mode)"
+            if production:
+                ready = False
     except Exception:
         checks["sessions"] = "unavailable"
+        if production:
+            ready = False
+
+    # --- owner setup (distinct; the one-time setup route stays public) ---
+    if _auth_mod.owner_configured():
+        checks["owner_setup"] = "complete"
+    else:
+        checks["owner_setup"] = "owner_setup_required"
+        # Not blocking readiness: the one-time setup route is public and the
+        # operator must be able to complete it while the deploy is up.
 
     # --- feed honesty ---
     # Never probe live feeds inside a readiness check (healthchecks must not
     # hang on external calls). The mode is reported honestly instead.
-    checks["feed"] = "LIVE (production feed, probed at /api/health)" if env == "production" else "SYNTHETIC_REPLAY (development/staging labelled feed)"
+    checks["feed"] = "LIVE (production feed, probed at /api/health)" if production else "SYNTHETIC_REPLAY (development/staging labelled feed)"
 
     # In dev/staging, readiness also passes in outbox-local mode (the local
     # SQLite outbox is the honest, intended dev store). In production,
     # outbox-local mode is not a ready deployment.
-    if env == "production" and not _pg.configured():
+    if production and not _pg.configured():
         ready = False
     payload = {"ready": ready, "mode": env, "checks": checks}
     return payload, (200 if ready else 503)

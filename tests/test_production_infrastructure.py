@@ -29,6 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import nexus_ai.server as server
 from nexus_ai import auth as _auth
 
+ENGINE = server.ENGINE
+
 
 # ---------------------------------------------------------------------------
 # In-memory contract-fake Postgres (sessions + migrations only)
@@ -439,6 +441,97 @@ class ReadinessTests(unittest.TestCase):
             payload, status = server._readiness_status()
         self.assertEqual(status, 503)
         self.assertEqual(payload["checks"]["database"], "unreachable")
+
+    def test_production_not_ready_when_registry_missing(self):
+        """A missing migration registry must report unapplied + unready — never
+        a fabricated success, never a schema object created by the probe."""
+        with patch.dict(os.environ, {"NEXUS_ENV": "production",
+                                     "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
+             patch("nexus_ai.pg.ping", return_value=True), \
+             patch("nexus_ai.migrations.migrations_applied",
+                   return_value={"applied": [], "pending": ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"],
+                                 "ok": False, "registry_missing": True,
+                                 "detail": "migration registry missing or unreadable; nothing applied"}), \
+             patch("nexus_ai.auth.sessions_durable", return_value=True):
+            payload, status = server._readiness_status()
+        self.assertEqual(status, 503)
+        self.assertFalse(payload["ready"])
+        self.assertIn("registry missing", payload["checks"]["migrations"])
+
+    def test_production_not_ready_when_outbox_has_failed_rows(self):
+        """Failed (unrecoverable) outbox rows make the deployment not ready."""
+        with patch.dict(os.environ, {"NEXUS_ENV": "production",
+                                     "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
+             patch("nexus_ai.pg.ping", return_value=True), \
+             patch("nexus_ai.migrations.migrations_applied",
+                   return_value={"applied": ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"],
+                                 "pending": [], "ok": True}), \
+             patch("nexus_ai.auth.sessions_durable", return_value=True), \
+             patch.object(ENGINE.store, "outbox_stats", return_value={"pending": 0, "failed": 2, "replayed": 0}):
+            payload, status = server._readiness_status()
+        self.assertEqual(status, 503)
+        self.assertFalse(payload["ready"])
+        self.assertEqual(payload["checks"]["outbox"]["failed"], 2)
+
+    def test_pending_outbox_rows_are_honest_not_fatal(self):
+        with patch.dict(os.environ, {"NEXUS_ENV": "production",
+                                     "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
+             patch("nexus_ai.pg.ping", return_value=True), \
+             patch("nexus_ai.migrations.migrations_applied",
+                   return_value={"applied": ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"],
+                                 "pending": [], "ok": True}), \
+             patch("nexus_ai.auth.sessions_durable", return_value=True), \
+             patch.object(ENGINE.store, "outbox_stats", return_value={"pending": 3, "failed": 0, "replayed": 0}):
+            payload, status = server._readiness_status()
+        self.assertEqual(status, 200, "pending rows are honest but not fatal")
+        self.assertEqual(payload["checks"]["outbox"]["pending"], 3)
+
+    def test_missing_migration_registry_never_creates_objects(self):
+        """The read-only probe must not CREATE/ALTER/INSERT."""
+        # fake that records every statement executed; _migrations is missing.
+        statements = []
+
+        class FakeCursor:
+            def __init__(self): self._rows = []
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, sql, params=None):
+                statements.append(sql.upper())
+                if sql.upper().startswith("SELECT NAME FROM _MIGRATIONS"):
+                    raise RuntimeError("relation _migrations does not exist")
+                return self
+            def fetchall(self): return self._rows
+
+        class FakeConn:
+            def cursor(self): return FakeCursor()
+            def close(self): pass
+
+        with patch.dict(os.environ, {"NEXUS_ENV": "production",
+                                     "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
+             patch("nexus_ai.pg.connect", return_value=FakeConn()):
+            from nexus_ai.migrations import migrations_applied
+            m = migrations_applied()
+        self.assertFalse(m["ok"])
+        self.assertTrue(m.get("registry_missing"))
+        forbidden = [s for s in statements if "CREATE" in s or "INSERT" in s or "DROP" in s or "ALTER" in s]
+        self.assertEqual(forbidden, [], f"health probe must not mutate schema: {forbidden}")
+
+    def test_owner_setup_reported_distinctly_and_route_preserved(self):
+        with patch.dict(os.environ, {"NEXUS_ENV": "production",
+                                     "SUPABASE_DB_URL": "postgres://contract-fake"}, clear=False), \
+             patch("nexus_ai.pg.ping", return_value=True), \
+             patch("nexus_ai.migrations.migrations_applied",
+                   return_value={"applied": ["001_core.sql", "002_sessions.sql", "003_outbox_processed.sql"],
+                                 "pending": [], "ok": True}), \
+             patch("nexus_ai.auth.sessions_durable", return_value=True), \
+             patch("nexus_ai.auth.owner_configured", return_value=False):
+            payload, status = server._readiness_status()
+        self.assertEqual(payload["checks"]["owner_setup"], "owner_setup_required")
+        # one-time setup route remains public under production auth:
+        # the public allowlist is evaluated before any self/headers access
+        handler = object.__new__(server.Handler)
+        with patch.dict(os.environ, {"NEXUS_ENV": "production"}, clear=False):
+            self.assertTrue(handler._production_auth_ok("POST", "/api/setup"))
 
     def test_readiness_route_over_http_is_public(self):
         """/api/ready is publicly reachable (no token) and honest."""

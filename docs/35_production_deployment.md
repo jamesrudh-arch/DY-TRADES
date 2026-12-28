@@ -128,8 +128,16 @@ Never commit real values. `.env.example` is the reference.
    - `healthcheckPath = "/api/ready"` — readiness routing (not liveness).
    - `restartPolicyType = "on_failure"` with `restartPolicyMaxRetries = 10`.
 6. `/api/ready` is public (no secrets, no connection strings) and returns
-   503 until database + migrations + outbox + durable sessions pass. Railway
-   will not route traffic to the deployment until it passes.
+   503 **when any of these fail**: database unreachable, migrations pending or
+   the migration registry missing/unreadable, failed outbox rows present
+   (unrecoverable), or durable sessions unavailable in production. Pending
+   outbox rows are reported honestly but do not block readiness — the durable
+   backend is the system of record. `owner_setup_required` is reported
+   distinctly in the payload but does not block readiness — the one-time
+   `/api/setup` route stays public so the operator can complete setup while
+   the deploy is up. Railway will not route traffic to the deployment until
+   it passes. The readiness probe is strictly read-only: it never creates,
+   migrates or mutates anything.
 
 **Railway verification is NOT done here** — check these after the first
 deploy yourself: the build succeeds, the container binds `0.0.0.0:$PORT`,

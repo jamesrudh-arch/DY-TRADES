@@ -102,10 +102,14 @@ def apply_migrations(url: str | None = None, *, connect=None, log=None) -> dict:
 
 
 def migrations_applied(url: str | None = None, *, connect=None) -> dict:
-    """Report migration state without mutating anything.
+    """Report migration state — strictly READ-ONLY.
 
-    Honest by construction: in outbox-local mode (no SUPABASE_DB_URL) there is
-    no durable schema, so `applied` is empty and `skipped` explains why.
+    An HTTP/health probe must never create or mutate schema objects. This
+    function reads the migration registry and nothing more: if the registry is
+    missing or unreadable the answer is "nothing applied / pending" — never a
+    fabricated success. Honest by construction: in outbox-local mode (no
+    SUPABASE_DB_URL) there is no durable schema, so `applied` is empty and
+    `detail` explains why.
     """
     if not pgmod.configured(url):
         return {
@@ -118,7 +122,6 @@ def migrations_applied(url: str | None = None, *, connect=None) -> dict:
     conn = connect(url)
     try:
         with conn.cursor() as cur:
-            cur.execute("CREATE TABLE IF NOT EXISTS _migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
             cur.execute("SELECT name FROM _migrations")
             # Text columns come back as bytes on SQL_ASCII databases; the
             # file names are str — normalize before comparing.
@@ -130,6 +133,16 @@ def migrations_applied(url: str | None = None, *, connect=None) -> dict:
             "pending": pending,
             "ok": not pending,
             "detail": "all migrations applied" if not pending else f"{len(pending)} migration(s) pending",
+        }
+    except Exception:
+        # Registry missing or unreadable — report honestly, never create it.
+        all_files = sorted(f.name for f in MIGRATIONS_DIR.glob("*.sql"))
+        return {
+            "applied": [],
+            "pending": all_files,
+            "ok": False,
+            "registry_missing": True,
+            "detail": "migration registry missing or unreadable; nothing applied",
         }
     finally:
         conn.close()
