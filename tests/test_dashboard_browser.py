@@ -61,9 +61,16 @@ class RealBrowserSecurity(unittest.TestCase):
                                  'server output exposed a test credential')
             db=sqlite3.connect(ledger)
             try:
-                logs=str(db.execute("SELECT payload FROM audit_events WHERE kind='staging_access'").fetchall())
+                # Outbox-local mode (no SUPABASE_DB_URL): events land in the
+                # SQLite outbox; the audit_events table exists only in the
+                # durable (Supabase) mode.
+                rows=db.execute("SELECT payload FROM outbox WHERE kind='audit_event'").fetchall()
+                logs=str(rows)
                 self.assertFalse(reader in logs or operator in logs,'audit exposed a test credential')
-                self.assertEqual(db.execute('SELECT COUNT(*) FROM orders').fetchone()[0],0)
+                self.assertTrue(any('staging_access' in r[0] for r in rows),
+                                'expected staging_access audit events in the outbox')
+                # No order events may have been written by the browser session.
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM outbox WHERE kind='order'").fetchone()[0],0)
             finally:db.close()
 
 if __name__=='__main__':unittest.main()

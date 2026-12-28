@@ -895,15 +895,25 @@
   act('btnRefresh', () => refresh());
   act('btnMarkets', () => markets());
   act('btnPredictions', async () => {
-    const data = await request('/api/predictions');
-    display('predictions', data);
-    const payloads = ((data && data.predictions) || []).map(row => {
-      if (!row || typeof row !== 'object') return {};
-      let p = row.payload;
-      if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { p = {}; } }
-      return (p && typeof p === 'object') ? p : {};
-    });
-    renderTape(payloads);
+    const handlerSession = session;
+    display('predictions', 'Loading…');
+    try {
+      const data = await request('/api/predictions');
+      display('predictions', data);
+      const payloads = ((data && data.predictions) || []).map(row => {
+        if (!row || typeof row !== 'object') return {};
+        let p = row.payload;
+        if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { p = {}; } }
+        return (p && typeof p === 'object') ? p : {};
+      });
+      renderTape(payloads);
+    } catch (e) {
+      // A stale/discarded response (session changed) must never populate the
+      // section — only render the failure state while THIS request is still
+      // the live session (genuine server error, not a stale/discarded response).
+      if (handlerSession === session && (token || sessionToken)) display('predictions', 'Unable to load.');
+      throw e;
+    }
   });
   act('archiveReport', () => show('archivePredictionResult', '/api/predictions/archive/performance'));
   act('p4bArchive', async () => display('p4bArchiveResult', acquisitionStatus(await request('/api/data/archive-status'))));
@@ -932,6 +942,9 @@
     $('accessState').textContent = token ? 'Token in memory; server verifies role on every request.' : 'Locked. No protected requests are sent.';
     if (token) {
       try {
+        // Feed probe after authentication — same contract as the production
+        // owner-login init (initApp runs probeBackend); never before unlock.
+        probeBackend();
         await markets();
         await refresh();
       } catch (_) {

@@ -30,6 +30,12 @@ from . import pg as _pg
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
+
+_FONT_NAME = re.compile(r"^/fonts/([a-z0-9][a-z0-9-]{0,64}\.woff2)$")
+
+
+def _is_font_path(path: str) -> bool:
+    return bool(_FONT_NAME.match(path))
 if environment() == "staging":
     validate_staging()  # before opening/creating the persistent ledger
 
@@ -123,9 +129,9 @@ class Handler(BaseHTTPRequestHandler):
         if environment() != "production":
             return True
         public = ("/api/health", "/api/ready", "/api/login", "/api/login/totp", "/api/logout",
-                  "/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
+                  "/", "/dashboard.js", "/tokens.css", "/fonts.css", "/manifest.webmanifest", "/sw.js",
                   "/setup", "/setup.js", "/api/setup")
-        if path in public:
+        if path in public or _is_font_path(path):
             return True
         if not owner_configured():
             # Fail closed until the owner completes one-time setup.
@@ -281,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
@@ -297,8 +303,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "forbidden"}, 403)
             return False
         if not staging:
-            if method == "GET" and path in ("/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
-                                            "/api/health", "/api/ready", "/setup", "/setup.js"):
+            if method == "GET" and (path in ("/", "/dashboard.js", "/tokens.css", "/fonts.css",
+                                            "/manifest.webmanifest", "/sw.js",
+                                            "/api/health", "/api/ready", "/setup", "/setup.js")
+                                   or _is_font_path(path)):
                 return True
             if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout", "/api/setup"):
                 return True
@@ -431,6 +439,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("dashboard.js", "text/javascript; charset=utf-8")
         if path == "/tokens.css":
             return self._static("tokens.css", "text/css; charset=utf-8")
+        if path == "/fonts.css":
+            return self._static("fonts.css", "text/css; charset=utf-8")
+        if _is_font_path(path):
+            name = path[len("/fonts/"):]
+            return self._static("fonts/" + name, "font/woff2")
         if path == "/manifest.webmanifest":
             return self._static("manifest.webmanifest", "application/manifest+json")
         if path == "/sw.js":
