@@ -70,6 +70,17 @@ jobs:
             echo 'chronyc unavailable'
           fi
           echo "::notice title=Untrusted clock diagnostics::exit=$diagnostic_exit; HTTPS dates do not establish trusted time"
+      - name: Allow Chromium's sandbox on ubuntu-24.04
+        # Ubuntu 24.04 restricts unprivileged user namespaces by default
+        # (kernel.apparmor_restrict_unprivileged_userns=1), which prevents
+        # Chromium's OWN sandbox renderer from initializing — the browser gate
+        # fails at launch ("Target page, context or browser has been closed").
+        # This restores the ability of chromium's sandbox to initialize on the
+        # ephemeral GitHub-hosted CI runner; it does not disable or weaken
+        # sandbox/web security — the browser gate still launches with
+        # chromiumSandbox: true and asserts sandbox_enabled: true.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run checks and preserve unsigned evidence in workflow log
         shell: bash
         env:

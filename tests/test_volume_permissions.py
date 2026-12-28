@@ -7,10 +7,12 @@ that: a tmp directory owned root:root mode 750 (the shape Railway mounts),
 then run the REAL entrypoint as root via sudo, then verify the app wrote
 the SQLite outbox as the non-root user, replayed/pending/restart all honest.
 
-Requirements: sudo (passwordless for simulation only!), setpriv, /usr/bin/python3.
-Skipped otherwise. NEVER run these against shared/persistent directories —
-they are deliberately scoped to /tmp.
+Requirements: sudo (passwordless for simulation only!), setpriv, /usr/bin/python3,
+and a non-root runtime user (the current OS user). Skipped otherwise — the
+skip is explicit and never silent. NEVER run these against shared/persistent
+directories — they are deliberately scoped to /tmp.
 """
+import getpass
 import json
 import os
 import shutil
@@ -25,6 +27,11 @@ ENTRYPOINT = ROOT / "docker-entrypoint.sh"
 
 REPO = str(ROOT)
 
+# Resolve the runtime user once at module import. The current OS user is the
+# only unprivileged account guaranteed to exist in the test environment (this
+# sandbox: "user"; GitHub-hosted runners: "runner"; dev machines: the owner).
+RUNTIME_USER = getpass.getuser()
+
 
 def _have(cmd):
     return shutil.which(cmd) is not None
@@ -37,7 +44,20 @@ def _sudo_available():
     return probe.returncode == 0
 
 
+def _runtime_user_available():
+    """The tests require a non-root account named RUNTIME_USER."""
+    if not RUNTIME_USER or RUNTIME_USER == "root":
+        return False
+    try:
+        getent = subprocess.run(["getent", "passwd", RUNTIME_USER],
+                                capture_output=True, text=True)
+        return getent.returncode == 0 and bool(getent.stdout.split(":")[2].isdigit())
+    except OSError:
+        return False
+
+
 HAS_SUDO = _sudo_available()
+HAS_RUNTIME_USER = _runtime_user_available()
 HAS_SETPRIV = _have("setpriv")
 HAS_PYTHON = _have("python3")
 
@@ -86,8 +106,8 @@ print(json.dumps({{"uid": uid, "file_exists": os.path.exists(outbox_path),
 """)
 
 
-@unittest.skipUnless(HAS_SUDO and HAS_SETPRIV and HAS_PYTHON,
-                     "needs sudo + setpriv + python3 to simulate the root-owned volume")
+@unittest.skipUnless(HAS_SUDO and HAS_SETPRIV and HAS_PYTHON and HAS_RUNTIME_USER,
+                     "needs sudo + setpriv + python3 + a non-root runtime user to simulate the root-owned volume")
 class VolumePermissionSimulations(unittest.TestCase):
     def _run_entrypoint(self, env_overrides, cmd, cwd=None, timeout=60):
         env = dict(os.environ)
@@ -111,10 +131,10 @@ class VolumePermissionSimulations(unittest.TestCase):
             _write_smoke(smoke)
 
             outbox_path = str(data_dir / "nexus_paper.db")
-            expected_uid = subprocess.check_output(["id", "-u", "user"], text=True).strip()
+            expected_uid = subprocess.check_output(["id", "-u", RUNTIME_USER], text=True).strip()
 
             result = self._run_entrypoint(
-                {"NEXUS_DB": outbox_path, "NEXUS_RUN_USER": "user",
+                {"NEXUS_DB": outbox_path, "NEXUS_RUN_USER": RUNTIME_USER,
                  "EXPECTED_UID": expected_uid},
                 ["/usr/bin/python3", str(smoke)],
             )
@@ -150,7 +170,7 @@ class VolumePermissionSimulations(unittest.TestCase):
             smoke = Path(tmp) / "smoke.py"
             smoke.write_text("print('app must not run')\n")
             result = self._run_entrypoint(
-                {"NEXUS_DB": str(missing), "NEXUS_RUN_USER": "user"},
+                {"NEXUS_DB": str(missing), "NEXUS_RUN_USER": RUNTIME_USER},
                 ["/usr/bin/python3", str(smoke)],
             )
             self.assertNotEqual(result.returncode, 0)
@@ -161,7 +181,7 @@ class VolumePermissionSimulations(unittest.TestCase):
             smoke = Path(tmp) / "smoke.py"
             smoke.write_text("print('app must not run')\n")
             result = self._run_entrypoint(
-                {"NEXUS_DB": "relative/outbox.db", "NEXUS_RUN_USER": "user"},
+                {"NEXUS_DB": "relative/outbox.db", "NEXUS_RUN_USER": RUNTIME_USER},
                 ["/usr/bin/python3", str(smoke)],
             )
             self.assertNotEqual(result.returncode, 0)
@@ -174,12 +194,12 @@ class VolumePermissionSimulations(unittest.TestCase):
             smoke = Path(tmp) / "smoke.py"
             smoke.write_text("import os, json\nprint(json.dumps({'uid': os.getuid()}))\n")
             result = self._run_entrypoint(
-                {"NEXUS_DB": ":memory:", "NEXUS_RUN_USER": "user"},
+                {"NEXUS_DB": ":memory:", "NEXUS_RUN_USER": RUNTIME_USER},
                 ["/usr/bin/python3", str(smoke)],
             )
             self.assertEqual(result.returncode, 0, f"failed: {result.stdout}\n{result.stderr}")
             payload = json.loads(result.stdout.strip().splitlines()[-1])
-            self.assertEqual(payload["uid"], int(subprocess.check_output(["id", "-u", "user"], text=True).strip()))
+            self.assertEqual(payload["uid"], int(subprocess.check_output(["id", "-u", RUNTIME_USER], text=True).strip()))
 
 
 if __name__ == "__main__":
