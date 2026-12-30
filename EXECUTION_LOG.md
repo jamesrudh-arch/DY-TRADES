@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-30
+
+### Fresh-clone recovery + Phase 4B closure + roadmap execution
+- Recovered the working tree from the fresh clone (reset to fetched remote `10e4639`); no local patch file existed in this clone; `coding-failed-restore` flag removed. HEAD = `10e4639` = remote = PR #5 head.
+- Verified durable green identity: run 52384334544 (head `10e4639`, SUCCESS; all jobs PASS; artifact `dy-trades-acceptance-10e46390daafeb420cb49d35e4a6fb0799e5667d` id 18087047310, 59,211 bytes, sha256:3c2626dd0bda5802f12c1b3686ec75841ea61fba27e7b8e63e782998bfec28f4, not expired). Artifact bytes not downloadable from sandbox (HTTPS 302 to unreachable host) — metadata verified via `gh api`.
+- KEY FINDING: genuine provider evidence files (binance_klines_raw.json, binance_ticker_24hr.json, binance_exchangeInfo.json, kraken_ohlc_raw.json) were local-only (never tracked) and were LOST in the fresh-clone reset. api.binance.com is unreachable from this sandbox; api.kraken.com is reachable via fetch_page but only as markdown-rendered content (no raw receipts). Genuine re-acquisition must occur on an authorized deployment environment (O1/O2/X3/X4).
+- Built the non-repetition milestone register `docs/65_milestone_register.md` (Phase 4B gates + R0–R12, with dependencies/acceptance/implementation/evidence/status/next task/commit+workflow evidence). Statuses use PASS / NOT STARTED / IN PROGRESS / BLOCKED — EXTERNAL INPUT REQUIRED / UNVERIFIED. No gate marked PASS from this register.
+- Built the consolidated owner-action request `docs/66_owner_actions.md` (O1/O2/O3 + X1/X2 + X6–X9 + deployment target + R9 visual evidence; exact requirements; no fabricated engagement).
+- Isolated kill-switch exercise: `scripts/kill_switch_exercise.py` (new) — 14/14 checks PASS (activation, prevention, durability/restart, event recording, injected persistence failure fail-closed, no silent reset, no bypass, confirmed reset + fresh restart, live-trading blocked at authorise and execution paths). Engineering evidence only — does NOT close risk_kill_switch (X2 residual-risk sign-off pending). Evidence written to `verification-runs/evidence-bundle/kill-switch-exercise.json` (untracked local synthetic evidence).
+- Updated PROJECT_STATE.md: honest HEAD/PR identity (PR #5), corrected the lost-evidence claim (Binance/Kraken files NOT present in repo), corrected O4/O5 to CONFIGURED (not formally approved).
+- Vercel connector enabled by user but account is EMPTY (no projects). Per standing constraints the deployment path remains Railway; no Vercel deployment, no railway config apply, no railway.toml deletion.
+
+---
+
 ## 2026-12-07
 
 ### 23:00–23:15 — Phase 4B documentation fixes and commit
