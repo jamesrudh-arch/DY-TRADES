@@ -5,7 +5,7 @@
 **HEAD:** f241030158eff117c9d438346b1695bf3854aa6d (matches remote origin)
 
 
-> **CURRENT STATE 2026-12-30:** this document records the f241030-era state. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`; current HEAD = `e5ad52b` (PR #5 head, durable run 52805213428, artifact 18262793180). Historical evidence below is retained as-is, not rewritten.
+> **CURRENT STATE 2026-12-30:** this document records the f241030-era state. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`; current HEAD = `01b5345` (PR #5 head, durable run 52806067220, artifact 18263589147). Historical evidence below is retained as-is, not rewritten.
 ---
 
 ## Test Results (Commit f241030)

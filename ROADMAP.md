@@ -2,7 +2,7 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** e5ad52b3349ab170caa9dd12f996d429479e0d04 (pushed to origin, remote matches; PR #5 head)  
+**HEAD:** 01b534535a2745bc2322950757e31e54b5ee24da (pushed to origin, remote matches; PR #5 head)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  

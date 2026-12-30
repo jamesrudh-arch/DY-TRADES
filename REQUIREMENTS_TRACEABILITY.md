@@ -8,7 +8,7 @@
 **Deployed:** NOT DEPLOYED — blocked by missing Railway credentials, browser access, and NTS-KE/NTP untested from sandbox
 
 
-> **CURRENT STATE 2026-12-30:** this document records the f241030-era state. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`; current HEAD = `e5ad52b` (PR #5 head, durable run 52805213428, artifact 18262793180). Historical evidence below is retained as-is, not rewritten.
+> **CURRENT STATE 2026-12-30:** this document records the f241030-era state. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`; current HEAD = `01b5345` (PR #5 head, durable run 52806067220, artifact 18263589147). Historical evidence below is retained as-is, not rewritten.
 ---
 
 ## Phase 4B Acceptance Gates (Contract: phase4b_acceptance.json)
