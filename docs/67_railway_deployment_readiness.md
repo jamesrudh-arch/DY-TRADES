@@ -4,6 +4,12 @@
 missing dependency preventing an actual deployed, functioning Railway application from this
 sandbox. No deployment is claimed here.
 
+**Durable green run at this document's head commit:** run **52812671613** (SUCCESS) — head `6e8c0f6`
+(this document's commit), all Phase 4B verification jobs PASS. Artifact id 18266991173, name
+`dy-trades-acceptance-6e8c0f65570bfb739a3a6e37106c88fd88442d7e`, 59,546 bytes, expires 2027-03-30.
+Prior green run at predecessor commit: 52807266080 (SUCCESS) — head `05ef1e9`, artifact id
+18262868899, 59,553 bytes.
+
 **Mandated platform:** Railway (owner-selected). Vercel is NOT an approved deployment target.
 
 ---
