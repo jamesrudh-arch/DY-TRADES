@@ -29,7 +29,8 @@ beyond its dependency.
 |---------|-------|
 | Repository | jamesrudh-arch/DY-TRADES |
 | Branch | arena/74bfeb06-dy-trades |
-| HEAD | `01b534535a2745bc2322950757e31e54b5ee24da` |
+| HEAD (milestone) | `01b534535a2745bc2322950757e31e54b5ee24da` |
+| PR head | `4d42232d6b44ef9c0dd134df57dcd993ed753e92` (its own commit-bound green run 52806653386, artifact id 18263038411, 59,555 bytes, sha256:`f2eced9f…0b043`) |
 | Base (PR #5) | `main` @ 8b3d0e1c0a22a94a81dd09d30a49a677e91d68ab |
 | PR | #5 (OPEN) |
 | Durable run (green) | run 52806067220 — SUCCESS, head `01b5345`, all jobs PASS |
@@ -37,7 +38,7 @@ beyond its dependency.
 | Prior green runs | 52805213428 (`e5ad52b`), 52804310544 (`6474a4f`), 52384334544 (`10e4639`), 52383660121 (`fd03624`), 52383233479 (`2a0b04f`) — commit-bound evidence |
 | Local suite | 414 tests run in this sandbox: 1 error (browser-executable `.venv/browser/chromium` not provisioned in the sandbox — expected; browser-dependent tests skip) + 5 skipped + 0 failures; CI green covers 423 tests, 0 skips (Chromium 158.0.8127.0) |
 | Bandit / Semgrep | 30 LOW (dispositioned — docs/33) / 0 findings (pinned rules, digest verified) |
-| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `01b5345` |
+| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `01b5345` (and at PR head `4d42232`, whose own commit-bound green run is 52806653386) |
 
 ---
 
