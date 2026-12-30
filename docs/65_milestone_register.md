@@ -29,15 +29,15 @@ beyond its dependency.
 |---------|-------|
 | Repository | jamesrudh-arch/DY-TRADES |
 | Branch | arena/74bfeb06-dy-trades |
-| HEAD | `10e46390daafeb420cb49d35e4a6fb0799e5667d` |
+| HEAD | `6474a4f04286cb5d4094476fae7d242788f7875d` |
 | Base (PR #5) | `main` @ 8b3d0e1c0a22a94a81dd09d30a49a677e91d68ab |
 | PR | #5 (OPEN) |
-| Durable run (green) | run 52384334544 — SUCCESS, head `10e4639`, all jobs PASS |
-| Durable artifact | `dy-trades-acceptance-10e46390daafeb420cb49d35e4a6fb0799e5667d`, id 18087047310, 59,211 bytes, sha256:`3c2626dd…782998bfec28f4`, expires 2027-03-28, created 2026-12-28T21:01:35Z |
-| Prior green runs | 52383660121 (`fd03624`) and 52383233479 (`2a0b04f`) — commit-bound evidence |
+| Durable run (green) | run 52804310544 — SUCCESS, head `6474a4f`, all jobs PASS |
+| Durable artifact | `dy-trades-acceptance-6474a4f04286cb5d4094476fae7d242788f7875d`, id 18262378857, 59,541 bytes, sha256:`1c2d64aa12c6a874914…eeb07`, expires 2027-03-30, created 2026-12-30T17:38:06Z |
+| Prior green runs | 52384334544 (`10e4639`), 52383660121 (`fd03624`), 52383233479 (`2a0b04f`) — commit-bound evidence |
 | Local suite | 414 tests run in this sandbox: 1 error (browser-executable `.venv/browser/chromium` not provisioned in the sandbox — expected; browser-dependent tests skip) + 5 skipped + 0 failures; CI green covers 423 tests, 0 skips (Chromium 158.0.8127.0) |
 | Bandit / Semgrep | 30 LOW (dispositioned — docs/33) / 0 findings (pinned rules, digest verified) |
-| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `10e4639` |
+| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `6474a4f` |
 
 ---
 

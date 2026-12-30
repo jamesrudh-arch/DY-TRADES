@@ -2,7 +2,7 @@
 
 **Format:** Screenshot/video path, device/browser/viewport, build/commit, scenario, expected result, observed result.  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 10e46390daafeb420cb49d35e4a6fb0799e5667d
+**HEAD:** 6474a4f04286cb5d4094476fae7d242788f7875d
 
 ---
 

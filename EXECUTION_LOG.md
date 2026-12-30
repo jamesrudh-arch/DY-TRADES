@@ -8,6 +8,7 @@
 ## 2026-12-30
 
 ### Fresh-clone recovery + Phase 4B closure + roadmap execution
+- Pushed `6474a4f` (this register + owner-actions + kill-switch exercise). Durable green run 52804310544 for `6474a4f` — SUCCESS, all jobs PASS; artifact id 18262378857, sha256:1c2d64aa12c6a874914d6d197e6523895a21764ffcc2278d5bfe502b165eeb07 (59,541 bytes).
 - Recovered the working tree from the fresh clone (reset to fetched remote `10e4639`); no local patch file existed in this clone; `coding-failed-restore` flag removed. HEAD = `10e4639` = remote = PR #5 head.
 - Verified durable green identity: run 52384334544 (head `10e4639`, SUCCESS; all jobs PASS; artifact `dy-trades-acceptance-10e46390daafeb420cb49d35e4a6fb0799e5667d` id 18087047310, 59,211 bytes, sha256:3c2626dd0bda5802f12c1b3686ec75841ea61fba27e7b8e63e782998bfec28f4, not expired). Artifact bytes not downloadable from sandbox (HTTPS 302 to unreachable host) — metadata verified via `gh api`.
 - KEY FINDING: genuine provider evidence files (binance_klines_raw.json, binance_ticker_24hr.json, binance_exchangeInfo.json, kraken_ohlc_raw.json) were local-only (never tracked) and were LOST in the fresh-clone reset. api.binance.com is unreachable from this sandbox; api.kraken.com is reachable via fetch_page but only as markdown-rendered content (no raw receipts). Genuine re-acquisition must occur on an authorized deployment environment (O1/O2/X3/X4).
