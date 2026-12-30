@@ -7,7 +7,7 @@ Nothing is sent, purchased or provisioned without the owner's explicit action.
 **Status:** Phase 4B is NOT closed. This document lists everything still required and in
 what order.
 
-**Base:** PR #5, branch arena/74bfeb06-dy-trades → main, head `6474a4f`.
+**Base:** PR #5, branch arena/74bfeb06-dy-trades → main, head `e5ad52b`.
 
 ---
 
@@ -28,7 +28,7 @@ what order.
 | Field | Detail |
 |-------|--------|
 | **Decision required** | Nominate and engage X1 (reviewer appointer). OSTIF is the documented candidate (`verification-runs/ostif-outreach-draft.md`, derek@ostif.org / contactus@ostif.org / helen@ostif.org). |
-| **What the owner must do** | Send the outreach email (NOT sent by this agent — no email connector). Record the X1 signed appointment (`verification-runs/reviewer-appointment.json` — placeholders NOT filled). X2 then verifies independence, issues COI disclosure + Ed25519 key (separate custody), and signs the `security_review` envelope bound to `6474a4f`. |
+| **What the owner must do** | Send the outreach email (NOT sent by this agent — no email connector). Record the X1 signed appointment (`verification-runs/reviewer-appointment.json` — placeholders NOT filled). X2 then verifies independence, issues COI disclosure + Ed25519 key (separate custody), and signs the `security_review` envelope bound to `e5ad52b`. |
 | **What the owner must NOT do** | Fill the reviewer-appointment/trust-policy placeholders. Self-appoint or self-sign. Declare the security_scan gate PASS merely because docs are complete. |
 | **Consequences of waiting** | independent_security_review, risk_kill_switch (residual-risk sign-off), security_scan adjudication all stay `BLOCKED — EXTERNAL INPUT REQUIRED`. |
 
@@ -90,4 +90,4 @@ what order.
 
 **Phase 4B will then be re-evaluated by the authorised reviewer (X1/X2) and the
 machine-readable acceptance record (`scripts/phase4b_acceptance.py`) re-run against
-the evidence bound to `6474a4f`.**
+the evidence bound to `e5ad52b`.**

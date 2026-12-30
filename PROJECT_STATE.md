@@ -2,13 +2,13 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 6474a4f04286cb5d4094476fae7d242788f7875d (matches remote origin; PR #5 head)  
-**Tested implementation commit:** 6474a4f04286cb5d4094476fae7d242788f7875d  
+**HEAD:** e5ad52b3349ab170caa9dd12f996d429479e0d04 (matches remote origin; PR #5 head)  
+**Tested implementation commit:** e5ad52b3349ab170caa9dd12f996d429479e0d04  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-30 (UTC)  
 **Working tree:** Clean  
 **PR #5:** OPEN, 0 reviews (arena/74bfeb06-dy-trades → main)  
-**Durable green run:** 52804310544 (head 6474a4f, SUCCESS) — artifact dy-trades-acceptance-6474a4f (id 18262378857, 59,541 bytes), sha256:1c2d64aa12c6a874914d6d197e6523895a21764ffcc2278d5bfe502b165eeb07  
+**Durable green run:** 52805213428 (head e5ad52b, SUCCESS) — artifact dy-trades-acceptance-e5ad52b (id 18262793180, 59,544 bytes), sha256:ff33d60e0eece39a13bb296fa58654f7d801e815e5b782a9dfb8b7e2cd3373e3  
 **Phase 4B:** 1 PASS (regression), security scan reproducible, 7 external gates BLOCKED  
 **Phase 5:** Paper-only engineering AUTHORIZED; live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)  
