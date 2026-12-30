@@ -49,14 +49,16 @@ what order.
 | **What the owner must NOT do** | Treat a local SQLite backup or public GitHub as an independent off-host destination. Fabricate an isolation or witness record. No paid storage without explicit approval. |
 | **Consequences of waiting** | off_host_recovery and evidence_integrity stay blocked; Phase 4B cannot close. |
 
-### E. Deployment target — BLOCKS production/staging deployment, R12, R10 final integration
+### E. Railway deployment — BLOCKS production/staging deployment, R12, R10 final integration
+
+**Mandated platform: Railway (owner-selected).** Vercel is NOT an approved deployment target.
 
 | Field | Detail |
 |-------|--------|
-| **Decision required** | O8-like owner decision: keep the documented Railway path (browser-based `railway.com/new`, Railway volume, `railway.toml` undeleted) OR explicitly authorize a non-Railway path (e.g. Vercel — currently connected but EMPTY with no projects) |
-| **What the owner must do** | Either complete browser-based Railway deployment OR explicitly approve another path (Vercel, other). Do not let the agent decide. |
-| **What the owner must NOT do** | Trigger `railway config apply` or any production deployment without explicit approval. Do not delete `railway.toml` before the replacement is accepted. |
-| **Consequences of waiting** | R12 (release/handover) and full-system final integration remain blocked. |
+| **Decision required** | Railway API token or browser-based Railway dashboard access |
+| **What the owner must do** | (1) Supply a Railway API token (or link `railway login` in an environment with Railway egress). (2) Create the Supabase project; copy the Shared Session Pooler URI (port 5432) into `SUPABASE_DB_URL`. (3) Link the Railway service to `jamesrudh-arch/DY-TRADES` on branch `arena/74bfeb06-dy-trades` at an identifiable commit SHA. (4) Set owner env vars in the Railway dashboard: `DY_OWNER_EMAIL`, `DY_OWNER_PASSWORD_HASH`, `DY_SETUP_TOKEN` (+ optional `DY_OWNER_TOTP_SECRET`). (5) Run `/api/setup` (one-time, gated by DY_SETUP_TOKEN). (6) Verify public URL, `/api/ready`, `/api/health`, owner login, session durability, outbox replay, volume persistence. (7) Capture deployment logs, service status, health checks, deployed commit identity. |
+| **Exact missing dependencies (verified 2026-12-30)** | See `docs/67_railway_deployment_readiness.md` — Railway CLI cannot be installed here (GitHub-release assets → 302 to unreachable CDN); Railway hosts unreachable here (TLS blocked); no token in environment; Supabase project and owner env vars not provisioned. Railway TypeScript SDK (v3.26.0) is installed and `.railway/railway.ts` statically evaluates cleanly (1 service, DOCKERFILE builder, pre-deploy `python -m nexus_ai.migrations`, `/api/ready` healthcheck, single replica, `/data` volume, secrets ignored). |
+| **What the owner must NOT do** | Trigger `railway config apply` or any production deployment without the token/CLI + verification, delete `railway.toml` before the IaC replacement is accepted, or use Vercel. |
 
 ### F. iPhone control centre visual evidence — BLOCKS R9 close-out
 
@@ -85,7 +87,7 @@ what order.
 4. O4/O5 formal approval (currently CONFIGURED, not formally approved)
 5. X1 engagement: send OSTIF outreach email (or select alternative appointer)
 6. X6–X9 provisioning: independent storage, key custodian, isolated host, witness
-7. Deployment target: Railway (documented) or approved alternative
+7. Deployment target: Railway (mandated by owner) — see section E; token + CLI + Supabase + owner env vars required
 8. Physical-device authorization for R9 visual evidence (or explicit exception)
 
 **Phase 4B will then be re-evaluated by the authorised reviewer (X1/X2) and the
