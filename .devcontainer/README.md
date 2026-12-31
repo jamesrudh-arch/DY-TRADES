@@ -12,8 +12,8 @@ committed files.
 
 | Step | When | What |
 |------|------|------|
-| [1](#1) | codespace creation (once) | install pinned deps, install local Postgres, create the dev database/role, run migrations |
-| [2](#2) | every start / restart | ensure Postgres is up, re-run migrations (idempotent), start the app with the Dockerfile's real start command (`python -m nexus_ai.server`) |
+| [1](#dependencies--postgres--migrations) | codespace creation (once) | install pinned deps, install local Postgres, create the dev database/role, run migrations |
+| [2](#app-auto-start) | every start / restart | ensure Postgres is up, re-run migrations (idempotent), start the app with the Dockerfile's real start command (`python -m nexus_ai.server`) |
 
 ## [1] Dependencies + Postgres + migrations
 
