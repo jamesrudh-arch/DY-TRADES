@@ -2,13 +2,13 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1648a52d37108b6fb2378abfa9459bafc2414970 (matches remote origin; PR #5 head)  
-**Tested implementation commit:** 1648a52d37108b6fb2378abfa9459bafc2414970  
+**HEAD:** 0aed70414d308831a3813035b2d80ade50e8a203 (matches remote origin; PR #5 head)  
+**Tested implementation commit:** 0aed70414d308831a3813035b2d80ade50e8a203  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Last verified:** 2026-12-31 (UTC)  
 **Working tree:** Clean  
 **PR #5:** OPEN, 0 reviews (arena/74bfeb06-dy-trades → main)  
-**Durable green run (CI):** 52813927334 (head 1648a52, SUCCESS) — artifact dy-trades-acceptance-1648a52d37108b6fb2378abfa9459bafc2414970 (id 18268065516, 59,593 bytes, expires 2027-03-30)  
+**Durable green run (CI):** 52961536732 (head 0aed704, SUCCESS) — artifact dy-trades-acceptance-0aed70414d308831a3813035b2d80ade50e8a203 (id 18328820831, 59,549 bytes, expires 2027-03-31)  
 **Local evidence (2026-12-31):** 423 tests, 0 failures/errors/skips — incl. real Chromium 158.0.8127.0 browser gate (sandbox enabled, web security intact); real embedded PostgreSQL 18.6.3 ladder 9/9 + outbox idempotency 10/10; bandit 31 LOW / 0 errors; semgrep 0 findings / 0 errors / 0 skipped rules; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false; scope LOCAL_UNATTESTED  
 **Phase 4B:** 1 PASS (regression), security scan reproducible, 7 external gates BLOCKED  
 **Phase 5:** Paper-only engineering AUTHORIZED; live execution prohibited  

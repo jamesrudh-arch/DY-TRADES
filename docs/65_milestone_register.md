@@ -30,16 +30,16 @@ beyond its dependency.
 | Repository | jamesrudh-arch/DY-TRADES |
 | Branch | arena/74bfeb06-dy-trades |
 | HEAD (milestone) | `01b534535a2745bc2322950757e31e54b5ee24da` (milestone-register snapshot) |
-| PR head | `a4b7766c475816c6c002a32b79d00d973225b627` (its own commit-bound green run **52813376805**, SUCCESS, artifact id 18267342058, 59,549 bytes, expires 2027-03-30) |
+| PR head | `0aed70414d308831a3813035b2d80ade50e8a203` (its own commit-bound green run **52961536732**, SUCCESS, artifact id 18328820831, 59,549 bytes, expires 2027-03-31) |
 | Milestone register §A (binds 01b5345) | `01b534535a2745bc2322950757e31e54b5ee24da` (durable green run 52806067220, artifact 18263589147, 59,552 bytes) |
 | Base (PR #5) | `main` @ 8b3d0e1c0a22a94a81dd09d30a49a677e91d68ab |
 | PR | #5 (OPEN) |
-| Durable run (green) | run 52813376805 — SUCCESS, head `a4b7766` (this snapshot), all jobs PASS. Prior: run 52812671613 — SUCCESS, head `6e8c0f6` (artifact 18266991173); run 52807266080 — SUCCESS, head `05ef1e9` (artifact 18262868899); run 52806067220 — SUCCESS, head `01b5345` (artifact 18263589147); run 52806653386 — SUCCESS, head `4d42232` (artifact 18263038411) |
+| Durable run (green) | run 52961536732 — SUCCESS, head `0aed704` (this snapshot), all jobs PASS. Prior: run 52813927334 — SUCCESS, head `1648a52` (artifact 18268065516); run 52813376805 — SUCCESS, head `a4b7766` (artifact 18267342058); run 52806067220 — SUCCESS, head `01b5345` (artifact 18263589147); run 52806653386 — SUCCESS, head `4d42232` (artifact 18263038411) |
 | Durable artifact | `dy-trades-acceptance-01b534535a2745bc2322950757e31e54b5ee24da`, id 18263589147, 59,552 bytes, sha256:`95c32a4ec11c31a9…08ceecd5accb2f0`, expires 2027-03-30, created 2026-12-30T17:48:00Z |
 | Prior green runs | 52805213428 (`e5ad52b`), 52804310544 (`6474a4f`), 52384334544 (`10e4639`), 52383660121 (`fd03624`), 52383233479 (`2a0b04f`) — commit-bound evidence |
 | Local suite | 414 tests run in this sandbox (at predecessor head): 1 error (browser-executable `.venv/browser/chromium` not provisioned in the sandbox — expected; browser-dependent tests skip) + 5 skipped + 0 failures; CI green covers 423 tests, 0 skips (Chromium 158.0.8127.0) |
 | Bandit / Semgrep | 30 LOW (dispositioned — docs/33) / 0 findings (pinned rules, digest verified) |
-| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `01b5345`, `4d42232`, `05ef1e9`, `6e8c0f6` and `a4b7766` (all commit-bound green; see durable runs) |
+| Local acceptance | `phase4b_complete=false` — 9-gate contract intact at `01b5345`, `4d42232`, `05ef1e9`, `6e8c0f6`, `a4b7766`, `1648a52` and `0aed704` (all commit-bound green; see durable runs). Local 2026-12-31 run: 423 tests incl. real Chromium browser gate 158.0.8127.0 (sandbox enabled, web security intact); real embedded PostgreSQL 18.6.3 ladder 9/9; outbox idempotency 10/10; bandit 31 LOW / 0 errors; semgrep 0 findings; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED |
 
 ---
 
