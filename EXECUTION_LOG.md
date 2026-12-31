@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-31 (night) — Codespaces devcontainer + owner-login helper
+
+- Added `.devcontainer/` (devcontainer.json + post-create.sh + start-app.sh + README.md) to the current PR branch: installs pinned runtime deps, installs a local loopback PostgreSQL (dev only; Railway/Supabase NOT wired in), runs migrations, then starts the app automatically with the Dockerfile's real start command (`python -m nexus_ai.server`). Production mode + paper-only + loopback bind (127.0.0.1, never 0.0.0.0); ports forwarded privately. Secrets come ONLY from Codespaces secrets (recommended-secrets prompt declared; no secrets committed — verified by grep).
+- Added ONE helper script `scripts/codespaces_owner_setup.py`: prompts for owner email + password (hidden; never stored/logged/echoed; self-verifies the hash; derives only the remaining login values — DY_OWNER_PASSWORD_HASH + optional DY_OWNER_TOTP_SECRET — via the app's own `nexus_ai.auth`, never a re-implementation). Password never accepted via argv/env; never written to disk.
+- **Tested in-sandbox** (real loopback PostgreSQL 18.6.3 via the repo's pinned embedded-postgres harness, NOT the Codespaces container): helper happy-path/mismatch/short-password/bad-email/--no-totp paths; migration run (3/3 applied); production-mode app startup via the real start command; /api/ready (database ok, migrations ok, durable sessions, owner complete); owner login + TOTP login + paper-only health; full start-app.sh simulation with a stubbed pg_isready (Debian service start/pg_hba sed cannot run in this sandbox — documented below).
+- **NOT testable in this sandbox (honest)**: actual GitHub Codespaces build/start (no container runtime; no Codespaces access), the recommended-secrets creation prompt, the apt-get install of PostgreSQL / service start / pg_hba relax (needs a Debian/Ubuntu container), and the phone UX — all require the Codespaces environment.
+
+---
+
 ## 2026-12-31 (evening) — Production cryptography upgrade + audit
 
 - **cryptography 45.0.4 -> 51.0.1** in root `requirements.txt` (was NOT hash-locked; now hash-locked with the same pins/hashes as CI): `cryptography==51.0.1` (hash-locked), `psycopg[binary]==3.2.12` + `psycopg-binary==3.2.12`, `typing_extensions==4.16.0` (psycopg runtime dep on py<3.13), `cffi==2.1.1` + `pycparser==3.12` (cryptography runtime dep). Verified with a clean hash-locked install (`pip install --require-hashes --only-binary=:all:`) and app import (nexus_ai server/auth/outbox/migrations/pg/risk/engine). docs/40 + docs/64 updated to the new pin.

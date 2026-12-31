@@ -1,0 +1,24 @@
+{
+  "name": "DY-TRADES (paper-only, local)",
+  "image": "python:3.11-slim",
+  "secrets": {
+    "DY_OWNER_EMAIL": {
+      "description": "Owner login email for the dashboard (Codespaces secret — never committed)"
+    },
+    "DY_OWNER_PASSWORD_HASH": {
+      "description": "PBKDF2-HMAC-SHA256 hash of the owner password ($pbkdf2$<salt>$<digest>). Never the password itself."
+    },
+    "DY_OWNER_TOTP_SECRET": {
+      "description": "Optional base32 TOTP secret — enables two-step login (see scripts/codespaces_owner_setup.py)"
+    }
+  },
+  "forwardPorts": [8000],
+  "containerEnv": {
+    "NEXUS_ENV": "production",
+    "NEXUS_BIND_HOST": "127.0.0.1",
+    "NEXUS_DB": "/data/nexus_paper.db",
+    "SUPABASE_DB_URL": "postgres://dy_trades@127.0.0.1:5432/dy_trades"
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "postStartCommand": "bash .devcontainer/start-app.sh"
+}
