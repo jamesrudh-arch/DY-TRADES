@@ -9,12 +9,17 @@ remain in the Phase-2/3 verification docs and are NOT altered by this file.
 | Dependency | Version | Licence | Used for |
 |---|---|---|---|
 | Python 3.11 stdlib | — | PSF/BSD | All application logic |
-| `cryptography` | 45.0.4 (root, pinned) | Apache-2.0 OR BSD-3-Clause | AES-256-GCM recovery, PBKDF2 password hashing |
-| `psycopg[binary]` | 3.2.12 (root, pinned) | LGPL-3.0-only | Supabase Postgres driver (durable ledger) |
+| `cryptography` | 51.0.1 (root, pinned, hash-locked) | Apache-2.0 OR BSD-3-Clause | AES-256-GCM recovery, PBKDF2 password hashing |
+| `psycopg[binary]` | 3.2.12 (root, pinned, hash-locked) | LGPL-3.0-only | Supabase Postgres driver (durable ledger) |
+| `cffi` / `pycparser` | 2.1.1 / 3.12 (transitive, hash-locked) | BSD-3-Clause / MIT | cryptography runtime deps |
 
-Note: `tests/ci/requirements.txt` pins `cryptography==51.0.1` for the test
-toolchain; the last successful install wins and both are Apache-2.0 /
-BSD-3-Clause compatible. Neither licence forbids this use.
+Note (2026-12-31): root `requirements.txt` was aligned with CI
+(`tests/ci/requirements.txt`) — both pin `cryptography==51.0.1` with the same
+hash. The root file is now fully hash-locked (cryptography, psycopg,
+psycopg-binary, typing_extensions, cffi, pycparser), verified with a clean
+hash-locked install and app import against cryptography 51.0.1. Neither
+liceuse forbids this use. See EXECUTION_LOG.md 2026-12-31 for install/test
+verification and the known-vulnerability audit (pip-audit).
 
 ## Bundled fonts (self-hosted, no CDN)
 

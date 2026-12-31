@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-31 (evening) — Production cryptography upgrade + audit
+
+- **cryptography 45.0.4 -> 51.0.1** in root `requirements.txt` (was NOT hash-locked; now hash-locked with the same pins/hashes as CI): `cryptography==51.0.1` (hash-locked), `psycopg[binary]==3.2.12` + `psycopg-binary==3.2.12`, `typing_extensions==4.16.0` (psycopg runtime dep on py<3.13), `cffi==2.1.1` + `pycparser==3.12` (cryptography runtime dep). Verified with a clean hash-locked install (`pip install --require-hashes --only-binary=:all:`) and app import (nexus_ai server/auth/outbox/migrations/pg/risk/engine). docs/40 + docs/64 updated to the new pin.
+- **Dockerfile rebuild NOT possible in this sandbox** — no container runtime (no docker/podman/buildah). Dockerfile itself verified consistent (no VOLUME, production binding, non-root drop, hash-locked production install path); the image build remains for the owner's deployment environment.
+- **Tests rerun**: full local acceptance runner at `a2803e1` (same source tree as 0c58171 + requirements pin): 423 tests, 0 failures/errors/skips — incl. real Chromium 158.0.8127.0 browser gate (sandbox enabled, web security intact) and real embedded PostgreSQL 18.6.3 ladder; bandit 31 LOW / 0 errors; semgrep 1.141.0 0 findings / 0 errors / 0 skipped rules; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false (8 external gates remain open); scope LOCAL_UNATTESTED.
+- **Vulnerability audit (pip-audit 2.10.1, run 2026-12-31)**: production `requirements.txt` — **0 vulnerabilities** (cryptography 51.0.1, psycopg 3.2.12, cffi 2.1.1, pycparser 3.12, typing_extensions 4.16.0). `tests/ci/requirements.txt` — **0 vulnerabilities** (bandit 1.9.4, psycopg, embedded-postgres 18.6.3, etc.). `tests/ci/semgrep-requirements.txt` — **15 advisories in 3 packages** (semgrep 1.141.0 test tooling, NOT a production path): mcp 1.16.0 (PYSEC-2026-1617, PYSEC-2026-3482, PYSEC-2026-3483, CVE-2026-59951, CVE-2026-116685, CVE-2026-116684, CVE-2026-116686, CVE-2026-115563), opentelemetry-api 1.37.0 (CVE-2026-114603, CVE-2026-126360), wcmatch 8.5.2 (CVE-2026-132276, CVE-2026-141598) — fixing requires re-pinning semgrep + CI green verification; NOT done here. numpy/other production deps: none. npm audit (tests/ci): 0 vulnerabilities. Note: the local venv also bundles setuptools 66.1.1 (venv bootstrap, NOT in requirements.txt) which pip-audit reports advisories for — not a production dependency.
+
 ## 2026-12-31
 
 ### Local verification with real PostgreSQL + real Chromium; Railway/Supabase deferred by owner

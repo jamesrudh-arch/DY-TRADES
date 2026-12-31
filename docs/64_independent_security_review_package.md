@@ -245,7 +245,7 @@ All findings in the current tree (30 total — all LOW, 0 MEDIUM, 0 HIGH):
 | `platformdirs` | 4.3.6 | MIT | Path resolution dep |
 | `psutil` | 7.0.0 | MIT | Process inspection dep |
 | | | | |
-| Runtime (`requirements.txt`, NOT hash-locked): `cryptography==45.0.4`, `psycopg[binary]==3.2.12` | | | root pin |
+| Runtime (`requirements.txt`, hash-locked as of 2026-12-31): `cryptography==51.0.1`, `psycopg[binary]==3.2.12`, `psycopg-binary==3.2.12`, `typing_extensions==4.16.0`, `cffi==2.1.1`, `pycparser==3.12` | | | root pin — aligned with CI; verified with clean hash-locked install + app import |
 
 **Node (`tests/ci/package-lock.json`, pinned `npm ci`):**
 
