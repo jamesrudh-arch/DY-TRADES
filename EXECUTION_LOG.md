@@ -5,6 +5,43 @@
 
 ---
 
+## 2026-12-31 (evening) — Production cryptography upgrade + audit
+
+- **cryptography 45.0.4 -> 51.0.1** in root `requirements.txt` (was NOT hash-locked; now hash-locked with the same pins/hashes as CI): `cryptography==51.0.1` (hash-locked), `psycopg[binary]==3.2.12` + `psycopg-binary==3.2.12`, `typing_extensions==4.16.0` (psycopg runtime dep on py<3.13), `cffi==2.1.1` + `pycparser==3.12` (cryptography runtime dep). Verified with a clean hash-locked install (`pip install --require-hashes --only-binary=:all:`) and app import (nexus_ai server/auth/outbox/migrations/pg/risk/engine). docs/40 + docs/64 updated to the new pin.
+- **Dockerfile rebuild NOT possible in this sandbox** — no container runtime (no docker/podman/buildah). Dockerfile itself verified consistent (no VOLUME, production binding, non-root drop, hash-locked production install path); the image build remains for the owner's deployment environment.
+- **Tests rerun**: full local acceptance runner at `a2803e1` (same source tree as 0c58171 + requirements pin): 423 tests, 0 failures/errors/skips — incl. real Chromium 158.0.8127.0 browser gate (sandbox enabled, web security intact) and real embedded PostgreSQL 18.6.3 ladder; bandit 31 LOW / 0 errors; semgrep 1.141.0 0 findings / 0 errors / 0 skipped rules; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false (8 external gates remain open); scope LOCAL_UNATTESTED.
+- **Vulnerability audit (pip-audit 2.10.1, run 2026-12-31)**: production `requirements.txt` — **0 vulnerabilities** (cryptography 51.0.1, psycopg 3.2.12, cffi 2.1.1, pycparser 3.12, typing_extensions 4.16.0). `tests/ci/requirements.txt` — **0 vulnerabilities** (bandit 1.9.4, psycopg, embedded-postgres 18.6.3, etc.). `tests/ci/semgrep-requirements.txt` — **15 advisories in 3 packages** (semgrep 1.141.0 test tooling, NOT a production path): mcp 1.16.0 (PYSEC-2026-1617, PYSEC-2026-3482, PYSEC-2026-3483, CVE-2026-59951, CVE-2026-116685, CVE-2026-116684, CVE-2026-116686, CVE-2026-115563), opentelemetry-api 1.37.0 (CVE-2026-114603, CVE-2026-126360), wcmatch 8.5.2 (CVE-2026-132276, CVE-2026-141598) — fixing requires re-pinning semgrep + CI green verification; NOT done here. numpy/other production deps: none. npm audit (tests/ci): 0 vulnerabilities. Note: the local venv also bundles setuptools 66.1.1 (venv bootstrap, NOT in requirements.txt) which pip-audit reports advisories for — not a production dependency.
+
+## 2026-12-31
+
+### Local verification with real PostgreSQL + real Chromium; Railway/Supabase deferred by owner
+- Aligned local branch with remote tip (fetched `origin/arena/74bfeb06-dy-trades`); working tree preserved (reset to `1648a52`, no work lost).
+- Installed pinned CI toolchain in local `.venv` (bandit 1.9.4, embedded-postgres 18.6.3, psycopg 3.2.12, hash-locked).
+- **Real local PostgreSQL** — embedded-postgres 18.6.3 (loopback-only, tmp data dir, disposable creds, binary-verified): real-PG acceptance ladder **9/9 PASS**; outbox idempotency **10/10 PASS** (incl. 2 real-PG tests previously skipped locally).
+- **Real Chromium browser gate** — provisioned `@sparticuz/chromium@158.0.1` (Chromium 158.0.8127.0, byte-pinned 221207776) into `.venv/browser/chromium`; real Chromium against local server: PASS (sandbox enabled, web security intact, 0 page errors, 0 unexpected console errors).
+- **Full local acceptance runner** (`scripts/phase4b_acceptance.py`): 423 tests, 0 failures/errors/skips; bandit 31 LOW / 0 errors (all dispositioned); semgrep 1.141.0 0 findings / 0 errors / 0 skipped rules (rules digest 54b0830f... verified locally); **regression_browser_restart=PASS**; security_scan=INDEPENDENT VERIFICATION REQUIRED; **phase4b_complete=false**; scope LOCAL_UNATTESTED.
+- **Isolated kill-switch exercise** re-run: 14/14 checks PASS (engineering evidence only — does NOT close risk_kill_switch gate B7); fresh evidence at `verification-runs/evidence-bundle/kill-switch-exercise.json` (sha256 b378c2ec...).
+- Refreshed tracked evidence-bundle with the fresh local run (acceptance-baseline.json = fresh `verification-runs/ci/acceptance.json`; bandit/semgrep/unittest logs; NOT PR CI evidence; local only).
+- **Railway + Supabase DEFERRED BY OWNER 2026-12-31** — owner will connect them at the end of the session. Until then no deployment, no runtime evidence, no public URL. Railway readiness doc retained as reference-only. `railway config apply` NOT run; `railway.toml` NOT deleted; Vercel NOT used.
+- Semgrep rules verified locally (digest 54b0830f... matches pin); pinned semgrep-rules checkout fetched from github.com (allowed host) into local gitignored `verification-runs/semgrep-rules/` — NOT committed; CI retains the pin via workflow checkout.
+
+## 2026-12-30
+
+### Fresh-clone recovery + Phase 4B closure + roadmap execution
+- Pushed `6474a4f` (this register + owner-actions + kill-switch exercise). Durable green run 52804310544 for `6474a4f` — SUCCESS, all jobs PASS; artifact id 18262378857, sha256:1c2d64aa12c6a874914d6d197e6523895a21764ffcc2278d5bfe502b165eeb07 (59,541 bytes).
+- Pushed `e5ad52b` (identity refresh to 6474a4f). Durable green run 52805213428 for `e5ad52b` — SUCCESS, all jobs PASS; artifact id 18262793180, sha256:ff33d60e0eece39a13bb296fa58654f7d801e815e5b782a9dfb8b7e2cd3373e3 (59,544 bytes).
+- Pushed `01b5345` (identity refresh to e5ad52b). Durable green run 52806067220 for `01b5345` — SUCCESS, all jobs PASS; artifact id 18263589147, sha256:95c32a4ec11c31a90dd0fc395c08ceecd5accb2f0ccd642475a41a054b8d793b (59,552 bytes).
+- Recovered the working tree from the fresh clone (reset to fetched remote `10e4639`); no local patch file existed in this clone; `coding-failed-restore` flag removed. HEAD = `10e4639` = remote = PR #5 head.
+- Verified durable green identity: run 52384334544 (head `10e4639`, SUCCESS; all jobs PASS; artifact `dy-trades-acceptance-10e46390daafeb420cb49d35e4a6fb0799e5667d` id 18087047310, 59,211 bytes, sha256:3c2626dd0bda5802f12c1b3686ec75841ea61fba27e7b8e63e782998bfec28f4, not expired). Artifact bytes not downloadable from sandbox (HTTPS 302 to unreachable host) — metadata verified via `gh api`.
+- KEY FINDING: genuine provider evidence files (binance_klines_raw.json, binance_ticker_24hr.json, binance_exchangeInfo.json, kraken_ohlc_raw.json) were local-only (never tracked) and were LOST in the fresh-clone reset. api.binance.com is unreachable from this sandbox; api.kraken.com is reachable via fetch_page but only as markdown-rendered content (no raw receipts). Genuine re-acquisition must occur on an authorized deployment environment (O1/O2/X3/X4).
+- Built the non-repetition milestone register `docs/65_milestone_register.md` (Phase 4B gates + R0–R12, with dependencies/acceptance/implementation/evidence/status/next task/commit+workflow evidence). Statuses use PASS / NOT STARTED / IN PROGRESS / BLOCKED — EXTERNAL INPUT REQUIRED / UNVERIFIED. No gate marked PASS from this register.
+- Built the consolidated owner-action request `docs/66_owner_actions.md` (O1/O2/O3 + X1/X2 + X6–X9 + deployment target + R9 visual evidence; exact requirements; no fabricated engagement).
+- Isolated kill-switch exercise: `scripts/kill_switch_exercise.py` (new) — 14/14 checks PASS (activation, prevention, durability/restart, event recording, injected persistence failure fail-closed, no silent reset, no bypass, confirmed reset + fresh restart, live-trading blocked at authorise and execution paths). Engineering evidence only — does NOT close risk_kill_switch (X2 residual-risk sign-off pending). Evidence written to `verification-runs/evidence-bundle/kill-switch-exercise.json` (untracked local synthetic evidence).
+- Updated PROJECT_STATE.md: honest HEAD/PR identity (PR #5), corrected the lost-evidence claim (Binance/Kraken files NOT present in repo), corrected O4/O5 to CONFIGURED (not formally approved).
+- Vercel connector enabled by user but account is EMPTY (no projects). Per standing constraints the deployment path remains Railway; no Vercel deployment, no railway config apply, no railway.toml deletion.
+
+---
+
 ## 2026-12-07
 
 ### 23:00–23:15 — Phase 4B documentation fixes and commit

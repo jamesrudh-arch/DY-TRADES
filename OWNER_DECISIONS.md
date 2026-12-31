@@ -116,8 +116,8 @@ All six safety defects verified as FIXED in code and covered by regression tests
 | X1–X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | COMPLETE (next actions for each participant) |
 | Trust policy (commit f241030) | verification-runs/trust-policy.json | APPROVED (O4); placeholders for external keys |
 | Reviewer appointment (commit f241030) | verification-runs/reviewer-appointment.json | APPROVED (O5); placeholders for external appointment |
-| Bandit scanner output (durable) | verification-runs/evidence-bundle/bandit-current.json | DURABLE (9 LOW findings, dispositioned) |
+| Bandit scanner output (durable) | verification-runs/evidence-bundle/bandit-current.json | DURABLE (31 LOW findings, dispositioned; 0 errors) |
 | Semgrep scanner output (durable) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE (0 findings, pinned rules v1.141.0) |
-| Pinned Semgrep rules | verification-rules/ | DURABLE (commit 8eb1ac1e, digest 54b0830f... verified) |
-| Unittest log (durable) | verification-runs/evidence-bundle/unittest-current.log | DURABLE (350 passed, 0 skipped, 0 failed) |
-| Acceptance baseline (durable) | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
+| Pinned Semgrep rules | verification-runs/semgrep-rules/ | DURABLE (commit 8eb1ac1e, digest 54b0830f... verified — refreshed locally 2026-12-31) |
+| Unittest log (durable) | verification-runs/evidence-bundle/unittest-current.log | DURABLE (423 passed, 0 skipped, 0 failed — incl. real Chromium 158.0.8127.0 browser gate; sandbox enabled, web security intact) |
+| Acceptance baseline (durable) | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE (head 1648a52; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false) |

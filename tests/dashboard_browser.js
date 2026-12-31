@@ -29,9 +29,12 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     assert(await page.locator('#btnPredictions').isDisabled());
     const unauth = await page.evaluate(async () => (await fetch('/api/state')).status);
     assert.strictEqual(unauth,401);
+    // Production login overlay fails closed by default; reveal the legacy
+    // staging/dev local-token flow (as designed in the dashboard), then unlock.
+    await page.locator('#localTokenLink').click();
     await page.locator('#accessToken').fill(reader);
     await page.locator('#unlock').click();
-    await page.waitForFunction(() => document.getElementById('feednote').textContent.length > 0);
+    await page.waitForFunction(() => { const t = document.getElementById('heroFeed'); return t && t.textContent.trim() !== '' && t.textContent.trim() !== 'Feed: —'; });
     assert.strictEqual(await page.locator('#accessToken').inputValue(),'');
     assert(await page.locator('#btnCycle').isDisabled());
     await page.locator('#btnPredictions').click();
@@ -60,18 +63,21 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     await page.locator('#accessRole').selectOption('operator');
     await page.locator('#accessToken').fill(reader);
     await page.locator('#unlock').click();
-    await page.waitForFunction(() => document.getElementById('feednote').textContent.length > 0);
+    await page.waitForFunction(() => { const t = document.getElementById('heroFeed'); return t && t.textContent.trim() !== '' && t.textContent.trim() !== 'Feed: —'; });
     assert(!(await page.locator('#btnCycle').isDisabled()));
+    // The cycle button lives in the hidden order-ticket sheet; open it first.
+    await page.locator('#navTrade').click();
     const denied=page.waitForResponse(r => r.url().endsWith('/api/cycle') && r.request().method()==='POST');
     await page.locator('#btnCycle').click();
     assert.strictEqual((await denied).status(),403);
     await page.waitForFunction(() => document.getElementById('output').textContent.includes('Request failed'));
     assert(!(await page.locator('#output').textContent()).includes(reader));
+    await page.keyboard.press('Escape');
 
     // The independently configured operator can perform a paper safety action.
     await page.locator('#accessToken').fill(operator);
     await page.locator('#unlock').click();
-    await page.waitForFunction(() => document.getElementById('feednote').textContent.length > 0);
+    await page.waitForFunction(() => { const t = document.getElementById('heroFeed'); return t && t.textContent.trim() !== '' && t.textContent.trim() !== 'Feed: —'; });
     page.once('dialog', dialog => dialog.accept());
     const allowed=page.waitForResponse(r => r.url().endsWith('/api/kill-switch') && r.request().method()==='POST');
     await page.locator('#btnKill').click();
@@ -103,7 +109,7 @@ const payload = '<img src=x onerror="window.__attack=1"><svg onload="window.__at
     await page.locator('#accessRole').selectOption('reader');
     await page.locator('#accessToken').fill(reader);
     await page.locator('#unlock').click();
-    await page.waitForFunction(() => document.getElementById('feednote').textContent.length > 0);
+    await page.waitForFunction(() => { const t = document.getElementById('heroFeed'); return t && t.textContent.trim() !== '' && t.textContent.trim() !== 'Feed: —'; });
     let releaseChange, arrivedChange;
     const seenChange = new Promise(resolve=>{arrivedChange=resolve;});
     const gateChange = new Promise(resolve=>{releaseChange=resolve;});

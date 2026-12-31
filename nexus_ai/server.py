@@ -16,9 +16,10 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 from .auth import (
-    OWNER, auth_required_for_production, create_session, delete_session,
-    generate_totp_secret, hash_password, load_owner_config, owner_configured,
-    require_totp, verify_password, verify_totp_session, validate_session,
+    OWNER, SessionPersistenceError, auth_required_for_production,
+    create_session, delete_session, generate_totp_secret, hash_password,
+    load_owner_config, owner_configured, require_totp, verify_password,
+    verify_totp_session, validate_session,
 )
 from .brokers import BrokerConfig
 from .engine import NexusEngine
@@ -29,18 +30,38 @@ from . import pg as _pg
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
+
+_FONT_NAME = re.compile(r"^/fonts/([a-z0-9][a-z0-9-]{0,64}\.woff2)$")
+
+
+def _is_font_path(path: str) -> bool:
+    return bool(_FONT_NAME.match(path))
 if environment() == "staging":
     validate_staging()  # before opening/creating the persistent ledger
 
-# Run core-schema migrations before opening the ledger, so the durable
-# schema is complete and versioned on first deploy (fail closed: any
-# migration error stops startup rather than serving an unmigrated schema).
-# In outbox-local mode there is no Postgres to migrate — skip honestly and
-# let the ledger report itself as outbox-local (never faked).
+# Migrations are EXPLICIT, never a hidden startup step: they run either
+# via the Railway pre-deploy command (`python -m nexus_ai.migrations`) or,
+# if NEXUS_AUTO_MIGRATE=1 is set, at startup behind an advisory lock.
+# Ordinary startup never mutates the durable schema; /api/ready reports the
+# migration state honestly. Outbox-local mode (no SUPABASE_DB_URL) reports
+# that honestly, never faked.
 from .migrations import apply_migrations as _apply_migrations
 
+def _auto_migrate_enabled() -> bool:
+    """Whether migrations run at startup. Explicit opt-in only.
+
+    Ordinary startup never mutates the durable schema; the Railway pre-deploy
+    step is the primary migration mechanism. NEXUS_AUTO_MIGRATE=1 enables the
+    locked startup path for single-instance convenience (still never silent).
+    """
+    return os.environ.get("NEXUS_AUTO_MIGRATE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 if _pg.configured():
-    _apply_migrations(log=lambda msg: print(msg, flush=True))
+    if _auto_migrate_enabled():
+        _apply_migrations(log=lambda msg: print(msg, flush=True))
+    else:
+        print("migrations: startup migration disabled (set NEXUS_AUTO_MIGRATE=1 or run the pre-deploy step)", flush=True)
 else:
     print("outbox-local mode: SUPABASE_DB_URL not set; no migrations applied", flush=True)
 
@@ -107,10 +128,10 @@ class Handler(BaseHTTPRequestHandler):
         """
         if environment() != "production":
             return True
-        public = ("/api/health", "/api/login", "/api/login/totp", "/api/logout",
-                  "/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
+        public = ("/api/health", "/api/ready", "/api/login", "/api/login/totp", "/api/logout",
+                  "/", "/dashboard.js", "/tokens.css", "/fonts.css", "/manifest.webmanifest", "/sw.js",
                   "/setup", "/setup.js", "/api/setup")
-        if path in public:
+        if path in public or _is_font_path(path):
             return True
         if not owner_configured():
             # Fail closed until the owner completes one-time setup.
@@ -147,7 +168,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "invalid credentials"}, 401)
         if not verify_password(OWNER.password_hash or "", password):
             return self._json({"error": "invalid credentials"}, 401)
-        token = create_session(email, totp_verified=not OWNER.totp_required)
+        try:
+            token = create_session(email, totp_verified=not OWNER.totp_required)
+        except Exception as exc:
+            # Durable session persistence failed. Fail closed: do NOT hand the
+            # owner a session that would silently live in memory.
+            return self._json({"error": "session storage unavailable; try again later"}, 503)
         return self._json({"session_token": token,
                            "totp_required": OWNER.totp_required})
 
@@ -173,7 +199,12 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_logout(self):
         token = self.headers.get("X-Session-Token", "")
         if token:
-            delete_session(token)
+            try:
+                delete_session(token)
+            except SessionPersistenceError as exc:
+                # Durable deletion did NOT happen. Never report a successful
+                # logout that did not occur — fail closed and say so.
+                return self._json({"error": "session storage unavailable; try again later"}, 503)
         return self._json({"ok": True})
 
     # -- one-time owner setup (no shell required) --------------------------
@@ -256,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
@@ -272,8 +303,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "forbidden"}, 403)
             return False
         if not staging:
-            if method == "GET" and path in ("/", "/dashboard.js", "/tokens.css", "/manifest.webmanifest", "/sw.js",
-                                            "/api/health", "/setup", "/setup.js"):
+            if method == "GET" and (path in ("/", "/dashboard.js", "/tokens.css", "/fonts.css",
+                                            "/manifest.webmanifest", "/sw.js",
+                                            "/api/health", "/api/ready", "/setup", "/setup.js")
+                                   or _is_font_path(path)):
                 return True
             if method == "POST" and path in ("/api/login", "/api/login/totp", "/api/logout", "/api/setup"):
                 return True
@@ -406,12 +439,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("dashboard.js", "text/javascript; charset=utf-8")
         if path == "/tokens.css":
             return self._static("tokens.css", "text/css; charset=utf-8")
+        if path == "/fonts.css":
+            return self._static("fonts.css", "text/css; charset=utf-8")
+        if _is_font_path(path):
+            name = path[len("/fonts/"):]
+            return self._static("fonts/" + name, "font/woff2")
         if path == "/manifest.webmanifest":
             return self._static("manifest.webmanifest", "application/manifest+json")
         if path == "/sw.js":
             return self._static("sw.js", "application/javascript")
         if path == "/api/health":
             return self._json(_health_status())
+        if path == "/api/ready":
+            payload, status = _readiness_status()
+            return self._json(payload, status)
         if path == "/api/verify":
             from .verification import verify_ledger
             return self._json(verify_ledger(ENGINE))
@@ -674,6 +715,101 @@ def _start_heartbeat_if_needed():
 _start_heartbeat_if_needed()
 
 
+def _readiness_status() -> tuple[dict, int]:
+    """Readiness probe — verifies required dependencies without disclosing
+    any secrets, paths or connection strings, and with NO side effects:
+    nothing is created, migrated or written from this request.
+
+    Public (same spirit as /api/health) but intentionally different: it
+    answers "is this deployment ready to take traffic?" with 200 only when
+    the durable backend is reachable, migrations are applied, there are no
+    failed (unrecoverable) outbox rows, and durable sessions are available in
+    production; otherwise 503 with honest per-check detail. Owner setup is
+    reported distinctly and never blocks the one-time setup route.
+    """
+    env = environment()
+    production = env == "production"
+    checks: dict = {}
+    ready = True
+
+    # --- database ---
+    if not _pg.configured():
+        checks["database"] = "not configured (outbox-local mode)"
+        if production:
+            ready = False
+    else:
+        import nexus_ai.pg as _pg_mod
+        if _pg_mod.ping():
+            checks["database"] = "ok"
+        else:
+            checks["database"] = "unreachable"
+            ready = False
+
+        # --- migrations (honest, read-only, never creates) ---
+        try:
+            from .migrations import migrations_applied as _migrations_applied
+            m = _migrations_applied()
+            if m.get("ok"):
+                checks["migrations"] = "ok"
+            elif m.get("registry_missing"):
+                checks["migrations"] = "registry missing (not applied)"
+                ready = False
+            else:
+                checks["migrations"] = "pending:" + ",".join(m.get("pending") or [])
+                ready = False
+        except Exception:
+            checks["migrations"] = "unavailable"
+            ready = False
+
+    # --- outbox (failed rows are unrecoverable; pending is honest, not fatal) ---
+    try:
+        stats = ENGINE.store.outbox_stats()
+        pending = int(stats.get("pending") or 0)
+        failed = int(stats.get("failed") or 0)
+        checks["outbox"] = {"pending": pending, "failed": failed}
+        if failed > 0:
+            checks["outbox"]["note"] = "failed rows present"
+            ready = False
+    except Exception:
+        checks["outbox"] = "unavailable"
+        ready = False
+
+    # --- sessions ---
+    from . import auth as _auth_mod
+    try:
+        if _auth_mod.sessions_durable():
+            checks["sessions"] = "durable (durable across restarts)"
+        else:
+            checks["sessions"] = "in-memory (outbox-local dev mode)"
+            if production:
+                ready = False
+    except Exception:
+        checks["sessions"] = "unavailable"
+        if production:
+            ready = False
+
+    # --- owner setup (distinct; the one-time setup route stays public) ---
+    if _auth_mod.owner_configured():
+        checks["owner_setup"] = "complete"
+    else:
+        checks["owner_setup"] = "owner_setup_required"
+        # Not blocking readiness: the one-time setup route is public and the
+        # operator must be able to complete it while the deploy is up.
+
+    # --- feed honesty ---
+    # Never probe live feeds inside a readiness check (healthchecks must not
+    # hang on external calls). The mode is reported honestly instead.
+    checks["feed"] = "LIVE (production feed, probed at /api/health)" if production else "SYNTHETIC_REPLAY (development/staging labelled feed)"
+
+    # In dev/staging, readiness also passes in outbox-local mode (the local
+    # SQLite outbox is the honest, intended dev store). In production,
+    # outbox-local mode is not a ready deployment.
+    if production and not _pg.configured():
+        ready = False
+    payload = {"ready": ready, "mode": env, "checks": checks}
+    return payload, (200 if ready else 503)
+
+
 def _ledger_summary() -> dict:
     """Honest lightweight ledger summary for the public health payload.
 
@@ -788,14 +924,51 @@ def main():
     if staging:
         validate_staging()
     host = os.environ.get("NEXUS_BIND_HOST", "127.0.0.1")
-    if host != "127.0.0.1":
-        raise ValueError("only 127.0.0.1 binding is supported")
+    production = environment() == "production"
+
+    # Loopback-only outside production. In production the app may bind 0.0.0.0 to accept
+    # Railway's external traffic — the owner-session authentication and production fail-closed
+    # behaviour remain in force while this guard rejects 0.0.0.0 in development and staging.
+    # (Bandit B104 flags the 0.0.0.0 literal on this line; the actual bind below is the
+    # env-resolved host, which is rejected in dev/staging by the same guard.)
+    if host != "127.0.0.1" and not (production and host == "0.0.0.0"):  # nosec
+        raise ValueError("only 127.0.0.1 binding is supported outside production (or NEXUS_BIND_HOST=0.0.0.0 in production)")
+
     server = ThreadingHTTPServer((host, port), Handler)
+
+    def _shutdown(signum, frame):
+        # Graceful shutdown on SIGTERM/SIGINT (Railway/Docker/systemd).
+        # server.shutdown() must NOT be called from the thread that runs
+        # serve_forever() — it is scheduled on a helper thread instead.
+        # The ledger/session persistence is closed here, synchronously, so
+        # the durable store is never left in an unclear state.
+        print(f"received signal {signum}; shutting down", flush=True)
+        try:
+            ENGINE.store.close()
+        except Exception:
+            pass
+
+        def _finish():
+            try:
+                server.shutdown()
+            except Exception:
+                pass
+
+        import threading as _threading
+        _threading.Thread(target=_finish, daemon=True).start()
+
+    import signal
+    signal.signal(signal.SIGTERM, _shutdown)
+    signal.signal(signal.SIGINT, _shutdown)
+
     print(f"DY-TRADES listening on {host}:{port} (paper-only; live execution disabled)")
     try:
         server.serve_forever()
     finally:
-        server.server_close()
+        try:
+            server.server_close()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

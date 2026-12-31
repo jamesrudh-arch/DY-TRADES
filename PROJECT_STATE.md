@@ -2,20 +2,21 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 7b071ebf899e3fac137842e5db984257b4989061 (matches remote origin)  
-**Tested implementation commit:** f241030158eff117c9d438346b1695bf3854aa6d  
+**HEAD:** 0aed70414d308831a3813035b2d80ade50e8a203 (matches remote origin; PR #5 head)  
+**Tested implementation commit:** 0aed70414d308831a3813035b2d80ade50e8a203  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
-**Last verified:** 2026-12-08 (UTC)  
+**Last verified:** 2026-12-31 (UTC)  
 **Working tree:** Clean  
-**PR #1:** OPEN, MERGEABLE=UNKNOWN, 0 reviews (arena/74bfeb06-dy-trades → main)  
+**PR #5:** OPEN, 0 reviews (arena/74bfeb06-dy-trades → main)  
+**Durable green run (CI):** 52961536732 (head 0aed704, SUCCESS) — artifact dy-trades-acceptance-0aed70414d308831a3813035b2d80ade50e8a203 (id 18328820831, 59,549 bytes, expires 2027-03-31)  
+**Local evidence (2026-12-31):** 423 tests, 0 failures/errors/skips — incl. real Chromium 158.0.8127.0 browser gate (sandbox enabled, web security intact); real embedded PostgreSQL 18.6.3 ladder 9/9 + outbox idempotency 10/10; bandit 31 LOW / 0 errors; semgrep 0 findings / 0 errors / 0 skipped rules; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false; scope LOCAL_UNATTESTED  
 **Phase 4B:** 1 PASS (regression), security scan reproducible, 7 external gates BLOCKED  
 **Phase 5:** Paper-only engineering AUTHORIZED; live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)  
-**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed at f241030; NOT deployed — blocked by missing Railway credentials, NTS-KE/NTP untested from sandbox  
-**O6:** AUTHORIZED by owner (Phase B external engagement + spending within project scope)  
-**Deployed URL:** NONE — deployment pending  
-**O4:** APPROVED — trust-policy.json committed, bound to commit f241030
-**O5:** APPROVED — reviewer-appointment.json committed, bound to commit f241030
+**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed; **DEFERRED BY OWNER 2026-12-31** — Railway + Supabase will be connected by the owner at the end of the session; NOT deployed  
+**Deployed URL:** NONE — Railway + Supabase deferred by owner (2026-12-31); deployment pending owner connection  
+**O4:** CONFIGURED — trust-policy.json committed with placeholders NOT filled (not formally approved)  
+**O5:** CONFIGURED — reviewer-appointment.json committed with placeholders NOT filled (not formally approved)  
 **O6:** AUTHORIZED — Phase B external engagement + spending within project scope  
 
 ---
@@ -24,11 +25,11 @@
 
 | Evidence | Path | Status |
 |----------|------|--------|
-| Bandit scanner output (9 LOW findings) | verification-runs/evidence-bundle/bandit-current.json | DURABLE |
+| Bandit scanner output (31 LOW findings, 0 errors) | verification-runs/evidence-bundle/bandit-current.json | DURABLE |
 | Semgrep scanner output (0 findings) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE |
-| Unittest log (350 passed, 0 skipped, 0 failed) | verification-runs/evidence-bundle/unittest-current.log | DURABLE |
-| Acceptance baseline report | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
-| Pinned Semgrep rules (commit 8eb1ac1e) | verification-rules/ | DURABLE, digest 54b0830f... verified |
+| Unittest log (423 passed, 0 skipped, 0 failed — incl. real Chromium browser gate) | verification-runs/evidence-bundle/unittest-current.log | DURABLE |
+| Acceptance baseline report (head 1648a52) | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
+| Pinned Semgrep rules (commit 8eb1ac1e) | verification-runs/semgrep-rules/ | DURABLE, digest 54b0830f... verified (refreshed locally 2026-12-31) |
 | X2 security review package | verification-runs/x2-security-review-package.md | DURABLE |
 | X1-X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | DURABLE |
 | Binance data-rights package | verification-runs/binance-data-rights-engagement-package.md | DURABLE |
@@ -40,15 +41,26 @@
 
 ## EXTERNAL EVIDENCE ACQUIRED (Genuine, From Provider Endpoints)
 
+**Correction (2026-12-30):** the files below were local-only in the pre-reset workspace
+(`verification-runs/` is gitignored — never committed). They are **NOT** present in this
+checkout and are **NOT** recoverable from the repository. The statuses below describe the
+prior-session acquisition, not a currently-verifiable file. Raw observation receipts must be
+re-acquired from an authorized deployment environment; the correct evidence path is the
+machine-readable manifest + durable GitHub Actions artifact, never a local JSON file.
+
 | Evidence | Source | Endpoint | Data | File | Status |
 |----------|--------|----------|------|------|--------|
-| Binance BTCUSDT klines | api.binance.com | /api/v3/klines?symbol=BTCUSDT&interval=1h&limit=140 | 140+ contiguous hourly bars, OHLCV, timestamps | verification-runs/evidence-bundle/binance_klines_raw.json | GENUINE |
-| Binance 24hr ticker | api.binance.com | /api/v3/ticker/24hr?symbol=BTCUSDT | lastPrice 47585.81, bid/ask, volume | verification-runs/evidence-bundle/binance_ticker_24hr.json | GENUINE |
-| Binance exchangeInfo | api.binance.com | /api/v3/exchangeInfo?symbol=BTCUSDT | serverTime 1796708984301ms, rate limits (6000 wt/min), symbol TRADING | verification-runs/evidence-bundle/binance_exchangeInfo.json | GENUINE |
-| Kraken XBTUSDT OHLC | api.kraken.com | /0/public/OHLC?pair=XBTUSDT&interval=60&count=140 | 140+ contiguous hourly bars, OHLC, VWAP, volume, count | verification-runs/evidence-bundle/kraken_ohlc_raw.json | GENUINE |
+| Binance BTCUSDT klines | api.binance.com | /api/v3/klines?symbol=BTCUSDT&interval=1h&limit=140 | 140+ contiguous hourly bars, OHLCV, timestamps | verification-runs/evidence-bundle/binance_klines_raw.json | LOST — NOT IN REPO (not tracked) |
+| Binance 24hr ticker | api.binance.com | /api/v3/ticker/24hr?symbol=BTCUSDT | lastPrice 47585.81, bid/ask, volume | verification-runs/evidence-bundle/binance_ticker_24hr.json | LOST — NOT IN REPO (not tracked) |
+| Binance exchangeInfo | api.binance.com | /api/v3/exchangeInfo?symbol=BTCUSDT | serverTime 1796708984301ms, rate limits (6000 wt/min), symbol TRADING | verification-runs/evidence-bundle/binance_exchangeInfo.json | LOST — NOT IN REPO (not tracked) |
+| Kraken XBTUSDT OHLC | api.kraken.com | /0/public/OHLC?pair=XBTUSDT&interval=60&count=140 | 140+ contiguous hourly bars, OHLC, VWAP, volume, count | verification-runs/evidence-bundle/kraken_ohlc_raw.json | LOST — NOT IN REPO (not tracked) |
 | TimeNL NTS info | nts.time.nl | / | NTS RFC 8915 stratum 1 servers | https://nts.time.nl/ | REACHABLE (info page only) |
 
-**Key finding:** Binance and Kraken APIs ARE reachable via fetch_page. Genuine market data acquired from both providers. Public API availability ≠ contractual data rights.
+**Key finding (corrected 2026-12-30):** api.binance.com is NOT reachable from this sandbox
+(fetch_page failed). api.kraken.com IS reachable via fetch_page but returns markdown-rendered
+content, not raw byte receipts — it cannot serve as verified raw provider evidence. Genuine
+market data must be re-acquired from an authorized deployment environment. Public API
+availability ≠ contractual data rights.
 
 ---
 

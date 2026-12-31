@@ -6,7 +6,7 @@ hashed passwords, optional two-step login, secrets only in Railway variables."
 
 Password hashing uses PBKDF2-HMAC-SHA256 from the `cryptography` package
 (approved dependency, see section A4). TOTP uses stdlib hmac + hashlib.
-Sessions are in-memory with expiry; the owner's browser holds a session cookie.
+Sessions are durable across restarts when Supabase is configured (durable Postgres sessions, see migration 002); otherwise they are in-memory with expiry (honest outbox-local mode). The owner's browser holds a session token — and ONLY the SHA-256 digest of the token is persisted in Postgres. The raw token is never stored, logged or returned in any form other than the login response.
 """
 from __future__ import annotations
 
@@ -112,7 +112,17 @@ def verify_password(stored: str, password: str) -> bool:
 def _totp_digits(secret_b32: str, t: Optional[int] = None) -> str:
     if t is None:
         t = int(time.time()) // 30
-    secret = base64.b32decode(secret_b32.upper() + "======")
+    # base32 is 5 bytes encoded in 8 characters. Secrets produced by
+    # generate_totp_secret() carry no padding; either way, strip any stale
+    # padding and derive the correct padding rather than appending a fixed
+    # amount (the previous "+ \"======\"" hack turned a 32-char secret into a
+    # 38-char string and crashed every TOTP verification with binascii.Error).
+    raw = (secret_b32 or "").strip().upper().rstrip("=")
+    if not raw:
+        raise ValueError("invalid base32 TOTP secret")
+    if len(raw) % 8:
+        raw += "=" * (8 - len(raw) % 8)
+    secret = base64.b32decode(raw)
     msg = t.to_bytes(8, "big")
     mac = hmac.new(secret, msg, hashlib.sha1).digest()
     offset = mac[-1] & 0x0F
@@ -127,14 +137,21 @@ def generate_totp_secret() -> str:
 
 
 def verify_totp(secret_b32: str, token: str, window: int = 1) -> bool:
-    """Verify a 6-digit TOTP token against the base32 secret."""
-    if not token.isdigit() or len(token) != 6:
+    """Verify a 6-digit TOTP token against the base32 secret.
+
+    Any failure — malformed secret, undecodable bytes, wrong code — is a
+    clean False, never an exception and never a fabricated success.
+    """
+    try:
+        if not token.isdigit() or len(token) != 6:
+            return False
+        now = int(time.time()) // 30
+        for offset in range(-window, window + 1):
+            if _totp_digits(secret_b32, now + offset) == token:
+                return True
         return False
-    now = int(time.time()) // 30
-    for offset in range(-window, window + 1):
-        if _totp_digits(secret_b32, now + offset) == token:
-            return True
-    return False
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -170,8 +187,22 @@ def load_owner_config() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Sessions (in-memory, expiry-based)
+# Sessions (durable in Supabase Postgres, in-memory fallback)
 # ---------------------------------------------------------------------------
+#
+# Durable mode (SUPABASE_DB_URL set): sessions live in the `sessions` table
+# (migration 002) so owner sessions survive application restarts and redeploys.
+# The owner's browser holds the token; the database never receives passwords,
+# hashes or TOTP secrets — only the random token, email and expiry.
+#
+# Outbox-local mode (no SUPABASE_DB_URL): sessions are in-memory with expiry.
+# This is an honest development-only fallback; the owner's sessions do not
+# survive restarts in this mode and health reports the mode honestly.
+#
+# Durable failures FAIL CLOSED: if the durable backend cannot persist or read
+# a session, the caller treats it as unauthenticated.  Sessions are never
+# silently degraded to in-memory when Supabase is configured — an outage
+# cannot downgrade the security posture.
 
 
 @dataclass
@@ -182,21 +213,109 @@ class Session:
     totp_verified: bool = False
 
 
+def _hash_token(token: str) -> str:
+    """Return the SHA-256 hex digest of the raw session token.
+
+    The digest is what the durable store persists. The raw token is never
+    stored, logged or used as a key anywhere — only the one-way digest is.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 _SESSIONS: dict[str, Session] = {}
 _SESSIONS_LOCK = __import__("threading").Lock()
 
 
+class SessionPersistenceError(RuntimeError):
+    """Supabase session persistence failed — callers must fail closed."""
+
+
+def _sessions_connect():
+    """Return a Postgres connection factory when durable sessions are
+    configured, else None (in-memory mode)."""
+    from . import pg as _pg
+    if not _pg.configured():
+        return None
+    return _pg.connect
+
+
+def sessions_durable() -> bool:
+    """True when durable (Postgres-backed) sessions are configured."""
+    return _sessions_connect() is not None
+
+
 def create_session(email: str, totp_verified: bool = False) -> str:
     token = secrets.token_urlsafe(32)
+    token_hash = _hash_token(token)
+    now = time.time()
+    expires_at = now + SESSION_TTL_SECONDS
+    connector = _sessions_connect()
+    if connector is not None:
+        conn = None
+        try:
+            conn = connector()
+            with conn.cursor() as cur:
+                # Opportunistic purge of expired rows (bounded, non-blocking).
+                cur.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
+                cur.execute(
+                    "INSERT INTO sessions(token_hash, email, created_at, expires_at, totp_verified) "
+                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (token_hash) DO NOTHING",
+                    (token_hash, email, now, expires_at, 1 if totp_verified else 0),
+                )
+            conn.commit()
+            return token
+        except Exception as exc:
+            raise SessionPersistenceError(
+                f"durable session persistence failed: {type(exc).__name__}"
+            ) from exc
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     with _SESSIONS_LOCK:
         _SESSIONS[token] = Session(token=token, email=email,
-                                   created_at=time.time(),
+                                   created_at=now,
                                    totp_verified=totp_verified)
     return token
 
 
 def validate_session(token: str) -> Optional[Session]:
-    """Return session if valid and not expired, else None."""
+    """Return the session for a valid, unexpired token, else None.
+
+    Durable mode: the browser-supplied raw token is hashed and looked up.
+    The returned Session carries the raw token the browser supplied (the
+    exact value it will present on the next request).
+    """
+    if not isinstance(token, str) or not token:
+        return None
+    connector = _sessions_connect()
+    if connector is not None:
+        token_hash = _hash_token(token)
+        conn = None
+        try:
+            conn = connector()
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT email, created_at, totp_verified FROM sessions "
+                    "WHERE token_hash = %s AND expires_at > %s",
+                    (token_hash, time.time()),
+                )
+                row = cur.fetchone()
+            if row is None:
+                return None
+            return Session(token=token, email=row[0], created_at=row[1],
+                           totp_verified=bool(row[2]))
+        except Exception:
+            # Fail closed: an unreadable session store means no session.
+            return None
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     with _SESSIONS_LOCK:
         session = _SESSIONS.get(token)
     if session is None:
@@ -214,6 +333,38 @@ def require_totp(session: Session) -> bool:
 
 
 def verify_totp_session(token: str, totp_code: str) -> bool:
+    connector = _sessions_connect()
+    if connector is not None:
+        token_hash = _hash_token(token)
+        conn = None
+        try:
+            conn = connector()
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT token_hash FROM sessions WHERE token_hash = %s AND expires_at > %s",
+                    (token_hash, time.time()),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    return False
+                if not OWNER.totp_secret:
+                    return False
+                if not verify_totp(OWNER.totp_secret, totp_code):
+                    return False
+                cur.execute(
+                    "UPDATE sessions SET totp_verified = 1 WHERE token_hash = %s",
+                    (token_hash,),
+                )
+                conn.commit()
+                return True
+        except Exception:
+            return False
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     with _SESSIONS_LOCK:
         session = _SESSIONS.get(token)
     if session is None or not OWNER.totp_secret:
@@ -226,6 +377,34 @@ def verify_totp_session(token: str, totp_code: str) -> bool:
 
 
 def delete_session(token: str) -> None:
+    """Revoke a session and confirm the durable deletion.
+
+    Durable mode (Postgres configured): raises SessionPersistenceError on
+    any database failure — never silently fall back to in-memory state and
+    never report a durable logout that did not happen. An already-absent
+    session is an idempotent successful logout (rowcount 0 is not an error).
+    In-memory mode (outbox-local dev): removes the local session and returns.
+    """
+    connector = _sessions_connect()
+    if connector is not None:
+        token_hash = _hash_token(token)
+        conn = None
+        try:
+            conn = connector()
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
+            conn.commit()
+            return
+        except Exception as exc:
+            raise SessionPersistenceError(
+                f"durable session deletion failed: {type(exc).__name__}"
+            ) from exc
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     with _SESSIONS_LOCK:
         _SESSIONS.pop(token, None)
 

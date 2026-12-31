@@ -2,7 +2,7 @@
 
 **Source:** DY-TRADES / NEXUS-AI — Autonomous Full-Completion Master Mandate, sections 16–17  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** f241030158eff117c9d438346b1695bf3854aa6d (pushed to origin, remote matches)  
+**HEAD:** 01b534535a2745bc2322950757e31e54b5ee24da (pushed to origin, remote matches; PR #5 head)  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
 **Paper-only:** Enforced  
 **Phase 5:** Paper-only engineering authorized (six safety defects remediated); live execution prohibited  
@@ -12,6 +12,8 @@
 ---
 
 ## Phase 4B Closure Gate (Mandatory — Must Complete Before Phase 5)
+
+**Non-repetition milestone register: `docs/65_milestone_register.md`.** Consolidated owner actions: `docs/66_owner_actions.md`.
 
 Phase 4B is a governance closure gate, not a documentation milestone. All nine acceptance gates must PASS with genuine external evidence before PR #1 may be merged and Phase 5 may begin.
 

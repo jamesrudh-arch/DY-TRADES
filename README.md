@@ -44,13 +44,21 @@ The test lock below targets Linux x86-64/Python 3.11.
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install --require-hashes -r tests/ci/requirements.txt
-npm ci --prefix tests/ci --ignore-scripts --no-audit --no-fund
+bash scripts/provision_browser.sh      # pinned Chromium + test-only deps (playwright-core, jsdom)
 # Set NODE_PATH to tests/ci/node_modules and DY_TEST_CHROMIUM to sandboxed Chrome.
 make validate PYTHON=.venv/bin/python        # static checks and regression
 python3 scripts/run_demo.py                  # Phase-1 vertical-slice demo
 python3 -m nexus_ai.server                  # loopback only, default port 8000
 python3 scripts/backup.py                   # ledger backup + audit export
 ```
+
+The browser gate is reproducible: `scripts/provision_browser.sh` downloads the
+pinned `@sparticuz/chromium@158.0.1` binary (Chromium 158.0.8127.0), verifies
+its size and version, installs the required system shared libraries with sudo,
+installs the lockfile-pinned browser test dependencies (`playwright-core` 1.57.0,
+jsdom 31.3.x) and links the host `node` into `.venv/bin` so the acceptance runner's
+controlled PATH finds it. It fails closed on any verification failure and never
+disables the browser sandbox or web security.
 
 There is no root npm project or frontend bundler: the static browser assets are
 served directly. `make check` validates Python syntax, JavaScript syntax and the

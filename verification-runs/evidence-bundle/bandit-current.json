@@ -1,19 +1,19 @@
 {
   "errors": [],
-  "generated_at": "2026-12-08T07:14:15Z",
+  "generated_at": "2026-12-31T12:03:41Z",
   "metrics": {
     "_totals": {
-      "CONFIDENCE.HIGH": 5,
+      "CONFIDENCE.HIGH": 26,
       "CONFIDENCE.LOW": 0,
-      "CONFIDENCE.MEDIUM": 4,
+      "CONFIDENCE.MEDIUM": 5,
       "CONFIDENCE.UNDEFINED": 0,
       "SEVERITY.HIGH": 0,
-      "SEVERITY.LOW": 9,
+      "SEVERITY.LOW": 31,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 9110,
-      "nosec": 0,
-      "skipped_tests": 0
+      "loc": 11419,
+      "nosec": 1,
+      "skipped_tests": 1
     },
     "nexus_ai/__init__.py": {
       "CONFIDENCE.HIGH": 0,
@@ -119,6 +119,19 @@
       "nosec": 0,
       "skipped_tests": 0
     },
+    "nexus_ai/auth.py": {
+      "CONFIDENCE.HIGH": 4,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 4,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 307,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
     "nexus_ai/backfill.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
@@ -206,7 +219,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 583,
+      "loc": 576,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -340,6 +353,19 @@
       "nosec": 0,
       "skipped_tests": 0
     },
+    "nexus_ai/migrations.py": {
+      "CONFIDENCE.HIGH": 0,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 0,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 135,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
     "nexus_ai/models_eval.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
@@ -350,6 +376,19 @@
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
       "loc": 190,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
+    "nexus_ai/outbox.py": {
+      "CONFIDENCE.HIGH": 1,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 1,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 336,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -375,7 +414,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 363,
+      "loc": 345,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -389,6 +428,19 @@
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
       "loc": 88,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
+    "nexus_ai/pg.py": {
+      "CONFIDENCE.HIGH": 1,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 1,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 100,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -484,16 +536,16 @@
       "skipped_tests": 0
     },
     "nexus_ai/server.py": {
-      "CONFIDENCE.HIGH": 0,
+      "CONFIDENCE.HIGH": 8,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
       "CONFIDENCE.UNDEFINED": 0,
       "SEVERITY.HIGH": 0,
-      "SEVERITY.LOW": 0,
+      "SEVERITY.LOW": 8,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 378,
-      "nosec": 0,
+      "loc": 805,
+      "nosec": 1,
       "skipped_tests": 0
     },
     "nexus_ai/staging_security.py": {
@@ -505,7 +557,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 68,
+      "loc": 66,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -531,9 +583,9 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 160,
+      "loc": 545,
       "nosec": 0,
-      "skipped_tests": 0
+      "skipped_tests": 1
     },
     "nexus_ai/validation_splits.py": {
       "CONFIDENCE.HIGH": 0,
@@ -549,15 +601,15 @@
       "skipped_tests": 0
     },
     "nexus_ai/verification.py": {
-      "CONFIDENCE.HIGH": 0,
+      "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 2,
       "CONFIDENCE.UNDEFINED": 0,
       "SEVERITY.HIGH": 0,
-      "SEVERITY.LOW": 2,
+      "SEVERITY.LOW": 3,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 133,
+      "loc": 274,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -600,6 +652,19 @@
       "nosec": 0,
       "skipped_tests": 0
     },
+    "scripts/build_evidence_manifest.py": {
+      "CONFIDENCE.HIGH": 5,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 5,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 183,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
     "scripts/clock_diagnostics.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
@@ -639,6 +704,32 @@
       "nosec": 0,
       "skipped_tests": 0
     },
+    "scripts/junit_report.py": {
+      "CONFIDENCE.HIGH": 1,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 0,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 1,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 95,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
+    "scripts/kill_switch_exercise.py": {
+      "CONFIDENCE.HIGH": 0,
+      "CONFIDENCE.LOW": 0,
+      "CONFIDENCE.MEDIUM": 1,
+      "CONFIDENCE.UNDEFINED": 0,
+      "SEVERITY.HIGH": 0,
+      "SEVERITY.LOW": 1,
+      "SEVERITY.MEDIUM": 0,
+      "SEVERITY.UNDEFINED": 0,
+      "loc": 224,
+      "nosec": 0,
+      "skipped_tests": 0
+    },
     "scripts/paper_recovery.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
@@ -648,7 +739,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 108,
+      "loc": 111,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -733,6 +824,90 @@
   },
   "results": [
     {
+      "code": "274                     conn.close()\n275                 except Exception:\n276                     pass\n277     with _SESSIONS_LOCK:\n",
+      "col_offset": 16,
+      "end_col_offset": 24,
+      "filename": "nexus_ai/auth.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 275,
+      "line_range": [
+        275,
+        276
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "316                     conn.close()\n317                 except Exception:\n318                     pass\n319     with _SESSIONS_LOCK:\n",
+      "col_offset": 16,
+      "end_col_offset": 24,
+      "filename": "nexus_ai/auth.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 317,
+      "line_range": [
+        317,
+        318
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "365                     conn.close()\n366                 except Exception:\n367                     pass\n368     with _SESSIONS_LOCK:\n",
+      "col_offset": 16,
+      "end_col_offset": 24,
+      "filename": "nexus_ai/auth.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 366,
+      "line_range": [
+        366,
+        367
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "405                     conn.close()\n406                 except Exception:\n407                     pass\n408     with _SESSIONS_LOCK:\n",
+      "col_offset": 16,
+      "end_col_offset": 24,
+      "filename": "nexus_ai/auth.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 406,
+      "line_range": [
+        406,
+        407
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
       "code": "144         seed_int = int.from_bytes(hashlib.sha256(f\"{self.seed}:{instrument_id}\".encode()).digest(), \"big\")\n145         rng = random.Random(seed_int)\n146         start = start or (utcnow() - timedelta(seconds=interval_sec * n))\n",
       "col_offset": 14,
       "end_col_offset": 37,
@@ -751,6 +926,48 @@
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b311-random",
       "test_id": "B311",
       "test_name": "blacklist"
+    },
+    {
+      "code": "250                     conn.rollback()\n251                 except Exception:\n252                     pass\n253                 self.mark_failed_attempt(row[\"id\"], f\"{type(exc).__name__}: {exc}\")\n",
+      "col_offset": 16,
+      "end_col_offset": 24,
+      "filename": "nexus_ai/outbox.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 251,
+      "line_range": [
+        251,
+        252
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "127             conn.close()\n128         except Exception:\n129             pass\n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/pg.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 128,
+      "line_range": [
+        128,
+        129
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
     },
     {
       "code": "357     if reasons:\n358         return {\"pass\": False, \"reasons\": reasons,\n359                 \"pro_forma_hhi\": None, \"gross_exposure_now\": None}\n360     positions = active_positions\n",
@@ -793,6 +1010,174 @@
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html",
       "test_id": "B105",
       "test_name": "hardcoded_password_string"
+    },
+    {
+      "code": "254             _auth.OWNER.totp_required = bool(totp_secret)\n255         except Exception:\n256             pass\n257 \n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 255,
+      "line_range": [
+        255,
+        256
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "261                              {\"email\": email, \"totp\": totp})\n262         except Exception:\n263             pass\n264 \n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 262,
+      "line_range": [
+        262,
+        263
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "693                 ENGINE.store.heartbeat(\"dashboard\")\n694             except Exception:\n695                 pass\n696 \n",
+      "col_offset": 12,
+      "end_col_offset": 20,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 694,
+      "line_range": [
+        694,
+        695
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "700         ENGINE.store.heartbeat(\"dashboard\")\n701     except Exception:\n702         pass\n703     return stop\n",
+      "col_offset": 4,
+      "end_col_offset": 12,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 701,
+      "line_range": [
+        701,
+        702
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "900                     \"status\": f\"{label} connected (BTC and ETH)\"}\n901         except Exception:\n902             continue\n903 \n",
+      "col_offset": 8,
+      "end_col_offset": 20,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Continue detected.",
+      "line_number": 901,
+      "line_range": [
+        901,
+        902
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b112_try_except_continue.html",
+      "test_id": "B112",
+      "test_name": "try_except_continue"
+    },
+    {
+      "code": "947             ENGINE.store.close()\n948         except Exception:\n949             pass\n950 \n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 948,
+      "line_range": [
+        948,
+        949
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "953                 server.shutdown()\n954             except Exception:\n955                 pass\n956 \n",
+      "col_offset": 12,
+      "end_col_offset": 20,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 954,
+      "line_range": [
+        954,
+        955
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "969             server.server_close()\n970         except Exception:\n971             pass\n972 \n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/server.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 970,
+      "line_range": [
+        970,
+        971
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
     },
     {
       "code": "115         raise ValueError(\"invalid dataset ID, block size, samples or confidence\")\n116     rng = random.Random(seed); n = len(data); means = []\n117     for _ in range(samples):\n",
@@ -850,6 +1235,184 @@
       "line_range": [
         133,
         134
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html",
+      "test_id": "B105",
+      "test_name": "hardcoded_password_string"
+    },
+    {
+      "code": "296                 journal_order_ids.add(cid)\n297         except Exception:\n298             pass\n299     store_order_count = store.count(\"orders\")\n",
+      "col_offset": 8,
+      "end_col_offset": 16,
+      "filename": "nexus_ai/verification.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Try, Except, Pass detected.",
+      "line_number": 297,
+      "line_range": [
+        297,
+        298
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
+      "test_id": "B110",
+      "test_name": "try_except_pass"
+    },
+    {
+      "code": "21 import shutil\n22 import subprocess\n23 import sys\n",
+      "col_offset": 0,
+      "end_col_offset": 17,
+      "filename": "scripts/build_evidence_manifest.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 78,
+        "link": "https://cwe.mitre.org/data/definitions/78.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Consider possible security implications associated with the subprocess module.",
+      "line_number": 22,
+      "line_range": [
+        22
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess",
+      "test_id": "B404",
+      "test_name": "blacklist"
+    },
+    {
+      "code": "46     try:\n47         return subprocess.check_output(  # nosemgrep: dangerous-subprocess-use-audit \u2014 allowlisted git binary + fixed flags (no untrusted input)\n48             [git_bin, *args], cwd=ROOT, text=True,\n49             stderr=subprocess.DEVNULL).strip()\n50     except Exception:\n",
+      "col_offset": 15,
+      "end_col_offset": 38,
+      "filename": "scripts/build_evidence_manifest.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 78,
+        "link": "https://cwe.mitre.org/data/definitions/78.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "subprocess call - check for execution of untrusted input.",
+      "line_number": 47,
+      "line_range": [
+        47,
+        48,
+        49
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
+      "test_id": "B603",
+      "test_name": "subprocess_without_shell_equals_true"
+    },
+    {
+      "code": "65     try:\n66         result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit\n67             [str(chrome_path), '--version'], capture_output=True, text=True, timeout=30)\n68         return (result.stdout or result.stderr or '').strip() or 'unavailable'\n",
+      "col_offset": 17,
+      "end_col_offset": 88,
+      "filename": "scripts/build_evidence_manifest.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 78,
+        "link": "https://cwe.mitre.org/data/definitions/78.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "subprocess call - check for execution of untrusted input.",
+      "line_number": 66,
+      "line_range": [
+        66,
+        67
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
+      "test_id": "B603",
+      "test_name": "subprocess_without_shell_equals_true"
+    },
+    {
+      "code": "78         bin_dir = real_pg._binary_dir()\n79         result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit\n80             [str(bin_dir / 'postgres'), '--version'], capture_output=True, text=True, timeout=30)\n81         if result.returncode != 0:\n",
+      "col_offset": 17,
+      "end_col_offset": 97,
+      "filename": "scripts/build_evidence_manifest.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 78,
+        "link": "https://cwe.mitre.org/data/definitions/78.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "subprocess call - check for execution of untrusted input.",
+      "line_number": 79,
+      "line_range": [
+        79,
+        80
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
+      "test_id": "B603",
+      "test_name": "subprocess_without_shell_equals_true"
+    },
+    {
+      "code": "92     try:\n93         result = subprocess.run(  # nosemgrep: dangerous-subprocess-use-audit\n94             [node, '--version'], capture_output=True, text=True, timeout=30)\n95         return result.stdout.strip() or 'unavailable'\n",
+      "col_offset": 17,
+      "end_col_offset": 76,
+      "filename": "scripts/build_evidence_manifest.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 78,
+        "link": "https://cwe.mitre.org/data/definitions/78.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "subprocess call - check for execution of untrusted input.",
+      "line_number": 93,
+      "line_range": [
+        93,
+        94
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
+      "test_id": "B603",
+      "test_name": "subprocess_without_shell_equals_true"
+    },
+    {
+      "code": "22 import sys\n23 import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml \u2014 builds trusted XML from our own parsed data; never parses untrusted XML\n24 from pathlib import Path\n",
+      "col_offset": 0,
+      "end_col_offset": 34,
+      "filename": "scripts/junit_report.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 20,
+        "link": "https://cwe.mitre.org/data/definitions/20.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Using xml.etree.ElementTree to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.",
+      "line_number": 23,
+      "line_range": [
+        23
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b405-import-xml-etree",
+      "test_id": "B405",
+      "test_name": "blacklist"
+    },
+    {
+      "code": "76         \"checks\": [],\n77         \"overall_pass\": True,\n78         \"checks_total\": 0,\n79         \"checks_passed\": 0,\n80         \"checks_failed\": 0,\n81         \"evidence_sha256\": None,\n82     }\n83 \n84     def record(name: str, ok: bool, detail: str):\n85         evidence[\"checks\"].append({\"name\": name, \"ok\": bool(ok), \"detail\": detail})\n86         if not ok:\n87             evidence[\"overall_pass\"] = False\n88         print(f\"  [{'PASS' if ok else 'FAIL'}] {name}: {detail}\")\n89 \n90     os.umask(0o077)\n",
+      "col_offset": 8,
+      "end_col_offset": 22,
+      "filename": "scripts/kill_switch_exercise.py",
+      "issue_confidence": "MEDIUM",
+      "issue_cwe": {
+        "id": 259,
+        "link": "https://cwe.mitre.org/data/definitions/259.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Possible hardcoded password: 'True'",
+      "line_number": 77,
+      "line_range": [
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html",
       "test_id": "B105",

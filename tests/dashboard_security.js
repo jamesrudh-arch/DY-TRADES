@@ -1,5 +1,5 @@
 'use strict';
-// Run with NODE_PATH pointing to jsdom 26: exercises actual dashboard DOM code.
+// Run with NODE_PATH pointing to jsdom: exercises actual dashboard DOM code.
 const fs = require('fs');
 const assert = require('assert');
 const {JSDOM} = require('jsdom');
@@ -82,12 +82,15 @@ async function click(id){ doc.getElementById(id).click(); await tick(); }
   assert.strictEqual(doc.getElementById('output').textContent,'');
   assert(!doc.body.textContent.includes(token));
   // An unlock interrupted while markets is pending must not request state or repopulate controls.
-  let releaseMarket; let lateCalls=0;
-  w.fetch=async () => { lateCalls++; return {ok:true,json:()=>new Promise(resolve=>{releaseMarket=resolve;})}; };
+  let releaseMarket; let lateCalls=0; let seenUrls=[];
+  w.fetch=async (url) => { lateCalls++; seenUrls.push(url); return {ok:true,json:()=>new Promise(resolve=>{releaseMarket=resolve;})}; };
   doc.getElementById('accessToken').value=token;
   doc.getElementById('unlock').click(); await tick(); await click('lock');
   releaseMarket({instruments:[{instrument_id:'BTCUSDT.SPOT',asset_class:'SPOT'}],eligibility:[]}); await tick();
-  assert.strictEqual(lateCalls,1);
+  // The unlock path opens the feed probe (/api/health) plus markets; an
+  // interrupted unlock must never request /api/state.
+  assert.strictEqual(lateCalls,2);
+  assert(!seenUrls.includes('/api/state'));
   assert.strictEqual(doc.getElementById('v2Instrument').options.length,0);
   assert.strictEqual(doc.getElementById('markets').textContent,'');
   assert.strictEqual(doc.getElementById('output').textContent,'');

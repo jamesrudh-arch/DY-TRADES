@@ -2,13 +2,13 @@
 
 **Format:** Screenshot/video path, device/browser/viewport, build/commit, scenario, expected result, observed result.  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 1f411416f3686831e41198914a8335386d3ca149
+**HEAD:** 01b534535a2745bc2322950757e31e54b5ee24da
 
 ---
 
 ## Visual Verification Status
 
-**No visual evidence has been captured.** The application UI/control centre (R9 milestone) has not been built or visually verified. This is a product roadmap milestone (R9) that is separate from Phase 4B governance.
+**No visual evidence has been captured — and CANNOT be captured from this sandbox** (no physical iPhone / device, no hosted capture path). Updated 2026-12-30: the dashboard IS built and browser-verified at desktop 390×844 viewport (Chromium, CI run 52384334544, 0 page errors), but this is responsive-emulation evidence, NOT physical-device proof. R9 remains UNVERIFIED until a physical iPhone (or authorized device-capture path) captures evidence — no generated/mock screenshot may stand in for physical-device proof. This is a product roadmap milestone (R9) that is separate from Phase 4B governance.
 
 ### Blocking Condition
 

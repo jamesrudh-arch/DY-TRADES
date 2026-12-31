@@ -26,10 +26,10 @@ class DashboardSecurity(unittest.TestCase):
 
     def test_dom_injection_and_access_controls(self):
         if not shutil.which('node'):
-            self.skipTest('node and jsdom 26 required for DOM integration test')
+            self.skipTest('node and jsdom required for DOM integration test')
         check=subprocess.run(['node','-e',"require('jsdom')"],cwd=ROOT,capture_output=True)
         if check.returncode:
-            self.skipTest('jsdom 26 required; see docs for test-only installation')
+            self.skipTest('jsdom required; see docs for test-only installation')
         result=subprocess.run(['node','tests/dashboard_security.js'],cwd=ROOT,capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('security checks passed',result.stdout)

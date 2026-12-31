@@ -7,18 +7,31 @@ ledger. A periodic heartbeat event proves the pipeline is alive.
 
 Outbox rows pending until replayed are never purged — retention only removes
 rows already replayed into Postgres.
+
+Idempotency (Item 4): every enqueued event carries a STABLE UUID (event_id)
+assigned at enqueue time and never regenerated. The replay loop registers
+that UUID in the durable `processed_outbox_events` table inside the SAME
+Postgres transaction as the ledger insert. If the row is already recorded
+there, the ledger insert is skipped — the event can never be inserted twice,
+even across a process crash between the Postgres commit and the SQLite mark.
+SQLite is marked replayed only after the Postgres commit; a failure before
+the commit leaves the row pending and replayable (never falsely marked
+replayed).
 """
 from __future__ import annotations
 
 import json
 import sqlite3
 import threading
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS outbox(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id TEXT,
   kind TEXT NOT NULL,
   payload TEXT NOT NULL,
   created_at TEXT NOT NULL,
@@ -48,19 +61,39 @@ class Outbox:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(self.path, check_same_thread=False)
         self._conn.executescript(SCHEMA)
+        self._ensure_event_id_column()
+        self._backfill_event_ids()
         self._conn.commit()
 
     def close(self):
         with self._lock:
             self._conn.close()
 
+    # -- event id plumbing -----------------------------------------------------
+
+    def _ensure_event_id_column(self):
+        """Add event_id to existing outbox files (created before this column
+        existed). New files already carry it via SCHEMA."""
+        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(outbox)")]
+        if "event_id" not in cols:
+            self._conn.execute("ALTER TABLE outbox ADD COLUMN event_id TEXT")
+
+    def _backfill_event_ids(self):
+        """Every persisted row must carry a stable UUID — assign one to any
+        row created before the column existed. Never regenerate an existing
+        value: the same event must never get a new id."""
+        rows = self._conn.execute("SELECT id FROM outbox WHERE event_id IS NULL").fetchall()
+        for (rid,) in rows:
+            self._conn.execute("UPDATE outbox SET event_id = ? WHERE id = ?", (uuid.uuid4().hex, rid))
+
     # -- writes --------------------------------------------------------------
 
     def enqueue(self, kind: str, payload: dict, *, created_at: str | None = None) -> int:
         with self._lock:
+            event_id = uuid.uuid4().hex
             cur = self._conn.execute(
-                "INSERT INTO outbox(kind, payload, created_at) VALUES (?, ?, ?)",
-                (kind, json.dumps(payload, default=str), created_at or _now_iso()),
+                "INSERT INTO outbox(event_id, kind, payload, created_at) VALUES (?, ?, ?, ?)",
+                (event_id, kind, json.dumps(payload, default=str), created_at or _now_iso()),
             )
             self._conn.commit()
             return cur.lastrowid
@@ -74,18 +107,19 @@ class Outbox:
     def pending(self, limit: int = 500) -> list[dict]:
         with self._lock:
             cur = self._conn.execute(
-                "SELECT id, kind, payload, created_at, attempts, status FROM outbox "
+                "SELECT id, event_id, kind, payload, created_at, attempts, status FROM outbox "
                 "WHERE status = 'pending' ORDER BY id LIMIT ?",
                 (limit,),
             )
             return [
                 {
                     "id": r[0],
-                    "kind": r[1],
-                    "payload": json.loads(r[2]),
-                    "created_at": r[3],
-                    "attempts": r[4],
-                    "status": r[5],
+                    "event_id": r[1],
+                    "kind": r[2],
+                    "payload": json.loads(r[3]),
+                    "created_at": r[4],
+                    "attempts": r[5],
+                    "status": r[6],
                 }
                 for r in cur.fetchall()
             ]
@@ -168,29 +202,49 @@ class Outbox:
     # -- replay ----------------------------------------------------------------
 
     def replay(self, conn, *, limit: int = 500, now: datetime | None = None, log=None) -> dict:
-        """Drain pending rows into Supabase Postgres.
+        """Drain pending rows into Supabase Postgres — idempotently.
 
-        Each event is mapped to its Postgres ledger table by kind; the row is
-        marked replayed after a successful insert. Failures keep the row
-        pending (attempts are tracked) and are never silently dropped.
+        Each pending event carries the stable UUID assigned at enqueue time.
+        The durable `processed_outbox_events` table records that UUID in the
+        SAME Postgres transaction that inserts the ledger row; only after the
+        commit does the SQLite row step to `replayed`. A duplicate UUID (e.g.
+        after a crash in the gap between commit and marking) never inserts
+        the ledger row again — it is marked replayed and counted.
+
+        Failures leave the SQLite row pending (attempts are tracked) and are
+        never silently dropped: the durable marker rolls back together with
+        the ledger insert, so a retry re-attempts the full write or — if the
+        marker was already committed — skips cleanly.
         """
         replayed = failed = skipped = 0
         for row in self.pending(limit):
             kind = row["kind"]
+            event_id = row.get("event_id")
             mapper = _REPLAY_MAP.get(kind)
+            if not event_id:
+                # Not a valid runtime event — never guess or drop it.
+                self.mark_failed_attempt(row["id"], "missing event_id")
+                skipped += 1
+                continue
             if mapper is None:
                 # Unknown event kind — do not drop it, do not pretend.
                 self.mark_failed_attempt(row["id"], f"unknown event kind: {kind}")
                 skipped += 1
                 continue
             sql, param_builder = mapper
+            fresh = True
             try:
                 params = param_builder(row["payload"])
                 with conn.cursor() as cur:
-                    cur.execute(sql, params)
+                    cur.execute(
+                        "INSERT INTO processed_outbox_events(event_id, kind, processed_at) "
+                        "VALUES (%s, %s, %s) ON CONFLICT (event_id) DO NOTHING",
+                        (event_id, kind, time.time()),
+                    )
+                    fresh = cur.rowcount == 1
+                    if fresh:
+                        cur.execute(sql, params)
                 conn.commit()
-                self.mark_replayed(row["id"])
-                replayed += 1
             except Exception as exc:
                 try:
                     conn.rollback()
@@ -200,6 +254,19 @@ class Outbox:
                 failed += 1
                 if log:
                     log(f"outbox replay failed ({kind}): {type(exc).__name__}")
+                continue
+            # Postgres committed: the marker and the ledger record (if fresh)
+            # are durable together. Only now mark SQLite replayed.
+            try:
+                self.mark_replayed(row["id"])
+                replayed += 1
+            except Exception as exc:
+                # PG committed but the SQLite mark failed: the row stays
+                # pending and will be marked replayed on the next safe
+                # replay (the dedupe marker is already in place, so the
+                # ledger insert is skipped — no duplicate).
+                if log:
+                    log(f"outbox SQLite mark failed after PG commit ({kind}): {type(exc).__name__}")
         return {"replayed": replayed, "failed": failed, "skipped": skipped}
 
     def stats(self) -> dict:

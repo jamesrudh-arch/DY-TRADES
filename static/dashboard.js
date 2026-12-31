@@ -152,7 +152,7 @@
 
   function fmtMoneyStatic(v) {
     if (v === null || v === undefined || typeof v !== 'number') return '—';
-    return '$' + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v < 0 ? '–' : '') + '$' + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function ageLabel(ts) {
@@ -464,8 +464,8 @@
 
     const heroEquity = $('heroEquity');
     if (heroEquity) {
-      heroEquity.textContent = equity === null ? '—' : (unrealised !== null && unrealised < 0 ? '–' : '') + '$' + (equity || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      heroEquity.className = 'hero-equity ' + (unrealised === null ? '' : (unrealised >= 0 ? 'up' : 'down'));
+      heroEquity.textContent = equity === null ? '—' : (equity < 0 ? '–' : '') + '$' + Math.abs(equity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      heroEquity.className = 'hero-equity';
     }
     const heroUnrealised = $('heroUnrealised');
     if (heroUnrealised) {
@@ -473,7 +473,7 @@
       heroUnrealised.style.color = unrealised === null ? '' : (unrealised >= 0 ? 'var(--up)' : 'var(--down-text)');
     }
     const heroCash = $('heroCash');
-    if (heroCash) heroCash.textContent = cash === null ? '—' : fmtMoneyStatic(Math.abs(cash));
+    if (heroCash) heroCash.textContent = cash === null ? '—' : fmtMoneyStatic(cash);
     const heroPositions = $('heroPositions');
     if (heroPositions) heroPositions.textContent = nPositions === null ? '—' : String(nPositions);
     const heroStamp = $('heroStamp');
@@ -895,15 +895,25 @@
   act('btnRefresh', () => refresh());
   act('btnMarkets', () => markets());
   act('btnPredictions', async () => {
-    const data = await request('/api/predictions');
-    display('predictions', data);
-    const payloads = ((data && data.predictions) || []).map(row => {
-      if (!row || typeof row !== 'object') return {};
-      let p = row.payload;
-      if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { p = {}; } }
-      return (p && typeof p === 'object') ? p : {};
-    });
-    renderTape(payloads);
+    const handlerSession = session;
+    display('predictions', 'Loading…');
+    try {
+      const data = await request('/api/predictions');
+      display('predictions', data);
+      const payloads = ((data && data.predictions) || []).map(row => {
+        if (!row || typeof row !== 'object') return {};
+        let p = row.payload;
+        if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { p = {}; } }
+        return (p && typeof p === 'object') ? p : {};
+      });
+      renderTape(payloads);
+    } catch (e) {
+      // A stale/discarded response (session changed) must never populate the
+      // section — only render the failure state while THIS request is still
+      // the live session (genuine server error, not a stale/discarded response).
+      if (handlerSession === session && (token || sessionToken)) display('predictions', 'Unable to load.');
+      throw e;
+    }
   });
   act('archiveReport', () => show('archivePredictionResult', '/api/predictions/archive/performance'));
   act('p4bArchive', async () => display('p4bArchiveResult', acquisitionStatus(await request('/api/data/archive-status'))));
@@ -932,6 +942,9 @@
     $('accessState').textContent = token ? 'Token in memory; server verifies role on every request.' : 'Locked. No protected requests are sent.';
     if (token) {
       try {
+        // Feed probe after authentication — same contract as the production
+        // owner-login init (initApp runs probeBackend); never before unlock.
+        probeBackend();
         await markets();
         await refresh();
       } catch (_) {
