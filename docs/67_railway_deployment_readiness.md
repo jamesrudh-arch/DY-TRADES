@@ -12,6 +12,11 @@ Prior: run 52812671613 (SUCCESS) at head `6e8c0f6`, artifact id 18266991173, 59,
 
 **Mandated platform:** Railway (owner-selected). Vercel is NOT an approved deployment target.
 
+**DEFERRED BY OWNER (2026-12-31):** Railway and Supabase are deferred. The owner will supply the
+Railway token and create the Supabase project at the end of the session. Until then this document
+is a readiness/verification reference only — no deployment, verification, or evidence below
+claims a deployed application. Nothing here blocks or substitutes for the owner's own connection.
+
 ---
 
 ## Verified locally (static evaluation, this sandbox)

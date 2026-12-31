@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-31
+
+### Local verification with real PostgreSQL + real Chromium; Railway/Supabase deferred by owner
+- Aligned local branch with remote tip (fetched `origin/arena/74bfeb06-dy-trades`); working tree preserved (reset to `1648a52`, no work lost).
+- Installed pinned CI toolchain in local `.venv` (bandit 1.9.4, embedded-postgres 18.6.3, psycopg 3.2.12, hash-locked).
+- **Real local PostgreSQL** — embedded-postgres 18.6.3 (loopback-only, tmp data dir, disposable creds, binary-verified): real-PG acceptance ladder **9/9 PASS**; outbox idempotency **10/10 PASS** (incl. 2 real-PG tests previously skipped locally).
+- **Real Chromium browser gate** — provisioned `@sparticuz/chromium@158.0.1` (Chromium 158.0.8127.0, byte-pinned 221207776) into `.venv/browser/chromium`; real Chromium against local server: PASS (sandbox enabled, web security intact, 0 page errors, 0 unexpected console errors).
+- **Full local acceptance runner** (`scripts/phase4b_acceptance.py`): 423 tests, 0 failures/errors/skips; bandit 31 LOW / 0 errors (all dispositioned); semgrep 1.141.0 0 findings / 0 errors / 0 skipped rules (rules digest 54b0830f... verified locally); **regression_browser_restart=PASS**; security_scan=INDEPENDENT VERIFICATION REQUIRED; **phase4b_complete=false**; scope LOCAL_UNATTESTED.
+- **Isolated kill-switch exercise** re-run: 14/14 checks PASS (engineering evidence only — does NOT close risk_kill_switch gate B7); fresh evidence at `verification-runs/evidence-bundle/kill-switch-exercise.json` (sha256 b378c2ec...).
+- Refreshed tracked evidence-bundle with the fresh local run (acceptance-baseline.json = fresh `verification-runs/ci/acceptance.json`; bandit/semgrep/unittest logs; NOT PR CI evidence; local only).
+- **Railway + Supabase DEFERRED BY OWNER 2026-12-31** — owner will connect them at the end of the session. Until then no deployment, no runtime evidence, no public URL. Railway readiness doc retained as reference-only. `railway config apply` NOT run; `railway.toml` NOT deleted; Vercel NOT used.
+- Semgrep rules verified locally (digest 54b0830f... matches pin); pinned semgrep-rules checkout fetched from github.com (allowed host) into local gitignored `verification-runs/semgrep-rules/` — NOT committed; CI retains the pin via workflow checkout.
+
 ## 2026-12-30
 
 ### Fresh-clone recovery + Phase 4B closure + roadmap execution

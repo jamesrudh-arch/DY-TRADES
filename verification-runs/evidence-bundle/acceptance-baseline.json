@@ -1,19 +1,19 @@
 {
   "artifacts_sha256": {
-    "bandit.json": "1111611f3e2a09948dccf65d2749a937c13dc51c11c898eea7c03fa38f422640",
+    "bandit.json": "54e9744a6ff89dfc4dd1c20eef16207e20870a9c16726dcc1899ae7a9720f517",
     "bandit.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "phase4b_acceptance.json": "c82ca5b5216168f5d3e327a5a91a93005cd748eed15d608c945f67f738c55fd9",
-    "semgrep.json": "322b6550ae11345feed18908f86d99cb94200d51a7ca0d7f05685b38ee70ab32",
-    "semgrep.log": "5748452368fbd1a320ee2dbfb643c6922d6f8a7974dff21c117a631f2deafb24",
-    "unittest.log": "8a48125687b72e056f6601e3facb9796a22d4e7db6cf353e5aa5fdbf1547abea"
+    "semgrep.json": "cdfc331e81c56d23ede54e92f65c165e43afa624da20d3a24fa6ebf59a98fd29",
+    "semgrep.log": "e3904f4261f4ebd35502f3cb1abe0c9657718a99ceabdeb4f704bcfcee82468f",
+    "unittest.log": "638a51d7949c6125ec7d4e4e1b3c56fcde93a65531a5153ccce21030fd889417"
   },
-  "commit_sha": "f241030158eff117c9d438346b1695bf3854aa6d",
+  "commit_sha": "1648a52d37108b6fb2378abfa9459bafc2414970",
   "note": "External claims are deliberately not certified from self-reported files or local hashes.",
   "phase4b_complete": false,
   "requirements": [
     {
       "acceptance_condition": "Complete security scan has no unresolved high or critical findings; remaining findings are independently adjudicated without blanket suppression.",
-      "determination": "Bandit: 9 LOW findings; independent security assessment required; Semgrep: pinned Semgrep rules, version and target coverage verified locally",
+      "determination": "Bandit: 31 LOW findings; independent security assessment required; Semgrep: pinned Semgrep rules, version and target coverage verified locally",
       "environment": "Clean checkout plus independent reviewer",
       "evidence": "Full scanner JSON and attributable review",
       "evidence_location": "bandit.json and independent reviewer record",
@@ -142,16 +142,16 @@
         "-f",
         "json",
         "-o",
-        "/tmp/acceptance-final/bandit.json",
+        "/home/user/DY-TRADES/verification-runs/ci/bandit.json",
         "-q"
       ],
-      "elapsed_monotonic_seconds": 1.481,
+      "elapsed_monotonic_seconds": 1.544,
       "error": null,
       "exit_code": 1,
-      "started_local_utc": "2026-12-08T07:14:14.174126+00:00"
+      "started_local_utc": "2026-12-31T12:03:39.961620+00:00"
     },
-    "generated_local_utc": "2026-12-08T07:14:25.966032+00:00",
-    "id": "5cbd72318d994b96b06ad3e4af5e3a71",
+    "generated_local_utc": "2026-12-31T12:03:51.330414+00:00",
+    "id": "ae25c5db8dd34c0898e3a9bad00eb4fe",
     "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
     "semgrep": {
@@ -165,22 +165,22 @@
         "--metrics=off",
         "--disable-version-check",
         "--config",
-        "/tmp/semgrep-rules/python/lang/security",
+        "/home/user/DY-TRADES/verification-runs/semgrep-rules/python/lang/security",
         "--config",
-        "/tmp/semgrep-rules/python/requests/security",
+        "/home/user/DY-TRADES/verification-runs/semgrep-rules/python/requests/security",
         "--config",
-        "/tmp/semgrep-rules/javascript/browser/security",
+        "/home/user/DY-TRADES/verification-runs/semgrep-rules/javascript/browser/security",
         "--json",
         "--output",
-        "/tmp/acceptance-final/semgrep.json",
+        "/home/user/DY-TRADES/verification-runs/ci/semgrep.json",
         "nexus_ai",
         "scripts",
         "static"
       ],
-      "elapsed_monotonic_seconds": 10.279,
+      "elapsed_monotonic_seconds": 9.798,
       "error": null,
       "exit_code": 0,
-      "started_local_utc": "2026-12-08T07:14:15.666283+00:00"
+      "started_local_utc": "2026-12-31T12:03:41.514704+00:00"
     },
     "tests": {
       "command": [
@@ -192,10 +192,10 @@
         "tests",
         "-v"
       ],
-      "elapsed_monotonic_seconds": 16.66,
+      "elapsed_monotonic_seconds": 35.954,
       "error": null,
       "exit_code": 0,
-      "started_local_utc": "2026-12-08T07:13:57.513649+00:00"
+      "started_local_utc": "2026-12-31T12:03:04.007583+00:00"
     }
   },
   "schema": "dy-phase4b-acceptance@1",

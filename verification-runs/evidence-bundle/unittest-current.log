@@ -1,3 +1,4 @@
+outbox-local mode: SUPABASE_DB_URL not set; no migrations applied
 test_empty_research_cycle_is_not_real_acceptance (test_archive_evidence.EvidenceTests.test_empty_research_cycle_is_not_real_acceptance) ... ok
 test_fixture_counts_do_not_claim_genuine_acceptance (test_archive_evidence.EvidenceTests.test_fixture_counts_do_not_claim_genuine_acceptance) ... ok
 test_concurrent_duplicate_consumption_allows_only_one (test_attestation_intake.AttestationTests.test_concurrent_duplicate_consumption_allows_only_one) ... ok
@@ -42,92 +43,92 @@ test_rotate_preserves_original_and_requires_new_key (test_encrypted_paper_recove
 test_rotation_fault_never_publishes_new_ciphertext (test_encrypted_paper_recovery.EncryptedRecoveryTests.test_rotation_fault_never_publishes_new_ciphertext) ... ok
 test_roundtrip_no_overwrite_and_state (test_encrypted_paper_recovery.EncryptedRecoveryTests.test_roundtrip_no_overwrite_and_state) ... ok
 test_empty_bundle_is_required_not_accepted (test_external_evidence.ExternalEvidenceTests.test_empty_bundle_is_required_not_accepted) ... ok
-test_envelope_signed_by_other_key_is_rejected (test_external_evidence.ExternalEvidenceTests.test_envelope_signed_by_other_key_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp9sj2jeco'>
+test_envelope_signed_by_other_key_is_rejected (test_external_evidence.ExternalEvidenceTests.test_envelope_signed_by_other_key_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpxo35osc5'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_evaluate_files_loads_policy_and_replay_store (test_external_evidence.ExternalEvidenceTests.test_evaluate_files_loads_policy_and_replay_store) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp1cgpxu1q'>
+test_evaluate_files_loads_policy_and_replay_store (test_external_evidence.ExternalEvidenceTests.test_evaluate_files_loads_policy_and_replay_store) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpyh2pe4pi'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_evidence_beyond_max_age_is_rejected (test_external_evidence.ExternalEvidenceTests.test_evidence_beyond_max_age_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpx9qu3ks3'>
+test_evidence_beyond_max_age_is_rejected (test_external_evidence.ExternalEvidenceTests.test_evidence_beyond_max_age_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpi819cnk1'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_expired_data_rights_are_rejected (test_external_evidence.ExternalEvidenceTests.test_expired_data_rights_are_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpdisrxx1h'>
+test_expired_data_rights_are_rejected (test_external_evidence.ExternalEvidenceTests.test_expired_data_rights_are_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpnznrjb78'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_expired_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_expired_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpk_ncetey'>
+test_expired_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_expired_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp0yjy99mh'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_forged_signature_is_rejected (test_external_evidence.ExternalEvidenceTests.test_forged_signature_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpwbc_g5dx'>
+test_forged_signature_is_rejected (test_external_evidence.ExternalEvidenceTests.test_forged_signature_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpl006g4al'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_future_data_rights_are_rejected (test_external_evidence.ExternalEvidenceTests.test_future_data_rights_are_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpcyiymd7x'>
+test_future_data_rights_are_rejected (test_external_evidence.ExternalEvidenceTests.test_future_data_rights_are_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp9vkwyc0j'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_malformed_data_json_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_data_json_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpke6fnq28'>
+test_malformed_data_json_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_data_json_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmppqj2nick'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_malformed_envelope_json_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_envelope_json_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpkl403f7e'>
+test_malformed_envelope_json_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_envelope_json_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpx2cmkdhi'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_malformed_policy_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_policy_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmppcrl3kzh'>
+test_malformed_policy_is_rejected (test_external_evidence.ExternalEvidenceTests.test_malformed_policy_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpwreta5ip'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_missing_category_is_rejected (test_external_evidence.ExternalEvidenceTests.test_missing_category_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpxgpcl0ov'>
+test_missing_category_is_rejected (test_external_evidence.ExternalEvidenceTests.test_missing_category_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp_4kam_ft'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
 test_no_bundle_is_required_not_accepted (test_external_evidence.ExternalEvidenceTests.test_no_bundle_is_required_not_accepted) ... ok
-test_not_yet_valid_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_not_yet_valid_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpilk10zn4'>
+test_not_yet_valid_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_not_yet_valid_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpaa8y0flh'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_observed_time_outside_freshness_window_rejects (test_external_evidence.ExternalEvidenceTests.test_observed_time_outside_freshness_window_rejects) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpvd01lz_4'>
+test_observed_time_outside_freshness_window_rejects (test_external_evidence.ExternalEvidenceTests.test_observed_time_outside_freshness_window_rejects) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpsht7t7fw'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_provider_below_required_coverage_is_rejected (test_external_evidence.ExternalEvidenceTests.test_provider_below_required_coverage_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpwtaj0md2'>
+test_provider_below_required_coverage_is_rejected (test_external_evidence.ExternalEvidenceTests.test_provider_below_required_coverage_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpez0eandg'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_provider_tls_unverified_is_rejected (test_external_evidence.ExternalEvidenceTests.test_provider_tls_unverified_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpsq0jlm2w'>
+test_provider_tls_unverified_is_rejected (test_external_evidence.ExternalEvidenceTests.test_provider_tls_unverified_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmph9y1kihz'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_recovery_integrity_failed_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_integrity_failed_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmplwn2nvqt'>
+test_recovery_integrity_failed_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_integrity_failed_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpy3pzl6_v'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_recovery_key_custody_not_separated_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_key_custody_not_separated_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpuixbj3sm'>
+test_recovery_key_custody_not_separated_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_key_custody_not_separated_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpa4ks_fuj'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_recovery_without_verified_restore_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_without_verified_restore_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpchoq7d72'>
+test_recovery_without_verified_restore_is_rejected (test_external_evidence.ExternalEvidenceTests.test_recovery_without_verified_restore_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp4_lm3vji'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_replayed_nonce_is_rejected (test_external_evidence.ExternalEvidenceTests.test_replayed_nonce_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp8_ykscq2'>
+test_replayed_nonce_is_rejected (test_external_evidence.ExternalEvidenceTests.test_replayed_nonce_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp2omblx88'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_reviewer_not_independent_is_rejected (test_external_evidence.ExternalEvidenceTests.test_reviewer_not_independent_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp1dwfheap'>
+test_reviewer_not_independent_is_rejected (test_external_evidence.ExternalEvidenceTests.test_reviewer_not_independent_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpe57nr5mt'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_storage_without_encryption_is_rejected (test_external_evidence.ExternalEvidenceTests.test_storage_without_encryption_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpsn60j4qe'>
+test_storage_without_encryption_is_rejected (test_external_evidence.ExternalEvidenceTests.test_storage_without_encryption_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpmaj49e3m'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_tampered_data_file_is_rejected (test_external_evidence.ExternalEvidenceTests.test_tampered_data_file_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmppljouqex'>
+test_tampered_data_file_is_rejected (test_external_evidence.ExternalEvidenceTests.test_tampered_data_file_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp6bte434w'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_tampered_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_tampered_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmppk52xy3v'>
+test_tampered_envelope_is_rejected (test_external_evidence.ExternalEvidenceTests.test_tampered_envelope_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpnz3howx0'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_time_not_authenticated_is_rejected (test_external_evidence.ExternalEvidenceTests.test_time_not_authenticated_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpjff5ds42'>
+test_time_not_authenticated_is_rejected (test_external_evidence.ExternalEvidenceTests.test_time_not_authenticated_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmplqmz7c4d'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_time_offset_beyond_bound_is_rejected (test_external_evidence.ExternalEvidenceTests.test_time_offset_beyond_bound_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp7u0_8a0x'>
+test_time_offset_beyond_bound_is_rejected (test_external_evidence.ExternalEvidenceTests.test_time_offset_beyond_bound_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpi5jzg2ys'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_unauthorized_category_is_rejected (test_external_evidence.ExternalEvidenceTests.test_unauthorized_category_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp363i4y43'>
+test_unauthorized_category_is_rejected (test_external_evidence.ExternalEvidenceTests.test_unauthorized_category_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpgxake1wh'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_unknown_signer_is_rejected (test_external_evidence.ExternalEvidenceTests.test_unknown_signer_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp38hpmhri'>
+test_unknown_signer_is_rejected (test_external_evidence.ExternalEvidenceTests.test_unknown_signer_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpf0ydk5hj'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_valid_bundle_is_accepted (test_external_evidence.ExternalEvidenceTests.test_valid_bundle_is_accepted) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmptu6z7wtd'>
+test_valid_bundle_is_accepted (test_external_evidence.ExternalEvidenceTests.test_valid_bundle_is_accepted) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpnmuaov6u'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
-test_wrong_commit_is_rejected (test_external_evidence.ExternalEvidenceTests.test_wrong_commit_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpq2b9ksuh'>
+test_wrong_commit_is_rejected (test_external_evidence.ExternalEvidenceTests.test_wrong_commit_is_rejected) ... /usr/lib/python3.11/tempfile.py:1043: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp956lxltw'>
   _warnings.warn(warn_message, ResourceWarning)
 ok
 test_empty_result_when_all_future (test_historical_dataset.AsOfTests.test_empty_result_when_all_future) ... ok
@@ -172,7 +173,18 @@ test_kill_switch_blocks (test_nexus.TestRiskGate.test_kill_switch_blocks) ... ok
 test_live_blocked_until_armed (test_nexus.TestRiskGate.test_live_blocked_until_armed) ... ok
 test_oversized_rejected (test_nexus.TestRiskGate.test_oversized_rejected) ... ok
 test_http_health_cycle_and_live_connect_flow (test_nexus.TestServerSmoke.test_http_health_cycle_and_live_connect_flow) ... ok
-test_crash_during_uncommitted_event_and_online_backup_restore (test_paper_journal.JournalTests.test_crash_during_uncommitted_event_and_online_backup_restore) ... ok
+test_crash_between_pg_commit_and_sqlite_mark_never_duplicates (test_outbox_idempotency.ContractIdempotencyTests.test_crash_between_pg_commit_and_sqlite_mark_never_duplicates) ... ok
+test_failed_row_is_never_silently_dropped (test_outbox_idempotency.ContractIdempotencyTests.test_failed_row_is_never_silently_dropped) ... ok
+test_failed_rows_are_preserved_then_recover_on_retry (test_outbox_idempotency.ContractIdempotencyTests.test_failed_rows_are_preserved_then_recover_on_retry) ... ok
+test_failure_before_pg_commit_leaves_row_pending_no_marker (test_outbox_idempotency.ContractIdempotencyTests.test_failure_before_pg_commit_leaves_row_pending_no_marker) ... ok
+test_first_replay_inserts_ledger_and_marker_once (test_outbox_idempotency.ContractIdempotencyTests.test_first_replay_inserts_ledger_and_marker_once) ... ok
+test_marker_prevents_second_insert (test_outbox_idempotency.ContractIdempotencyTests.test_marker_prevents_second_insert) ... ok
+test_crash_gap_recovers_exactly_once_against_real_pg (test_outbox_idempotency.RealPostgresIdempotencyTests.test_crash_gap_recovers_exactly_once_against_real_pg) ... ok
+test_rollback_on_failure_against_real_pg (test_outbox_idempotency.RealPostgresIdempotencyTests.test_rollback_on_failure_against_real_pg) ... ok
+test_every_enqueued_event_gets_stable_uuid (test_outbox_idempotency.StableUuidTests.test_every_enqueued_event_gets_stable_uuid) ... ok
+test_uuid_not_reassigned_across_attempts (test_outbox_idempotency.StableUuidTests.test_uuid_not_reassigned_across_attempts) ... ok
+test_durable_write_failure_rolls_back_paper_state (test_paper_journal.JournalTests.test_durable_write_failure_rolls_back_paper_state) ... ok
+test_journal_backup_restore_after_simulated_restart (test_paper_journal.JournalTests.test_journal_backup_restore_after_simulated_restart) ... ok
 test_kill_blocks_pending_fills_until_reset (test_paper_journal.JournalTests.test_kill_blocks_pending_fills_until_reset) ... ok
 test_kill_switch_survives_restart_and_cannot_reset_without_confirmation (test_paper_journal.JournalTests.test_kill_switch_survives_restart_and_cannot_reset_without_confirmation) ... ok
 test_pending_order_blocks_additional_exposure_and_rechecks_price (test_paper_journal.JournalTests.test_pending_order_blocks_additional_exposure_and_rechecks_price) ... ok
@@ -182,7 +194,6 @@ test_real_engine_process_abrupt_restart_and_idempotency (test_paper_journal.Jour
 test_stale_writer_fails_and_conflicting_order_id_rejected (test_paper_journal.JournalTests.test_stale_writer_fails_and_conflicting_order_id_rejected) ... ok
 test_submission_enforces_risk_and_records_rejection (test_paper_journal.JournalTests.test_submission_enforces_risk_and_records_rejection) ... ok
 test_tamper_legacy_and_mode_fail_closed (test_paper_journal.JournalTests.test_tamper_legacy_and_mode_fail_closed) ... ok
-test_transaction_failure_leaves_no_account_or_order_change (test_paper_journal.JournalTests.test_transaction_failure_leaves_no_account_or_order_change) ... ok
 test_clock_jump_before_research_blocks_prediction (test_paper_monitor.MonitorTests.test_clock_jump_before_research_blocks_prediction) ... ok
 test_failed_provider_recovery_restart_and_no_orders (test_paper_monitor.MonitorTests.test_failed_provider_recovery_restart_and_no_orders) ... ok
 test_stop_and_fast_poll_rejection (test_paper_monitor.MonitorTests.test_stop_and_fast_poll_rejection) ... ok
@@ -392,6 +403,62 @@ test_invalid_bind_and_missing_secret_fail_startup (test_phase4bi4r_security.Loca
 test_full_cycle_rejects_missing_mark_in_other_asset (test_portfolio_mark_safety.PortfolioMarkSafetyTests.test_full_cycle_rejects_missing_mark_in_other_asset) ... ok
 test_nonfinite_quantities_notional_and_limits_fail_closed (test_portfolio_mark_safety.PortfolioMarkSafetyTests.test_nonfinite_quantities_notional_and_limits_fail_closed) ... ok
 test_unpriced_open_position_fails_portfolio_fit (test_portfolio_mark_safety.PortfolioMarkSafetyTests.test_unpriced_open_position_fails_portfolio_fit) ... ok
+test_injected_connector_skips_lock_and_applies (test_production_infrastructure.AdvisoryLockTests.test_injected_connector_skips_lock_and_applies) ... ok
+test_production_path_uses_advisory_lock (test_production_infrastructure.AdvisoryLockTests.test_production_path_uses_advisory_lock)
+The production (no injected connector) path must acquire and ... ok
+test_dev_bind_loopback_only (test_production_infrastructure.BindingGuardTests.test_dev_bind_loopback_only) ... ok
+test_production_defaults_loopback (test_production_infrastructure.BindingGuardTests.test_production_defaults_loopback) ... ok
+test_production_may_bind_0_0_0_0 (test_production_infrastructure.BindingGuardTests.test_production_may_bind_0_0_0_0) ... ok
+test_staging_loopback_only (test_production_infrastructure.BindingGuardTests.test_staging_loopback_only) ... ok
+test_durable_expired_session_is_rejected (test_production_infrastructure.DurableSessionTests.test_durable_expired_session_is_rejected) ... ok
+test_durable_persistence_failure_fails_closed (test_production_infrastructure.DurableSessionTests.test_durable_persistence_failure_fails_closed) ... ok
+test_durable_roundtrip_create_validate_delete (test_production_infrastructure.DurableSessionTests.test_durable_roundtrip_create_validate_delete) ... ok
+test_durable_sessions_survive_in_memory_reset (test_production_infrastructure.DurableSessionTests.test_durable_sessions_survive_in_memory_reset)
+Durable rows are the system of record, not process memory: clearing ... ok
+test_durable_totp_update (test_production_infrastructure.DurableSessionTests.test_durable_totp_update) ... ok
+test_durable_validation_failure_fails_closed (test_production_infrastructure.DurableSessionTests.test_durable_validation_failure_fails_closed) ... ok
+test_in_memory_fallback_unchanged (test_production_infrastructure.DurableSessionTests.test_in_memory_fallback_unchanged)
+No Supabase configured: in-memory path with the same semantics. ... ok
+test_sessions_durable_helper (test_production_infrastructure.DurableSessionTests.test_sessions_durable_helper) ... ok
+test_stored_value_is_hashed_not_raw_token (test_production_infrastructure.DurableSessionTests.test_stored_value_is_hashed_not_raw_token)
+The durable row must never contain the raw token. ... ok
+test_token_hash_is_used_for_validation (test_production_infrastructure.DurableSessionTests.test_token_hash_is_used_for_validation)
+Lookups happen by SHA-256 digest, not by raw token. ... ok
+test_logout_absent_session_is_idempotent_success (test_production_infrastructure.LogoutDurabilityTests.test_logout_absent_session_is_idempotent_success) ... ok
+test_logout_database_failure_raises_sessionpersistenceerror (test_production_infrastructure.LogoutDurabilityTests.test_logout_database_failure_raises_sessionpersistenceerror) ... ok
+test_logout_http_returns_503_on_durable_failure (test_production_infrastructure.LogoutDurabilityTests.test_logout_http_returns_503_on_durable_failure)
+The HTTP logout handler must return 503 when the durable deletion ... ok
+test_replay_after_logout_returns_401 (test_production_infrastructure.LogoutDurabilityTests.test_replay_after_logout_returns_401)
+After a durable logout, replaying the token must be rejected. ... ok
+test_auto_migrate_enabled_parsing (test_production_infrastructure.MigrationControlTests.test_auto_migrate_enabled_parsing) ... ok
+test_default_startup_does_not_migrate (test_production_infrastructure.MigrationControlTests.test_default_startup_does_not_migrate)
+_auto_migrate_enabled defaults to False without the env var. ... ok
+test_dev_mode_readiness_ready_outbox_local (test_production_infrastructure.ReadinessTests.test_dev_mode_readiness_ready_outbox_local) ... ok
+test_missing_migration_registry_never_creates_objects (test_production_infrastructure.ReadinessTests.test_missing_migration_registry_never_creates_objects)
+The read-only probe must not CREATE/ALTER/INSERT. ... ok
+test_owner_setup_reported_distinctly_and_route_preserved (test_production_infrastructure.ReadinessTests.test_owner_setup_reported_distinctly_and_route_preserved) ... ok
+test_pending_outbox_rows_are_honest_not_fatal (test_production_infrastructure.ReadinessTests.test_pending_outbox_rows_are_honest_not_fatal) ... ok
+test_production_not_ready_when_db_unreachable (test_production_infrastructure.ReadinessTests.test_production_not_ready_when_db_unreachable) ... ok
+test_production_not_ready_when_migrations_pending (test_production_infrastructure.ReadinessTests.test_production_not_ready_when_migrations_pending) ... ok
+test_production_not_ready_when_outbox_has_failed_rows (test_production_infrastructure.ReadinessTests.test_production_not_ready_when_outbox_has_failed_rows)
+Failed (unrecoverable) outbox rows make the deployment not ready. ... ok
+test_production_not_ready_when_registry_missing (test_production_infrastructure.ReadinessTests.test_production_not_ready_when_registry_missing)
+A missing migration registry must report unapplied + unready — never ... ok
+test_production_ready_when_db_and_migrations_ok (test_production_infrastructure.ReadinessTests.test_production_ready_when_db_and_migrations_ok) ... ok
+test_production_without_pg_is_not_ready (test_production_infrastructure.ReadinessTests.test_production_without_pg_is_not_ready) ... ok
+test_readiness_route_over_http_is_public (test_production_infrastructure.ReadinessTests.test_readiness_route_over_http_is_public)
+/api/ready is publicly reachable (no token) and honest. ... ok
+test_token_at_rest_and_validation (test_production_infrastructure.TokenAtRestCheck.test_token_at_rest_and_validation) ... ok
+test_concurrent_migration_apply_never_applies_twice (test_real_pg_acceptance.RealPGAcceptanceTests.test_concurrent_migration_apply_never_applies_twice) ... ok
+test_durable_logout_and_logout_failure_fails_closed (test_real_pg_acceptance.RealPGAcceptanceTests.test_durable_logout_and_logout_failure_fails_closed) ... ok
+test_durable_owner_session_roundtrip_and_token_hashing_at_rest (test_real_pg_acceptance.RealPGAcceptanceTests.test_durable_owner_session_roundtrip_and_token_hashing_at_rest) ... ok
+test_expired_session_row_is_rejected (test_real_pg_acceptance.RealPGAcceptanceTests.test_expired_session_row_is_rejected) ... ok
+test_migrations_apply_and_reapply_is_idempotent (test_real_pg_acceptance.RealPGAcceptanceTests.test_migrations_apply_and_reapply_is_idempotent) ... ok
+test_outbox_replay_and_duplicate_prevention (test_real_pg_acceptance.RealPGAcceptanceTests.test_outbox_replay_and_duplicate_prevention) ... ok
+test_persistent_session_validation_and_restart_survival_subprocess (test_real_pg_acceptance.RealPGAcceptanceTests.test_persistent_session_validation_and_restart_survival_subprocess)
+A session created in one process must survive a process restart. ... ok
+test_readiness_during_outage_and_recovery (test_real_pg_acceptance.RealPGAcceptanceTests.test_readiness_during_outage_and_recovery) ... ok
+test_totp_enabled_auth_and_wrong_rejection (test_real_pg_acceptance.RealPGAcceptanceTests.test_totp_enabled_auth_and_wrong_rejection) ... ok
 test_inconsistent_instrument_invalid_mode_and_bad_order_fields (test_risk_input_safety.RiskInputTests.test_inconsistent_instrument_invalid_mode_and_bad_order_fields) ... ok
 test_invalid_cash_or_exposure_cannot_bypass_risk (test_risk_input_safety.RiskInputTests.test_invalid_cash_or_exposure_cannot_bypass_risk) ... ok
 test_invalid_rejection_does_not_consume_client_order_id (test_risk_input_safety.RiskInputTests.test_invalid_rejection_does_not_consume_client_order_id) ... ok
@@ -406,13 +473,36 @@ test_order_notional_exceeds_max (test_risk_kill_switch.LimitBreachTests.test_ord
 test_position_notional_exceeds_max (test_risk_kill_switch.LimitBreachTests.test_position_notional_exceeds_max) ... ok
 test_live_disabled_by_default (test_risk_kill_switch.LiveTradingTests.test_live_disabled_by_default) ... ok
 test_paper_always_allowed_when_not_killed (test_risk_kill_switch.LiveTradingTests.test_paper_always_allowed_when_not_killed) ... ok
+test_env_var_owner_config_beats_files (test_run1b_migrations_setup.AuthEnvVarPrecedenceTests.test_env_var_owner_config_beats_files) ... ok
+test_apply_creates_core_tables_and_is_idempotent (test_run1b_migrations_setup.MigrationTests.test_apply_creates_core_tables_and_is_idempotent) ... ok
+test_bars_unique_constraint (test_run1b_migrations_setup.MigrationTests.test_bars_unique_constraint) ... ok
+test_cases_unique_signal_key_and_gate_results_fk_index (test_run1b_migrations_setup.MigrationTests.test_cases_unique_signal_key_and_gate_results_fk_index) ... ok
+test_setup_creates_credentials_then_disables_itself (test_run1b_migrations_setup.SetupFlowTests.test_setup_creates_credentials_then_disables_itself) ... ok
+test_setup_disabled_when_token_never_set (test_run1b_migrations_setup.SetupFlowTests.test_setup_disabled_when_token_never_set) ... ok
+test_setup_page_served (test_run1b_migrations_setup.SetupFlowTests.test_setup_page_served) ... ok
+test_setup_rejects_missing_token (test_run1b_migrations_setup.SetupFlowTests.test_setup_rejects_missing_token) ... ok
+test_setup_rejects_short_password (test_run1b_migrations_setup.SetupFlowTests.test_setup_rejects_short_password) ... ok
+test_setup_rejects_wrong_token (test_run1b_migrations_setup.SetupFlowTests.test_setup_rejects_wrong_token) ... ok
+test_journal_roundtrip_in_pg_mode (test_run1b_store_pg.JournalPgContractTests.test_journal_roundtrip_in_pg_mode) ... ok
+test_heartbeat_replays_to_heartbeats (test_run1b_store_pg.PgModeContractTests.test_heartbeat_replays_to_heartbeats) ... ok
+test_migrations_apply_and_are_idempotent (test_run1b_store_pg.PgModeContractTests.test_migrations_apply_and_are_idempotent) ... ok
+test_prediction_update_replay (test_run1b_store_pg.PgModeContractTests.test_prediction_update_replay) ... ok
+test_writes_replay_and_read_back (test_run1b_store_pg.PgModeContractTests.test_writes_replay_and_read_back) ... ok
 test_changed_evidence_or_commit_rejected (test_security_review_package.ReviewPackageTests.test_changed_evidence_or_commit_rejected) ... ok
 test_dirty_or_unsafe_source_rejected (test_security_review_package.ReviewPackageTests.test_dirty_or_unsafe_source_rejected) ... ok
 test_package_has_bound_material_and_refuses_overwrite (test_security_review_package.ReviewPackageTests.test_package_has_bound_material_and_refuses_overwrite) ... ok
+test_entrypoint_fails_closed_for_relative_db_path (test_volume_permissions.VolumePermissionSimulations.test_entrypoint_fails_closed_for_relative_db_path) ... ok
+test_entrypoint_fails_closed_when_data_dir_missing (test_volume_permissions.VolumePermissionSimulations.test_entrypoint_fails_closed_when_data_dir_missing) ... ok
+test_entrypoint_refuses_root_runtime_user (test_volume_permissions.VolumePermissionSimulations.test_entrypoint_refuses_root_runtime_user) ... ok
+test_entrypoint_skips_dir_init_for_memory_mode (test_volume_permissions.VolumePermissionSimulations.test_entrypoint_skips_dir_init_for_memory_mode)
+:memory: outbox — the entrypoint must not touch the filesystem, ... ok
+test_root_owned_volume_initializes_and_drops_to_nonroot (test_volume_permissions.VolumePermissionSimulations.test_root_owned_volume_initializes_and_drops_to_nonroot) ... ok
 
 ----------------------------------------------------------------------
-Ran 350 tests in 16.487s
+Ran 423 tests in 32.049s
 
 OK
-Real Chromium local result: {"browser": "143.0.7499.0", "expected_console_denials": 3, "page_errors": 0, "sandbox_enabled": true, "scope": "local runtime; not penetration testing", "tests": "PASS", "unexpected_console_errors": 0, "web_security_disabled": false}
-NEXUS-AI listening on 127.0.0.1:8000 (paper-only; live execution disabled)
+Real Chromium local result: {"browser": "158.0.8127.0", "expected_console_denials": 3, "page_errors": 0, "sandbox_enabled": true, "scope": "local runtime; not penetration testing", "tests": "PASS", "unexpected_console_errors": 0, "web_security_disabled": false}
+DY-TRADES listening on 127.0.0.1:8000 (paper-only; live execution disabled)
+DY-TRADES listening on 127.0.0.1:8000 (paper-only; live execution disabled)
+DY-TRADES listening on 0.0.0.0:8000 (paper-only; live execution disabled)

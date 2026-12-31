@@ -2,10 +2,22 @@
 
 **Format:** Command, commit, environment, timestamp, result, logs/artifacts, and what the result proves.  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** f241030158eff117c9d438346b1695bf3854aa6d (matches remote origin)
+**HEAD:** 1648a52d37108b6fb2378abfa9459bafc2414970 (PR #5 head; durable run 52813927334)
 
 
-> **CURRENT STATE 2026-12-30:** this document records the f241030-era state. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`; current HEAD = `01b5345` (PR #5 head, durable run 52806067220, artifact 18263589147). Historical evidence below is retained as-is, not rewritten.
+> **CURRENT STATE 2026-12-31 (local, fresh sandbox):** the freshest genuine local evidence is at head commit `1648a52` (PR #5 head; durable GitHub Actions run 52813927334, artifact 18268065516). This document records the f241030-era state plus the 2026-12-31 fresh local run below. The canonical non-repetition milestone register is `docs/65_milestone_register.md`; the consolidated owner-action list is `docs/66_owner_actions.md`. Historical rows below are retained as-is, not rewritten.
+
+## Fresh local evidence (2026-12-31, local sandbox — not PR CI)
+
+| # | Command | Commit | Environment | Timestamp | Result | Logs/Artifacts | Proves |
+|---|---------|--------|-------------|-----------|--------|----------------|--------|
+| A | `.venv/bin/python scripts/phase4b_acceptance.py --output verification-runs/ci` (full runner: tests + bandit + semgrep) | 1648a52 | Local sandbox; real embedded PostgreSQL 18.6.3 (loopback); real Chromium 158.0.8127.0 (sandboxed); semgrep 1.141.0 pinned (rules digest 54b0830f... verified) | 2026-12-31 | **regression_browser_restart=PASS** (423 tests, 0 failures/errors/skips, incl. real Chromium browser gate: sandbox enabled, web security intact, 0 page errors, 0 unexpected console errors); **security_scan=INDEPENDENT VERIFICATION REQUIRED** (Bandit 31 LOW / 0 errors — all dispositioned; Semgrep 0 findings / 0 errors / 0 skipped rules); **phase4b_complete=false** (8 external gates INDEPENDENT VERIFICATION REQUIRED); scope LOCAL_UNATTESTED | verification-runs/ci/acceptance.json, unittest.log, bandit.json, semgrep.json (local; gitignored); mirrored into tracked evidence-bundle | Regression + security scan gates pass locally with real browser + real PostgreSQL; all external gates remain un-closed (independent verification required) |
+| B | `.venv/bin/python -m unittest discover -s tests -p 'test_real_pg_acceptance.py' -v` | 1648a52 | Local sandbox; embedded PostgreSQL 18.6.3 | 2026-12-31 | **9/9 PASS** (migrations+idempotent re-run; concurrent migration locking 4 threads; durable owner session + token hashing at rest; TOTP auth + wrong rejection; persistent validation + subprocess restart survival; expiry rejection; durable logout (happy+idempotent+outage); outbox replay + duplicate prevention; readiness during outage/recovery) | local output | Real-Postgres acceptance ladder passes — durable stack proven against a REAL server, not a fake |
+| C | `.venv/bin/python -m unittest discover -s tests -p 'test_outbox_idempotency.py' -v` | 1648a52 | Local sandbox; embedded PostgreSQL 18.6.3 | 2026-12-31 | **10/10 PASS** (incl. 2 real-PG idempotency tests — crash-gap recovery + rollback against real PG; previously skipped locally) | local output | Outbox idempotency contracts hold against a real PostgreSQL server |
+| D | `.venv/bin/python scripts/kill_switch_exercise.py --evidence-json verification-runs/evidence-bundle/kill-switch-exercise.json` | 1648a52 | Local sandbox (isolated temp dir) | 2026-12-31 | **14/14 checks PASS** — activation, prevention, durability/restart, event recording, injected persistence failure fail-closed, no silent reset, no bypass, confirmed reset + fresh restart, live-trading blocked at authorise and execution paths | verification-runs/evidence-bundle/kill-switch-exercise.json (sha256 b378c2ec...) | Isolated kill-switch control exercise passes — engineering evidence only; does NOT close risk_kill_switch (X2 residual-risk sign-off pending) |
+
+**Honesty note:** the 2026-12-31 local evidence is NOT PR CI evidence and NOT Phase 4B acceptance. It is a local, commit-bound runner execution. External gates remain INDEPENDENT VERIFICATION REQUIRED. Genuine provider/time/recovery artifacts remain LOST (see the EXTERNAL EVIDENCE section in PROJECT_STATE.md) and are not fabricated here.
+
 ---
 
 ## Test Results (Commit f241030)

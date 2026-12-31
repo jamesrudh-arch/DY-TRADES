@@ -49,7 +49,9 @@ what order.
 | **What the owner must NOT do** | Treat a local SQLite backup or public GitHub as an independent off-host destination. Fabricate an isolation or witness record. No paid storage without explicit approval. |
 | **Consequences of waiting** | off_host_recovery and evidence_integrity stay blocked; Phase 4B cannot close. |
 
-### E. Railway deployment — BLOCKS production/staging deployment, R12, R10 final integration
+### E. Railway deployment — DEFERRED BY OWNER (2026-12-31) — BLOCKS production/staging deployment, R12, R10 final integration
+
+**Deferral:** the owner will connect Railway and Supabase at the end of the session. Nothing in this section is to be treated as done, verified or deployed until the owner connects them. Do NOT trigger any Railway/Supabase action on the owner's behalf.
 
 **Mandated platform: Railway (owner-selected).** Vercel is NOT an approved deployment target.
 
@@ -87,7 +89,7 @@ what order.
 4. O4/O5 formal approval (currently CONFIGURED, not formally approved)
 5. X1 engagement: send OSTIF outreach email (or select alternative appointer)
 6. X6–X9 provisioning: independent storage, key custodian, isolated host, witness
-7. Deployment target: Railway (mandated by owner) — see section E; token + CLI + Supabase + owner env vars required
+7. Deployment target: Railway (mandated by owner, DEFERRED by owner 2026-12-31) — see section E; owner connects Railway + Supabase at the end of the session
 8. Physical-device authorization for R9 visual evidence (or explicit exception)
 
 **Phase 4B will then be re-evaluated by the authorised reviewer (X1/X2) and the

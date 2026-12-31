@@ -2,18 +2,19 @@
 
 **Repository:** jamesrudh-arch/DY-TRADES  
 **Branch:** arena/74bfeb06-dy-trades  
-**HEAD:** 01b534535a2745bc2322950757e31e54b5ee24da (matches remote origin; PR #5 head)  
-**Tested implementation commit:** 01b534535a2745bc2322950757e31e54b5ee24da  
+**HEAD:** 1648a52d37108b6fb2378abfa9459bafc2414970 (matches remote origin; PR #5 head)  
+**Tested implementation commit:** 1648a52d37108b6fb2378abfa9459bafc2414970  
 **Engineering freeze:** 785e74994df165b537203ad66a4fc6c667fcf16d  
-**Last verified:** 2026-12-30 (UTC)  
+**Last verified:** 2026-12-31 (UTC)  
 **Working tree:** Clean  
 **PR #5:** OPEN, 0 reviews (arena/74bfeb06-dy-trades → main)  
-**Durable green run:** 52806067220 (head 01b5345, SUCCESS) — artifact dy-trades-acceptance-01b5345 (id 18263589147, 59,552 bytes), sha256:95c32a4ec11c31a90dd0fc395c08ceecd5accb2f0ccd642475a41a054b8d793b  
+**Durable green run (CI):** 52813927334 (head 1648a52, SUCCESS) — artifact dy-trades-acceptance-1648a52d37108b6fb2378abfa9459bafc2414970 (id 18268065516, 59,593 bytes, expires 2027-03-30)  
+**Local evidence (2026-12-31):** 423 tests, 0 failures/errors/skips — incl. real Chromium 158.0.8127.0 browser gate (sandbox enabled, web security intact); real embedded PostgreSQL 18.6.3 ladder 9/9 + outbox idempotency 10/10; bandit 31 LOW / 0 errors; semgrep 0 findings / 0 errors / 0 skipped rules; regression_browser_restart=PASS; security_scan=INDEPENDENT VERIFICATION REQUIRED; phase4b_complete=false; scope LOCAL_UNATTESTED  
 **Phase 4B:** 1 PASS (regression), security scan reproducible, 7 external gates BLOCKED  
 **Phase 5:** Paper-only engineering AUTHORIZED; live execution prohibited  
 **Paper-only:** Enforced (`paper_only=True`, `LiveNotArmed`, `live_trading_enabled=False`)  
-**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed; NOT deployed — blocked by missing Railway credentials and NTS-KE/NTP untested from sandbox  
-**Deployed URL:** NONE — deployment pending  
+**Deployment:** Dockerfile, Procfile, deploy_proxy.py, requirements.txt committed; **DEFERRED BY OWNER 2026-12-31** — Railway + Supabase will be connected by the owner at the end of the session; NOT deployed  
+**Deployed URL:** NONE — Railway + Supabase deferred by owner (2026-12-31); deployment pending owner connection  
 **O4:** CONFIGURED — trust-policy.json committed with placeholders NOT filled (not formally approved)  
 **O5:** CONFIGURED — reviewer-appointment.json committed with placeholders NOT filled (not formally approved)  
 **O6:** AUTHORIZED — Phase B external engagement + spending within project scope  
@@ -24,11 +25,11 @@
 
 | Evidence | Path | Status |
 |----------|------|--------|
-| Bandit scanner output (9 LOW findings) | verification-runs/evidence-bundle/bandit-current.json | DURABLE |
+| Bandit scanner output (31 LOW findings, 0 errors) | verification-runs/evidence-bundle/bandit-current.json | DURABLE |
 | Semgrep scanner output (0 findings) | verification-runs/evidence-bundle/semgrep-current.json | DURABLE |
-| Unittest log (350 passed, 0 skipped, 0 failed) | verification-runs/evidence-bundle/unittest-current.log | DURABLE |
-| Acceptance baseline report | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
-| Pinned Semgrep rules (commit 8eb1ac1e) | verification-rules/ | DURABLE, digest 54b0830f... verified |
+| Unittest log (423 passed, 0 skipped, 0 failed — incl. real Chromium browser gate) | verification-runs/evidence-bundle/unittest-current.log | DURABLE |
+| Acceptance baseline report (head 1648a52) | verification-runs/evidence-bundle/acceptance-baseline.json | DURABLE |
+| Pinned Semgrep rules (commit 8eb1ac1e) | verification-runs/semgrep-rules/ | DURABLE, digest 54b0830f... verified (refreshed locally 2026-12-31) |
 | X2 security review package | verification-runs/x2-security-review-package.md | DURABLE |
 | X1-X9 engagement requests | verification-runs/x1-x9-engagement-requests.md | DURABLE |
 | Binance data-rights package | verification-runs/binance-data-rights-engagement-package.md | DURABLE |
